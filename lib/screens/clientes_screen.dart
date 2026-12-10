@@ -35,6 +35,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
   late Future<List<BillingCustomer>> _customers = _repository.listCustomers();
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
+  String _sort = 'recent';
   Object? _selectedTerm;
   static const pendingTerm = 'pending';
   bool _bulkBusy = false;
@@ -300,11 +301,23 @@ class _ClientesScreenState extends State<ClientesScreen> {
               if (mounted) setState(() => _selectedTerm = null);
             });
           }
-          final filtered = values.where(_matches).toList();
+          final filtered = values.where(_matches).toList()
+            ..sort((a, b) {
+              switch (_sort) {
+                case 'name':
+                  return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+                case 'debt':
+                  return b.debt.compareTo(a.debt);
+                default:
+                  return (b.contactInvoiceDate ?? DateTime(1900))
+                      .compareTo(a.contactInvoiceDate ?? DateTime(1900));
+              }
+            });
           return ListView.builder(
+              scrollCacheExtent: 10000,
               padding: const EdgeInsets.all(16),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              itemCount: filtered.isEmpty ? 3 : filtered.length + 2,
+              itemCount: filtered.isEmpty ? 4 : filtered.length + 3,
               itemBuilder: (_, index) {
                 if (index == 0) {
                   return const Padding(
@@ -321,6 +334,9 @@ class _ClientesScreenState extends State<ClientesScreen> {
                           ]));
                 }
                 if (index == 1) {
+                  return _CustomerSummaryCards(customers: values);
+                }
+                if (index == 2) {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 16),
                     child: Column(children: [
@@ -400,17 +416,37 @@ class _ClientesScreenState extends State<ClientesScreen> {
                           onChanged: (value) =>
                               setState(() => _selectedTerm = value),
                         );
+                        final sort = DropdownButtonFormField<String>(
+                          value: _sort,
+                          decoration: const InputDecoration(
+                              labelText: 'Ordenar',
+                              prefixIcon: Icon(Icons.sort)),
+                          items: const [
+                            DropdownMenuItem(
+                                value: 'recent', child: Text('Más recientes')),
+                            DropdownMenuItem(
+                                value: 'name', child: Text('Nombre A-Z')),
+                            DropdownMenuItem(
+                                value: 'debt', child: Text('Mayor deuda')),
+                          ],
+                          onChanged: (value) =>
+                              setState(() => _sort = value ?? 'recent'),
+                        );
                         if (box.maxWidth < 650) {
                           return Column(children: [
                             search,
                             const SizedBox(height: 10),
                             term,
+                            const SizedBox(height: 10),
+                            sort,
                           ]);
                         }
                         return Row(children: [
                           Expanded(flex: 7, child: search),
                           const SizedBox(width: 12),
                           Expanded(flex: 3, child: term),
+                          const SizedBox(width: 12),
+                          Expanded(flex: 3, child: sort),
                         ]);
                       }),
                       if (_query.trim().isNotEmpty || _selectedTerm != null)
@@ -432,7 +468,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
                   return _CustomersEmptyState(
                       filtered: true, onClear: _clearFilters);
                 }
-                final c = filtered[index - 2];
+                final c = filtered[index - 3];
                 return _CustomerCard(
                     customer: c, onOpen: () => _openHistory(c));
               });
@@ -699,6 +735,84 @@ class _CustomersEmptyState extends StatelessWidget {
       );
 }
 
+class _CustomerSummaryCards extends StatelessWidget {
+  const _CustomerSummaryCards({required this.customers});
+  final List<BillingCustomer> customers;
+
+  @override
+  Widget build(BuildContext context) {
+    final upcoming =
+        DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 7));
+    final next = customers
+        .where((c) => c.nextCollectionDate != null)
+        .where((c) => !c.nextCollectionDate!.isAfter(upcoming))
+        .length;
+    final cards = [
+      ('Clientes activos', '${customers.length}', Icons.groups_outlined),
+      (
+        'Cartera total',
+        _money(customers.fold(0, (s, c) => s + c.debt)),
+        Icons.account_balance_wallet_outlined
+      ),
+      (
+        'Clientes al día',
+        '${customers.where((c) => c.debt <= .005).length}',
+        Icons.check_circle_outline
+      ),
+      ('Cobros próximos', '$next', Icons.event_available_outlined),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: LayoutBuilder(builder: (context, box) {
+        final columns = box.maxWidth < 650 ? 2 : 4;
+        return GridView.count(
+          crossAxisCount: columns,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: columns == 2 ? 1.1 : 2.4,
+          children: [
+            for (final card in cards)
+              Container(
+                decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                        color: Theme.of(context).colorScheme.outlineVariant)),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(children: [
+                    Icon(card.$3, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(card.$1,
+                                style: Theme.of(context).textTheme.labelSmall),
+                            const SizedBox(height: 4),
+                            Text(card.$2,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleLarge
+                                    ?.copyWith(fontWeight: FontWeight.bold)),
+                          ]),
+                    ),
+                  ]),
+                ),
+              )
+          ],
+        );
+      }),
+    );
+  }
+
+  String _money(double value) =>
+      '\$${value.toStringAsFixed(2).replaceAll('.', ',')}';
+}
+
 class _PaymentTermDialog extends StatefulWidget {
   const _PaymentTermDialog({required this.customer});
   final BillingCustomer customer;
@@ -850,7 +964,15 @@ class _CustomerCard extends StatelessWidget {
                             ? 'Sin nombre comercial'
                             : customer.commercialName);
                     final badge = _StatusBadge(customer: customer);
-                    if (mobile) {
+                    final debt = customer.debt > .005
+                        ? _CustomerField(
+                            label: customer.overdue ? 'Atrasado' : 'Por cobrar',
+                            value: '\$${customer.debt.toStringAsFixed(2)}')
+                        : const _CustomerField(
+                            label: 'Estado', value: 'Al día');
+                    final invoices = _CustomerField(
+                        label: 'Facturas', value: '${customer.invoiceCount}');
+                    if (mobile || box.maxWidth < 1300) {
                       return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -868,11 +990,16 @@ class _CustomerCard extends StatelessWidget {
                                     ]),
                                   ]),
                             ),
-                            Row(children: [
-                              badge,
-                              const Spacer(),
-                              const Icon(Icons.chevron_right),
-                            ]),
+                            Wrap(
+                                spacing: 10,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  badge,
+                                  invoices,
+                                  debt,
+                                  const Icon(Icons.chevron_right),
+                                ]),
                           ]);
                     }
                     return Row(children: [
@@ -889,6 +1016,8 @@ class _CustomerCard extends StatelessWidget {
                                     child: Align(
                                         alignment: Alignment.centerLeft,
                                         child: badge)),
+                                Expanded(flex: 16, child: invoices),
+                                Expanded(flex: 20, child: debt),
                                 const Icon(Icons.chevron_right)
                               ]))),
                     ]);

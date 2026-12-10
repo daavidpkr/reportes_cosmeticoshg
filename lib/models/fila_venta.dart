@@ -71,6 +71,7 @@ class FilaVenta {
     this.venta = 0,
     this.paymentTermDays,
     this.customerId,
+    this.operationalStatus = 'normal',
     List<Abono>? abonos,
   }) : abonos = abonos ?? [Abono(), Abono()];
 
@@ -87,11 +88,13 @@ class FilaVenta {
   /// Plazo vigente del cliente: null = sin establecer; 0 es válido.
   int? paymentTermDays;
   String? customerId;
+  String operationalStatus;
   final List<Abono> abonos;
 
   double get totalAbonos => abonos.fold(0, (suma, abono) => suma + abono.valor);
   double get saldo => venta - totalAbonos;
-  bool get anulada => esVendedorAnulado(vendedor);
+  bool get anulada =>
+      operationalStatus == 'cancelled' || esVendedorAnulado(vendedor);
   bool get pagada => !anulada && venta > 0 && saldo <= 0.005;
   bool get abonoParcial => !anulada && totalAbonos > 0 && saldo > 0;
   bool get tieneDatos =>
@@ -122,6 +125,7 @@ class FilaVenta {
         'venta': venta,
         'paymentTermDays': paymentTermDays,
         'customerId': customerId,
+        'operationalStatus': operationalStatus,
         'abonos': abonos.map((item) => item.toJson()).toList(),
       };
 
@@ -137,6 +141,7 @@ class FilaVenta {
         venta: (json['venta'] as num?)?.toDouble() ?? 0,
         paymentTermDays: (json['paymentTermDays'] as num?)?.toInt(),
         customerId: json['customerId']?.toString(),
+        operationalStatus: json['operationalStatus']?.toString() ?? 'normal',
         abonos: (json['abonos'] as List<dynamic>? ?? const [])
             .map((item) => Abono.fromJson(item as Map<String, dynamic>))
             .toList(),

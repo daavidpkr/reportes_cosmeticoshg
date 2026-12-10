@@ -31,6 +31,7 @@ class ReviewableInvoice {
   String? customerId;
   String? resolutionError;
   Abono? pago;
+  InvoiceCancellation? cancellation;
 
   bool get customerAmbiguous => resolutionError != null;
 }

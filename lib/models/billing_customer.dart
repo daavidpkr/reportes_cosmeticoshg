@@ -13,6 +13,10 @@ class BillingCustomer {
     this.contactInvoiceDate,
     this.contactInvoiceReference,
     this.configurationActive = true,
+    this.invoiceCount = 0,
+    this.debt = 0,
+    this.nextCollectionDate,
+    this.overdue = false,
   });
   final String id;
   final String name;
@@ -23,6 +27,10 @@ class BillingCustomer {
   final DateTime? contactInvoiceDate;
   final String? contactInvoiceReference;
   final bool configurationActive;
+  final int invoiceCount;
+  final double debt;
+  final DateTime? nextCollectionDate;
+  final bool overdue;
   bool get configured => paymentTermDays != null;
 
   BillingCustomer copyWith({
@@ -44,6 +52,10 @@ class BillingCustomer {
         contactInvoiceDate: contactInvoiceDate,
         contactInvoiceReference: contactInvoiceReference,
         configurationActive: configurationActive,
+        invoiceCount: invoiceCount,
+        debt: debt,
+        nextCollectionDate: nextCollectionDate,
+        overdue: overdue,
       );
 
   factory BillingCustomer.fromJson(Map<String, dynamic> json) =>
@@ -60,6 +72,11 @@ class BillingCustomer {
             DateTime.tryParse(json['contact_invoice_date']?.toString() ?? ''),
         contactInvoiceReference: _optionalText(json['contact_invoice_ref']),
         configurationActive: json['configuration_active'] != false,
+        invoiceCount: (json['invoice_count'] as num?)?.toInt() ?? 0,
+        debt: (json['debt'] as num?)?.toDouble() ?? 0,
+        nextCollectionDate:
+            DateTime.tryParse(json['next_collection_date']?.toString() ?? ''),
+        overdue: json['overdue'] == true,
       );
 }
 

@@ -80,7 +80,8 @@ Map<String, dynamic> construirParametrosImportarFacturas({
             .map((item) => _facturaJson(item.factura,
                 vendedor: item.vendedor.trim(),
                 paymentTermDays: item.paymentTermDays,
-                payment: item.pago))
+                payment: item.pago,
+                cancellation: item.cancellation))
             .toList()
         : plain!.map(_facturaJson).toList(),
   };
@@ -131,13 +132,17 @@ void verificarVendedoresPersistidos({
 void validarFacturasAsignadasParaImportacion(
     Iterable<FacturaAsignada> facturas) {
   for (final item in facturas) {
-    if (item.vendedor.trim().isEmpty ||
+    if ((item.vendedor.trim().isEmpty && item.cancellation == null) ||
+        (item.cancellation == null &&
+            (item.vendedor.contains(' - ') ||
+                esVendedorAnulado(item.vendedor))) ||
         parseInvoiceDate(item.factura.fecha) == null) {
       throw const FormatException('Factura o vendedor inválido.');
     }
     final payment = item.pago;
     if (payment != null &&
-        (esVendedorAnulado(item.vendedor) ||
+        (item.cancellation != null ||
+            esVendedorAnulado(item.vendedor) ||
             (payment.valor - item.factura.total).abs() > .005)) {
       throw const FormatException(
           'El pago completo es inválido para la factura.');
@@ -146,7 +151,10 @@ void validarFacturasAsignadasParaImportacion(
 }
 
 Map<String, dynamic> _facturaJson(Factura factura,
-        {String? vendedor, int? paymentTermDays, Abono? payment}) =>
+        {String? vendedor,
+        int? paymentTermDays,
+        Abono? payment,
+        InvoiceCancellation? cancellation}) =>
     {
       'ref_fact': factura.secuencial.trim(),
       'nro_fact': factura.secuencial.trim(),
@@ -162,6 +170,26 @@ Map<String, dynamic> _facturaJson(Factura factura,
       'telefono_comprador': factura.telefonoComprador.trim(),
       'correo_comprador': factura.correoComprador.trim(),
       if (vendedor != null) 'vendedor': vendedor,
+      if (cancellation != null) ...{
+        'operational_status': switch (cancellation.status) {
+          InvoiceOperationalStatus.cancelled => 'cancelled',
+          InvoiceOperationalStatus.pendingVerification =>
+            'pending_verification',
+          InvoiceOperationalStatus.normal => 'normal',
+        },
+        if (cancellation.method != null)
+          'cancellation_method':
+              cancellation.method == InvoiceCancellationMethod.sri
+                  ? 'sri'
+                  : 'credit_note',
+        if (cancellation.confirmedAt != null)
+          'cancellation_confirmed_at':
+              cancellation.confirmedAt!.toIso8601String().substring(0, 10),
+        if (cancellation.creditNoteNumber?.trim().isNotEmpty == true)
+          'credit_note_number': cancellation.creditNoteNumber!.trim(),
+        if (cancellation.comment?.trim().isNotEmpty == true)
+          'cancellation_comment': cancellation.comment!.trim(),
+      },
       if (paymentTermDays != null) 'payment_term_days': paymentTermDays,
       if (payment != null) ...{
         'abonos': [payment.valor],
@@ -333,6 +361,7 @@ List<FilaVenta> construirFilasConsolidadas({
       venta: (factura['venta'] as num?)?.toDouble() ?? 0,
       paymentTermDays: _paymentTermFromInvoice(factura),
       customerId: _customerIdFromInvoice(factura),
+      operationalStatus: factura['operational_status']?.toString() ?? 'normal',
       abonos: pagos,
     );
   }
@@ -401,6 +430,7 @@ InvoiceDetailSnapshot invoiceDetailSnapshotFromJson(Map<String, dynamic> data) {
     'nombre_comercial': data['commercial_name'],
     'fecha': data['invoice_date'],
     'vendedor': data['seller'],
+    'operational_status': data['operational_status'],
     'esmaltes': data['nail_polish'],
     'venta': data['sale'],
     'numeros_recibo': data['payment_receipts'],
@@ -596,7 +626,7 @@ class SupabaseReportesService {
             .from('facturas_maestras')
             .select(
               'ref_fact,cliente,nombre_comercial,fecha,nro_fact,venta,'
-              'invoice_payment_terms(customer_id,billing_customers(payment_term_days))',
+              'operational_status,invoice_payment_terms(customer_id,billing_customers(payment_term_days))',
             )
             .range(desde, hasta),
       ),
@@ -628,7 +658,8 @@ class SupabaseReportesService {
     if (refs.isEmpty) return const [];
     final invoices = List<Map<String, dynamic>>.from(await _client
         .from('facturas_maestras')
-        .select('ref_fact,cliente,nombre_comercial,fecha,nro_fact,venta,'
+        .select(
+            'ref_fact,cliente,nombre_comercial,fecha,nro_fact,venta,operational_status,'
             'invoice_payment_terms(customer_id,billing_customers(payment_term_days))')
         .inFilter('ref_fact', refs));
     final result = construirFilasConsolidadas(filas: rows, facturas: invoices);

@@ -1,5 +1,24 @@
 import 'fila_venta.dart';
 
+enum InvoiceOperationalStatus { normal, pendingVerification, cancelled }
+
+enum InvoiceCancellationMethod { sri, creditNote }
+
+class InvoiceCancellation {
+  const InvoiceCancellation({
+    required this.status,
+    this.method,
+    this.confirmedAt,
+    this.creditNoteNumber,
+    this.comment,
+  });
+  final InvoiceOperationalStatus status;
+  final InvoiceCancellationMethod? method;
+  final DateTime? confirmedAt;
+  final String? creditNoteNumber;
+  final String? comment;
+}
+
 class Factura {
   const Factura({
     required this.cliente,
@@ -62,6 +81,7 @@ class FacturaAsignada {
     required this.vendedor,
     this.paymentTermDays,
     this.pago,
+    this.cancellation,
   });
 
   final Factura factura;
@@ -72,4 +92,5 @@ class FacturaAsignada {
 
   /// Canonical full payment registered together with the initial import.
   final Abono? pago;
+  final InvoiceCancellation? cancellation;
 }

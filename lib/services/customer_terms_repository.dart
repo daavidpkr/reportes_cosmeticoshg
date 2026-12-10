@@ -46,14 +46,11 @@ class CustomerTermsRepository implements CustomerTermsDataSource {
   final SupabaseClient _client;
 
   @override
-  Future<List<BillingCustomer>> listCustomers() async => (await _client
-          .from('billing_customers')
-          .select(
-              'id,name,commercial_name,payment_term_days,horario_atencion,configuration_active')
-          .eq('configuration_active', true)
-          .order('name'))
-      .map<BillingCustomer>((row) => BillingCustomer.fromJson(row))
-      .toList();
+  Future<List<BillingCustomer>> listCustomers() async =>
+      (await _client.rpc('list_enterprise_customer_summaries') as List)
+          .map((row) =>
+              BillingCustomer.fromJson(Map<String, dynamic>.from(row as Map)))
+          .toList();
 
   Future<BillingCustomer?> findCustomerById(String customerId) async {
     final row = await _client

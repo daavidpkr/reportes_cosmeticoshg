@@ -18,7 +18,7 @@ import '../theme/hg_theme.dart';
 import '../widgets/payment_editor_dialog.dart';
 
 const _maxPaymentTermDays = 3650;
-const _vendedorAnulacion = 'ANUL';
+const _vendedorAnulacion = 'ANULADA';
 
 class CargaFacturasScreen extends StatefulWidget {
   const CargaFacturasScreen({super.key, required this.mes, required this.anio});
@@ -95,11 +95,14 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
   }
 
   int get _asignadas => widget.review.invoices
-      .where((item) => item.vendedor?.isNotEmpty ?? false)
+      .where((item) =>
+          (item.vendedor?.isNotEmpty ?? false) || item.cancellation != null)
       .length;
   bool get _plazosListos => widget.review.invoices.every((item) =>
       !item.customerAmbiguous &&
-      (item.termEstablished || item.paymentTermDays != null));
+      (item.cancellation != null ||
+          item.termEstablished ||
+          item.paymentTermDays != null));
   int get _plazosPendientes => widget.review.invoices
       .map((item) => item.customerKey)
       .toSet()
@@ -144,10 +147,19 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
         return;
       }
     }
+    InvoiceCancellation? cancellation;
+    if (value == _vendedorAnulacion) {
+      cancellation = await _askCancellation(widget.review.invoices.first);
+      if (cancellation == null || !mounted) {
+        setState(() => _masivo = null);
+        return;
+      }
+    }
     setState(() {
       _masivo = value;
       for (final invoice in widget.review.invoices) {
-        invoice.vendedor = value;
+        invoice.vendedor = value == _vendedorAnulacion ? null : value;
+        invoice.cancellation = cancellation;
         if (value == _vendedorAnulacion) invoice.pago = null;
       }
     });
@@ -178,6 +190,20 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
     ReviewableInvoice invoice,
     String? value,
   ) async {
+    if (value == _vendedorAnulacion || value == 'ANUL') {
+      final cancellation = await _askCancellation(invoice);
+      if (!mounted || cancellation == null) return;
+      setState(() {
+        invoice.vendedor = null;
+        invoice.pago = null;
+        invoice.cancellation = cancellation;
+        _masivo = null;
+      });
+      return;
+    }
+    if (invoice.cancellation != null) {
+      setState(() => invoice.cancellation = null);
+    }
     if (value == _vendedorAnulacion && invoice.pago != null) {
       final remove = await _confirmarQuitarPagos(
         'La factura ${invoice.factura.secuencial} está marcada como pagada. '
@@ -191,6 +217,15 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
       invoice.vendedor = value;
       _masivo = null;
     });
+  }
+
+  Future<InvoiceCancellation?> _askCancellation(ReviewableInvoice invoice) {
+    return showDialog<InvoiceCancellation>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) =>
+          _CancellationDialog(reference: invoice.factura.secuencial),
+    );
   }
 
   Future<void> _editarPago(ReviewableInvoice invoice) async {
@@ -424,19 +459,48 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                                       !_plazosListos ||
                                       _guardando
                                   ? null
-                                  : () {
+                                  : () async {
+                                      final invalid = widget.review.invoices
+                                          .where((item) =>
+                                              item.cancellation == null &&
+                                              !widget.vendedores.any((seller) =>
+                                                  seller.codigo ==
+                                                  item.vendedor))
+                                          .toList();
+                                      if (invalid.isNotEmpty) {
+                                        await showDialog<void>(
+                                          context: context,
+                                          builder: (_) => AlertDialog(
+                                            title:
+                                                const Text('Vendedor inválido'),
+                                            content: Text(invalid
+                                                .map((item) =>
+                                                    'Factura ${item.factura.secuencial}: ${item.vendedor ?? 'vacío'}')
+                                                .join('\n')),
+                                            actions: [
+                                              TextButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(context),
+                                                  child: const Text('Cerrar'))
+                                            ],
+                                          ),
+                                        );
+                                        return;
+                                      }
                                       setState(() => _guardando = true);
                                       Navigator.pop(
                                           context,
                                           widget.review.invoices
                                               .map((item) => FacturaAsignada(
                                                   factura: item.factura,
-                                                  vendedor: item.vendedor!,
+                                                  vendedor: item.vendedor ?? '',
                                                   paymentTermDays: item
                                                           .termEstablished
                                                       ? null
                                                       : item.paymentTermDays,
-                                                  pago: item.pago))
+                                                  pago: item.pago,
+                                                  cancellation:
+                                                      item.cancellation))
                                               .toList());
                                     },
                               icon: const Icon(Icons.upload_file),
@@ -498,7 +562,13 @@ class _InvoiceReviewCard extends StatelessWidget {
               final selector = DropdownButtonFormField<String>(
                 key: ValueKey('seller-${invoice.factura.secuencial}'),
                 // ignore: deprecated_member_use
-                value: invoice.vendedor,
+                value: vendedores
+                        .any((seller) => seller.codigo == invoice.vendedor)
+                    ? invoice.vendedor
+                    : vendedores
+                        .where((seller) => seller.etiqueta == invoice.vendedor)
+                        .map((seller) => seller.codigo)
+                        .firstOrNull,
                 isExpanded: true,
                 decoration: InputDecoration(
                     labelText: 'Vendedor obligatorio',
@@ -514,7 +584,7 @@ class _InvoiceReviewCard extends StatelessWidget {
                     child: Text(_vendedorAnulacion),
                   ),
                   ...vendedores.map((v) => DropdownMenuItem(
-                      value: v.etiqueta,
+                      value: v.codigo,
                       child:
                           Text(v.etiqueta, overflow: TextOverflow.ellipsis))),
                 ],
@@ -554,7 +624,7 @@ class _InvoiceReviewCard extends StatelessWidget {
               final paymentControls = payment == null
                   ? OutlinedButton.icon(
                       key: ValueKey('paid-${invoice.factura.secuencial}'),
-                      onPressed: invoice.vendedor == _vendedorAnulacion ||
+                      onPressed: invoice.cancellation != null ||
                               invoice.factura.total <= .005
                           ? null
                           : onEditPayment,
@@ -595,7 +665,9 @@ class _InvoiceReviewCard extends StatelessWidget {
                               TextButton(
                                 key: ValueKey(
                                     'edit-payment-${invoice.factura.secuencial}'),
-                                onPressed: onEditPayment,
+                                onPressed: invoice.cancellation != null
+                                    ? null
+                                    : onEditPayment,
                                 child: const Text('Editar pago'),
                               ),
                               TextButton(
@@ -631,6 +703,120 @@ class _InvoiceReviewCard extends StatelessWidget {
                           paymentControls,
                         ]);
             })),
+      );
+}
+
+class _CancellationDialog extends StatefulWidget {
+  const _CancellationDialog({required this.reference});
+  final String reference;
+
+  @override
+  State<_CancellationDialog> createState() => _CancellationDialogState();
+}
+
+class _CancellationDialogState extends State<_CancellationDialog> {
+  String _state = 'pending_verification';
+  String _method = 'sri';
+  DateTime _date = DateUtils.dateOnly(DateTime.now());
+  final _note = TextEditingController();
+  final _comment = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    _comment.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text('Estado de factura ${widget.reference}'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text(
+              'Esta opción solo registra en la aplicación una anulación ya realizada ante el SRI o respaldada mediante nota de crédito. No anula el comprobante automáticamente en el SRI.',
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              value: _state,
+              decoration: const InputDecoration(labelText: 'Estado'),
+              items: const [
+                DropdownMenuItem(
+                    value: 'pending_verification',
+                    child: Text('Pendiente de verificar')),
+                DropdownMenuItem(value: 'cancelled', child: Text('Anulada')),
+              ],
+              onChanged: (value) => setState(() => _state = value!),
+            ),
+            if (_state == 'cancelled') ...[
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: _method,
+                decoration: const InputDecoration(labelText: 'Método'),
+                items: const [
+                  DropdownMenuItem(value: 'sri', child: Text('Anulada en SRI')),
+                  DropdownMenuItem(
+                      value: 'credit_note', child: Text('Nota de crédito')),
+                ],
+                onChanged: (value) => setState(() => _method = value!),
+              ),
+              if (_method == 'credit_note')
+                TextField(
+                  controller: _note,
+                  decoration: const InputDecoration(
+                      labelText: 'Número de nota de crédito'),
+                ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                    'Fecha de confirmación: ${_date.toIso8601String().substring(0, 10)}'),
+                trailing: const Icon(Icons.calendar_today_outlined),
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                    initialDate: _date,
+                  );
+                  if (picked != null) setState(() => _date = picked);
+                },
+              ),
+            ],
+            TextField(
+              controller: _comment,
+              maxLines: 2,
+              decoration:
+                  const InputDecoration(labelText: 'Comentario opcional'),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              context,
+              InvoiceCancellation(
+                status: _state == 'cancelled'
+                    ? InvoiceOperationalStatus.cancelled
+                    : InvoiceOperationalStatus.pendingVerification,
+                method: _state == 'cancelled'
+                    ? (_method == 'sri'
+                        ? InvoiceCancellationMethod.sri
+                        : InvoiceCancellationMethod.creditNote)
+                    : null,
+                confirmedAt: _state == 'cancelled' ? _date : null,
+                creditNoteNumber:
+                    _state == 'cancelled' && _method == 'credit_note'
+                        ? _note.text
+                        : null,
+                comment: _comment.text,
+              ),
+            ),
+            child: const Text('Guardar estado'),
+          ),
+        ],
       );
 }
 
