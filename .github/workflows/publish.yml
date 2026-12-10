@@ -19,9 +19,9 @@ jobs:
     name: Versionar cambio
     runs-on: ubuntu-latest
     outputs:
-      release_type: ${{ steps.prepare.outputs.release_type }}
-      version: ${{ steps.prepare.outputs.version }}
-      build: ${{ steps.prepare.outputs.build }}
+      release_type: ${{ steps.policy.outputs.release_type }}
+      version: ${{ steps.release_outputs.outputs.version }}
+      build: ${{ steps.release_outputs.outputs.build }}
       release_sha: ${{ steps.commit.outputs.release_sha }}
       mandatory: ${{ steps.policy.outputs.mandatory }}
       minimum_supported_version: ${{ steps.policy.outputs.minimum_supported_version }}
@@ -49,7 +49,9 @@ jobs:
           mandatory="$(sed -nE 's/^Android-Mandatory:[[:space:]]*(true|false)[[:space:]]*$/\1/p' <<<"$COMMIT_MESSAGE")"
           minimum="$(sed -nE 's/^Android-Minimum-Version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)[[:space:]]*$/\1/p' <<<"$COMMIT_MESSAGE")"
           bootstrap="$(sed -nE 's/^Android-Release:[[:space:]]*bootstrap[[:space:]]*$/true/p' <<<"$COMMIT_MESSAGE")"
+          correction="$(sed -nE 's/^Release-Correction:[[:space:]]*true[[:space:]]*$/true/p' <<<"$COMMIT_MESSAGE")"
           mandatory="${mandatory:-false}"
+          correction="${correction:-false}"
           if [[ "$mandatory" == "true" && -z "$minimum" ]]; then
             echo "Android-Mandatory: true exige Android-Minimum-Version: x.y.z." >&2
             exit 1
@@ -67,6 +69,7 @@ jobs:
             echo "mandatory=$mandatory"
             echo "minimum_supported_version=$minimum"
             echo "android_release=$android_release"
+            echo "correction=$correction"
           } >> "$GITHUB_OUTPUT"
 
       - name: Configurar Flutter
@@ -80,14 +83,20 @@ jobs:
         shell: bash
         env:
           RELEASE_TYPE: ${{ steps.policy.outputs.release_type }}
+          RELEASE_CORRECTION: ${{ steps.policy.outputs.correction }}
           BASE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
           current="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' pubspec.yaml)"
           previous="$(git show "$BASE_SHA:pubspec.yaml" | sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p')"
-          git show "$BASE_SHA:pubspec.yaml" > pubspec.yaml
-          dart run tool/release_version.dart --bump "$RELEASE_TYPE" --pubspec pubspec.yaml
-          expected="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' pubspec.yaml)"
+          if [[ "$RELEASE_CORRECTION" == "true" ]]; then
+            [[ "$current" == "$previous" ]] || exit 1
+            expected="$current"
+          else
+            git show "$BASE_SHA:pubspec.yaml" > pubspec.yaml
+            dart run tool/release_version.dart --bump "$RELEASE_TYPE" --pubspec pubspec.yaml
+            expected="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' pubspec.yaml)"
+          fi
 
           if [[ "$current" == "$expected" ]]; then
             echo "El commit ya contiene el incremento correcto: $previous -> $current."
@@ -97,6 +106,15 @@ jobs:
             echo "La versión publicada ($current) no coincide con el incremento $RELEASE_TYPE esperado ($expected)." >&2
             exit 1
           fi
+
+      - name: Exponer versión de publicación
+        id: release_outputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          current="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' pubspec.yaml)"
+          echo "version=${current%%+*}" >> "$GITHUB_OUTPUT"
+          echo "build=${current##*+}" >> "$GITHUB_OUTPUT"
 
       - name: Confirmar versión automática si fue necesaria
         id: commit

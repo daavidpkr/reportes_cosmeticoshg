@@ -314,7 +314,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
               }
             });
           return ListView.builder(
-              scrollCacheExtent: 10000,
+              cacheExtent: 10000,
               padding: const EdgeInsets.all(16),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               itemCount: filtered.isEmpty ? 4 : filtered.length + 3,
@@ -418,6 +418,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
                         );
                         final sort = DropdownButtonFormField<String>(
                           value: _sort,
+                          isExpanded: true,
                           decoration: const InputDecoration(
                               labelText: 'Ordenar',
                               prefixIcon: Icon(Icons.sort)),
@@ -771,7 +772,7 @@ class _CustomerSummaryCards extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          childAspectRatio: columns == 2 ? 1.1 : 2.4,
+          mainAxisExtent: columns == 2 ? 120 : 84,
           children: [
             for (final card in cards)
               Container(
@@ -792,11 +793,11 @@ class _CustomerSummaryCards extends StatelessWidget {
                           children: [
                             Text(card.$1,
                                 style: Theme.of(context).textTheme.labelSmall),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 2),
                             Text(card.$2,
                                 style: Theme.of(context)
                                     .textTheme
-                                    .titleLarge
+                                    .titleMedium
                                     ?.copyWith(fontWeight: FontWeight.bold)),
                           ]),
                     ),
@@ -941,87 +942,92 @@ class _CustomerCard extends StatelessWidget {
   final BillingCustomer customer;
   final VoidCallback onOpen;
   @override
-  Widget build(BuildContext context) => Semantics(
-      label:
-          'Abrir historial de ${customer.name} – ${customer.commercialName.isEmpty ? 'Sin nombre comercial' : customer.commercialName}',
-      button: true,
-      child: Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-              canRequestFocus: true,
-              onTap: onOpen,
-              child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: LayoutBuilder(builder: (_, box) {
-                    final mobile = box.maxWidth < 620;
-                    final name =
-                        _CustomerField(label: 'Cliente', value: customer.name);
-                    final commercial = _CustomerField(
-                        label: 'Nombre comercial',
-                        value: customer.commercialName.isEmpty
-                            ? 'Sin nombre comercial'
-                            : customer.commercialName);
-                    final badge = _StatusBadge(customer: customer);
-                    final debt = customer.debt > .005
-                        ? _CustomerField(
-                            label: customer.overdue ? 'Atrasado' : 'Por cobrar',
-                            value: '\$${customer.debt.toStringAsFixed(2)}')
-                        : const _CustomerField(
-                            label: 'Estado', value: 'Al día');
-                    final invoices = _CustomerField(
-                        label: 'Facturas', value: '${customer.invoiceCount}');
-                    if (mobile || box.maxWidth < 1300) {
-                      return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    name,
-                                    const SizedBox(height: 8),
-                                    Row(children: [
-                                      Expanded(child: commercial),
-                                      const Icon(Icons.chevron_right)
+  Widget build(BuildContext context) {
+    return Semantics(
+        label:
+            'Abrir historial de ${customer.name} – ${customer.commercialName.isEmpty ? 'Sin nombre comercial' : customer.commercialName}',
+        button: true,
+        child: Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+                canRequestFocus: true,
+                onTap: onOpen,
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    child: LayoutBuilder(builder: (_, box) {
+                      final mobile = box.maxWidth < 620;
+                      final name = _CustomerField(
+                          label: 'Cliente', value: customer.name);
+                      final commercial = _CustomerField(
+                          label: 'Nombre comercial',
+                          value: customer.commercialName.isEmpty
+                              ? 'Sin nombre comercial'
+                              : customer.commercialName);
+                      final badge = _StatusBadge(customer: customer);
+                      final debt = customer.debt > .005
+                          ? _CustomerField(
+                              label:
+                                  customer.overdue ? 'Atrasado' : 'Por cobrar',
+                              value: '\$${customer.debt.toStringAsFixed(2)}')
+                          : const _CustomerField(
+                              label: 'Estado', value: 'Al día');
+                      final invoices = _CustomerField(
+                          label: 'Facturas', value: '${customer.invoiceCount}');
+                      if (mobile || box.maxWidth < 1300) {
+                        return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 4),
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      name,
+                                      const SizedBox(height: 8),
+                                      Row(children: [
+                                        Expanded(child: commercial),
+                                        const Icon(Icons.chevron_right)
+                                      ]),
                                     ]),
+                              ),
+                              Wrap(
+                                  spacing: 10,
+                                  runSpacing: 8,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    badge,
+                                    invoices,
+                                    debt,
+                                    const Icon(Icons.chevron_right),
                                   ]),
-                            ),
-                            Wrap(
-                                spacing: 10,
-                                runSpacing: 8,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  badge,
-                                  invoices,
-                                  debt,
-                                  const Icon(Icons.chevron_right),
-                                ]),
-                          ]);
-                    }
-                    return Row(children: [
-                      Expanded(
-                          child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 2),
-                              child: Row(children: [
-                                Expanded(flex: 31, child: name),
-                                const SizedBox(width: 14),
-                                Expanded(flex: 29, child: commercial),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                    flex: 17,
-                                    child: Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: badge)),
-                                Expanded(flex: 16, child: invoices),
-                                Expanded(flex: 20, child: debt),
-                                const Icon(Icons.chevron_right)
-                              ]))),
-                    ]);
-                  })))));
+                            ]);
+                      }
+                      return Row(children: [
+                        Expanded(
+                            child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 2),
+                                child: Row(children: [
+                                  Expanded(flex: 31, child: name),
+                                  const SizedBox(width: 14),
+                                  Expanded(flex: 29, child: commercial),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                      flex: 17,
+                                      child: Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: badge)),
+                                  Expanded(flex: 16, child: invoices),
+                                  Expanded(flex: 20, child: debt),
+                                  const Icon(Icons.chevron_right)
+                                ]))),
+                      ]);
+                    })))));
+  }
 }
 
 class _StatusBadge extends StatelessWidget {
