@@ -35,11 +35,15 @@ import 'payment_calendar/payment_calendar_screen.dart';
 import 'payment_calendar/dialogs/reschedule_reminder_dialog.dart';
 import 'reporte/report_invoice_table.dart';
 import 'reporte/report_filter_controls.dart';
+import 'reporte/report_desktop_content.dart';
+import 'reporte/report_desktop_filters.dart';
+import 'reporte/report_header.dart';
 import 'reporte/report_navigation_widgets.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
 import 'reporte/report_responsive_layout.dart';
 import 'reporte/report_summary_cards.dart';
+import 'reporte/report_table_section.dart';
 import 'vendedores_screen.dart';
 
 export 'reporte/report_responsive_layout.dart';
@@ -2357,28 +2361,16 @@ class _ReporteScreenState extends State<ReporteScreen>
                                                 key: ValueKey(
                                                     _versionCobrosMensuales),
                                               )
-                                            : LayoutBuilder(
-                                                builder:
-                                                    (context, constraints) {
-                                                  final layout =
-                                                      ReportResponsiveLayout
-                                                          .forWidth(
-                                                    constraints.maxWidth,
-                                                  );
-                                                  return ReportDesktopFrame(
-                                                    layout: layout,
-                                                    header: _encabezadoPagina(
-                                                        layout),
-                                                    kpis: _mostrarResumen
+                                            : ReportDesktopContent(
+                                                header: _encabezadoPagina,
+                                                summary: (layout) =>
+                                                    _mostrarResumen
                                                         ? _tarjetasResumen(
                                                             layout)
                                                         : const SizedBox
                                                             .shrink(),
-                                                    toolbar: _barraRedisenada(
-                                                        layout),
-                                                    table: _tarjetaTabla(),
-                                                  );
-                                                },
+                                                filters: _barraRedisenada,
+                                                table: _tarjetaTabla(),
                                               ),
           ),
         ],

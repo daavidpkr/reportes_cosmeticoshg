@@ -294,62 +294,21 @@ extension _ReporteScreenView on _ReporteScreenState {
         ),
       );
 
-  Widget _tablaCompartida({
-    required ReportInvoiceTableMode mode,
-    required ReportTableGeometry geometry,
-    required List<ReportInvoiceRow> filas,
-  }) =>
-      ReportInvoiceTable(
-        mode: mode,
-        geometry: geometry,
+  Widget _tarjetaTabla() => ReportTableSection(
+        geometry: _reportLayout.table,
+        rows: _filasVisibles
+            .map(
+                (item) => _crearFila(item.key, item.value, _reportLayout.table))
+            .toList(),
         scale: _escalaReporte,
         headingFontSize: _reportLayout.tableHeadingFontSize,
         dataFontSize: _reportLayout.tableFontSize,
         headerBuilder: (label, filterKey) => filterKey == null
             ? _encabezadoSinFiltro(label)
             : _encabezado(label, filterKey),
-        rows: filas,
+        onDeleteReport: _reiniciar,
       );
 
-  Widget _tabla() {
-    final geometry = _reportLayout.table;
-    return ReportTableContentFrame(
-      minimumWidth: geometry.tableWidth,
-      table: _tablaCompartida(
-        geometry: geometry,
-        mode: ReportInvoiceTableMode.editable,
-        filas: _filasVisibles
-            .map((item) => _crearFila(item.key, item.value, geometry))
-            .toList(),
-      ),
-      footer: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 28, 12),
-        child: FilledButton.icon(
-          onPressed: _reiniciar,
-          style: FilledButton.styleFrom(
-            backgroundColor: context.hg.danger,
-            visualDensity: VisualDensity.compact,
-          ),
-          icon: const Icon(Icons.delete_outline, size: 18),
-          label: const Text('Eliminar reporte'),
-        ),
-      ),
-    );
-  }
-
-  Widget _tarjetaTabla() => Container(
-        key: const ValueKey('report-table-container'),
-        decoration: BoxDecoration(
-          color: context.hg.panel,
-          borderRadius: BorderRadius.circular(14),
-          border:
-              Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: _tabla(),
-      );
-
-  // Conservada como referencia del flujo compacto anterior.
   Widget _botonBarra(
     IconData icono,
     String texto,
@@ -504,69 +463,27 @@ extension _ReporteScreenView on _ReporteScreenState {
 
   void _abrirCargaFacturas() => _navigate(ReportDestination.invoiceImport);
 
-  Widget _barraRedisenada(ReportResponsiveLayout layout) => Container(
-        key: const ValueKey('report-toolbar'),
-        padding: EdgeInsets.all(layout.compact ? 8 : 12),
-        decoration: BoxDecoration(
-          color: context.hg.panel,
-          borderRadius: BorderRadius.circular(14),
-          border:
-              Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+  Widget _barraRedisenada(ReportResponsiveLayout layout) =>
+      ReportDesktopFilters(
+        layout: layout,
+        search: _campoBusquedaRedisenado(),
+        seller: _filtroVendedorRedisenado(),
+        status: _filtroEstadoRedisenado(),
+        paymentTerm: _filtroPlazoWidget(compact: true),
+        clear: _botonBarra(
+            Icons.filter_alt_off_outlined, 'Limpiar filtros', _limpiarFiltros),
+        deleteCustomer: _botonBarra(Icons.person_remove_outlined,
+            'Eliminar cliente', _eliminarReporteCliente),
+        download: FilledButton.icon(
+          onPressed: _guardar,
+          icon: const Icon(Icons.download, size: 18),
+          label: const Text('Descargar PDF'),
         ),
-        child: LayoutBuilder(builder: (context, constraints) {
-          final actions = <Widget>[
-            _filtroVendedorRedisenado(),
-            _filtroEstadoRedisenado(),
-            _filtroPlazoWidget(compact: true),
-            _botonBarra(
-              Icons.filter_alt_off_outlined,
-              'Limpiar filtros',
-              _limpiarFiltros,
-            ),
-            _botonBarra(
-              Icons.person_remove_outlined,
-              'Eliminar cliente',
-              _eliminarReporteCliente,
-            ),
-            FilledButton.icon(
-              onPressed: _guardar,
-              icon: const Icon(Icons.download, size: 18),
-              label: const Text('Descargar PDF'),
-            ),
-            FilledButton.icon(
-              onPressed: _guardarResumenMensual,
-              icon: const Icon(Icons.analytics_outlined, size: 18),
-              label: const Text('Generar reporte mensual'),
-            ),
-          ];
-          final singleLine = constraints.maxWidth >= 1450;
-          if (singleLine) {
-            return Row(
-              children: [
-                Expanded(child: _campoBusquedaRedisenado()),
-                SizedBox(width: layout.compact ? 6 : 10),
-                for (var index = 0; index < actions.length; index++) ...[
-                  actions[index],
-                  if (index < actions.length - 1)
-                    SizedBox(width: layout.compact ? 6 : 10),
-                ],
-              ],
-            );
-          }
-          return Wrap(
-            spacing: layout.compact ? 6 : 10,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width:
-                    constraints.maxWidth >= 1180 ? 280 : constraints.maxWidth,
-                child: _campoBusquedaRedisenado(),
-              ),
-              ...actions,
-            ],
-          );
-        }),
+        monthlyReport: FilledButton.icon(
+          onPressed: _guardarResumenMensual,
+          icon: const Icon(Icons.analytics_outlined, size: 18),
+          label: const Text('Generar reporte mensual'),
+        ),
       );
 
   Widget _tarjetasResumen(ReportResponsiveLayout layout) => ReportSummaryCards(
@@ -582,122 +499,21 @@ extension _ReporteScreenView on _ReporteScreenState {
         labels: reportSummaryLabels,
       );
 
-  Widget _encabezadoPagina(ReportResponsiveLayout layout) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final title = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Reporte de ventas',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Registro mensual de facturas, abonos y saldos por cliente',
-                    style:
-                        TextStyle(fontSize: 12.5, color: context.hg.mutedText),
-                  ),
-                ],
-              );
-              final controls = Wrap(
-                alignment: WrapAlignment.end,
-                spacing: layout.compact ? 6 : 10,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _nuevoReporte,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    icon: const Icon(Icons.calendar_month_outlined, size: 18),
-                    label: const Text('Nuevo mes'),
-                  ),
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Switch(
-                      value: _mostrarResumen,
-                      onChanged: _setMostrarResumen,
-                    ),
-                    Text(_mostrarResumen
-                        ? 'Ocultar resumen'
-                        : 'Mostrar resumen'),
-                  ]),
-                  OutlinedButton.icon(
-                    onPressed: _abrirCargaFacturas,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    icon: const Icon(Icons.upload_file, size: 18),
-                    label: Text('Subir facturas (${_facturas.cantidad})'),
-                  ),
-                  SizedBox(
-                    width: 190,
-                    child: DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      initialValue: _reportes.reportes.isEmpty
-                          ? null
-                          : _reportes.activo.id,
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.calendar_month, size: 19),
-                        isDense: true,
-                      ),
-                      items: _reportes.reportes
-                          .map(
-                            (r) => DropdownMenuItem(
-                              value: r.id,
-                              child: Text(
-                                r.nombre,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (id) async {
-                        if (id == null) return;
-                        await _guardarProgreso();
-                        _activarReporte(
-                          _reportes.reportes.firstWhere((r) => r.id == id),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              );
-              if (constraints.maxWidth >= 960) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(child: title),
-                    const SizedBox(width: 12),
-                    controls,
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  title,
-                  const SizedBox(height: 10),
-                  Align(alignment: Alignment.centerRight, child: controls),
-                ],
-              );
-            },
-          ),
-        ],
+  Widget _encabezadoPagina(ReportResponsiveLayout layout) =>
+      ReportDesktopHeader(
+        layout: layout,
+        reports: _reportes.reportes,
+        activeReportId: _reportes.reportes.isEmpty ? null : _reportes.activo.id,
+        invoiceCount: _facturas.cantidad,
+        showSummary: _mostrarResumen,
+        onCreateMonth: _nuevoReporte,
+        onToggleSummary: _setMostrarResumen,
+        onImportInvoices: _abrirCargaFacturas,
+        onReportChanged: (id) async {
+          if (id == null) return;
+          await _guardarProgreso();
+          _activarReporte(_reportes.reportes.firstWhere((r) => r.id == id));
+        },
       );
 
   Widget _pestana(String texto, bool activa, VoidCallback accion) => TextButton(
@@ -1495,7 +1311,7 @@ extension _ReporteScreenView on _ReporteScreenState {
         labels: reportSummaryLabels,
       );
 
-  Widget _encabezadoMovil() => Column(
+  Widget _encabezadoMovilLegacy() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
@@ -1584,6 +1400,20 @@ extension _ReporteScreenView on _ReporteScreenState {
             ),
           ),
         ],
+      );
+
+  Widget _encabezadoMovil() => ReportMobileHeader(
+        reports: _reportes.reportes,
+        activeReportId: _reportes.reportes.isEmpty ? null : _reportes.activo.id,
+        showSummary: _mostrarResumen,
+        onReportChanged: (id) async {
+          if (id == null) return;
+          await _guardarProgreso();
+          _activarReporte(_reportes.reportes.firstWhere((r) => r.id == id));
+        },
+        onToggleSummary: _setMostrarResumen,
+        onCreateMonth: _nuevoReporte,
+        onImportInvoices: _abrirCargaFacturas,
       );
 
   Widget _vistaMovil() => PopScope(
