@@ -34,9 +34,12 @@ import 'invoice_detail_dialog.dart';
 import 'payment_calendar/payment_calendar_screen.dart';
 import 'payment_calendar/dialogs/reschedule_reminder_dialog.dart';
 import 'reporte/report_invoice_table.dart';
+import 'reporte/report_filter_controls.dart';
+import 'reporte/report_navigation_widgets.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
 import 'reporte/report_responsive_layout.dart';
+import 'reporte/report_summary_cards.dart';
 import 'vendedores_screen.dart';
 
 export 'reporte/report_responsive_layout.dart';

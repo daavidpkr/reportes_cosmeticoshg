@@ -569,142 +569,17 @@ extension _ReporteScreenView on _ReporteScreenState {
         }),
       );
 
-  Widget _kpi(
-    String titulo,
-    String valor,
-    IconData icono,
-    Color color,
-    Color fondo, {
-    required ReportResponsiveLayout layout,
-    bool ultimo = false,
-  }) =>
-      Expanded(
-        child: Container(
-          height: layout.compact ? 88 : 102,
-          margin:
-              EdgeInsets.only(right: ultimo ? 0 : (layout.compact ? 7 : 14)),
-          padding: EdgeInsets.all(layout.compact ? 10 : 16),
-          decoration: BoxDecoration(
-            color: fondo,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: fondo == context.hg.panel
-                  ? Theme.of(context).colorScheme.outlineVariant
-                  : Colors.transparent,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                titulo,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: layout.compact ? 12 : 13,
-                  height: 1.15,
-                  fontWeight: FontWeight.w600,
-                  color: context.hg.mutedText,
-                ),
-              ),
-              SizedBox(height: layout.compact ? 7 : 10),
-              Expanded(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Text(
-                      valor,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: layout.compact ? 17 : 21,
-                        fontWeight: FontWeight.w700,
-                        color: color,
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Container(
-                        width: layout.compact ? 26 : 30,
-                        height: layout.compact ? 26 : 30,
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: .10),
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: Icon(icono,
-                            size: layout.compact ? 15 : 17, color: color),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-
-  Widget _tarjetasResumen(ReportResponsiveLayout layout) => Column(
-        key: const ValueKey('report-kpis'),
-        children: [
-          Row(
-            children: [
-              _kpi(
-                reportSummaryLabels[0],
-                '\$${_historicalAggregates.historicalSales.toStringAsFixed(2)}',
-                Icons.payments_outlined,
-                _historicalSummaryColors.foreground,
-                _historicalSummaryColors.background,
-                layout: layout,
-              ),
-              _kpi(
-                reportSummaryLabels[1],
-                '\$${_historicalAggregates.totalReceivable.toStringAsFixed(2)}',
-                Icons.account_balance_wallet_outlined,
-                _historicalSummaryColors.foreground,
-                _historicalSummaryColors.background,
-                layout: layout,
-              ),
-              _kpi(
-                reportSummaryLabels[2],
-                '${_historicalAggregates.historicalNailPolish}',
-                Icons.brush_outlined,
-                _historicalSummaryColors.foreground,
-                _historicalSummaryColors.background,
-                layout: layout,
-                ultimo: true,
-              ),
-            ],
-          ),
-          SizedBox(height: layout.compact ? 7 : 14),
-          Row(
-            children: [
-              _kpi(
-                reportSummaryLabels[3],
-                '\$${_totalVentas.toStringAsFixed(2)}',
-                Icons.payments_outlined,
-                _monthlySummaryColors.foreground,
-                _monthlySummaryColors.background,
-                layout: layout,
-              ),
-              _kpi(
-                reportSummaryLabels[4],
-                '\$${_totalCobros.toStringAsFixed(2)}',
-                Icons.check_circle_outline,
-                _monthlySummaryColors.foreground,
-                _monthlySummaryColors.background,
-                layout: layout,
-              ),
-              _kpi(
-                reportSummaryLabels[5],
-                '\$${_totalPorCobrar.toStringAsFixed(2)}',
-                Icons.schedule,
-                _monthlySummaryColors.foreground,
-                _monthlySummaryColors.background,
-                layout: layout,
-                ultimo: true,
-              ),
-            ],
-          ),
+  Widget _tarjetasResumen(ReportResponsiveLayout layout) => ReportSummaryCards(
+        layout: layout,
+        historicalAggregates: _historicalAggregates,
+        monthlyValues: [
+          '\$${_totalVentas.toStringAsFixed(2)}',
+          '\$${_totalCobros.toStringAsFixed(2)}',
+          '\$${_totalPorCobrar.toStringAsFixed(2)}',
         ],
+        historicalColors: _historicalSummaryColors,
+        monthlyColors: _monthlySummaryColors,
+        labels: reportSummaryLabels,
       );
 
   Widget _encabezadoPagina(ReportResponsiveLayout layout) => Column(
@@ -843,7 +718,7 @@ extension _ReporteScreenView on _ReporteScreenState {
         ),
       );
 
-  Widget _barraSuperior() => Container(
+  Widget _barraSuperiorLegacy() => Container(
         height: 64,
         padding: const EdgeInsets.symmetric(horizontal: 28),
         decoration: const BoxDecoration(
@@ -949,6 +824,50 @@ extension _ReporteScreenView on _ReporteScreenState {
             ),
           ],
         ),
+      );
+
+  Widget _barraSuperior() => ReportDesktopTopBar(
+        leading: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!isPrimaryReportDestination(_destination)) ...[
+              IconButton(
+                tooltip: 'AtrÃ¡s',
+                onPressed: _goBack,
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+              ),
+              const SizedBox(width: 4),
+            ],
+            ReportLogoMenu(
+              destination: _destination,
+              onSelected: (destination) {
+                if (destination == ReportDestination.sellers) {
+                  _gestionarVendedores();
+                } else {
+                  _navigate(destination);
+                }
+              },
+            ),
+          ],
+        ),
+        navigation: [
+          _pestana('Reporte de ventas', _destination == ReportDestination.sales,
+              _mostrarReporteVentas),
+          _pestana('BÃºsqueda general', _vistaBusquedaGeneral,
+              () => _navigate(ReportDestination.globalSearch)),
+          _pestana('Reporte de Cobros Mensuales', _vistaCobrosMensuales,
+              () => _navigate(ReportDestination.monthlyCollections)),
+          _pestana('Clientes', _vistaClientes, _mostrarClientes),
+          _pestana('CatÃ¡logos', _vistaCatalogos,
+              () => _navigate(ReportDestination.catalogs)),
+        ],
+        onCalendar: _abrirRecordatorios,
+        calendarActive: _vistaCalendario,
+        onRefresh: _actualizando ? null : _actualizarDesdeSupabase,
+        refreshing: _actualizando,
+        onToggleTheme: widget.onCambiarTema,
+        darkMode: widget.modoOscuro,
+        onLogout: widget.onCerrarSesion,
       );
 
   Widget _datoMovil(String etiqueta, String valor, {Color? color}) => SizedBox(
@@ -1309,7 +1228,7 @@ extension _ReporteScreenView on _ReporteScreenState {
         ),
       );
 
-  Widget _controlesMoviles() => Column(
+  Widget _controlesMovilesLegacy() => Column(
         children: [
           Container(
             decoration: BoxDecoration(
@@ -1383,6 +1302,51 @@ extension _ReporteScreenView on _ReporteScreenState {
         ],
       );
 
+  Widget _controlesMoviles() => ReportMobileFilterControls(
+        search: _campoBusquedaMovil(),
+        seller: _filtroVendedorMovil(),
+        status: _filtroEstadoMovil(),
+        paymentTerm: _filtroPlazoWidget(),
+        monthlyReportAction: Row(
+          children: [
+            Expanded(
+              child: FilledButton.tonalIcon(
+                onPressed: _guardarResumenMensual,
+                style: _estiloAccionMovil,
+                icon: const Icon(Icons.analytics_outlined, size: 17),
+                label: const Text('Reporte mensual'),
+              ),
+            ),
+          ],
+        ),
+        clearAction: SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _limpiarFiltros,
+            icon: const Icon(Icons.filter_alt_off_outlined, size: 17),
+            label: const Text('Limpiar filtros y orden'),
+          ),
+        ),
+        deleteCustomerAction: SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _eliminarReporteCliente,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: context.hg.plum,
+              backgroundColor: context.hg.panel,
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999)),
+            ),
+            icon: const Icon(Icons.person_remove_outlined, size: 17),
+            label: const Text('Eliminar cliente'),
+          ),
+        ),
+      );
+
   ButtonStyle get _estiloAccionMovil => FilledButton.styleFrom(
         foregroundColor: context.hg.plum,
         backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
@@ -1391,7 +1355,7 @@ extension _ReporteScreenView on _ReporteScreenState {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       );
 
-  Widget _kpiMovil(
+  Widget _kpiMovilLegacy(
     String titulo,
     String valor,
     IconData icono,
@@ -1464,7 +1428,7 @@ extension _ReporteScreenView on _ReporteScreenState {
     );
   }
 
-  Widget _resumenMovil() => LayoutBuilder(
+  Widget _resumenMovilLegacy() => LayoutBuilder(
         builder: (context, constraints) => GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,
@@ -1473,42 +1437,42 @@ extension _ReporteScreenView on _ReporteScreenState {
           crossAxisSpacing: 10,
           childAspectRatio: 1.35,
           children: [
-            _kpiMovil(
+            _kpiMovilLegacy(
               reportSummaryLabels[0],
               '\$${_historicalAggregates.historicalSales.toStringAsFixed(2)}',
               Icons.payments_outlined,
               _historicalSummaryColors.foreground,
               fondo: _historicalSummaryColors.background,
             ),
-            _kpiMovil(
+            _kpiMovilLegacy(
               reportSummaryLabels[1],
               '\$${_historicalAggregates.totalReceivable.toStringAsFixed(2)}',
               Icons.account_balance_wallet_outlined,
               _historicalSummaryColors.foreground,
               fondo: _historicalSummaryColors.background,
             ),
-            _kpiMovil(
+            _kpiMovilLegacy(
               reportSummaryLabels[2],
               '${_historicalAggregates.historicalNailPolish}',
               Icons.brush_outlined,
               _historicalSummaryColors.foreground,
               fondo: _historicalSummaryColors.background,
             ),
-            _kpiMovil(
+            _kpiMovilLegacy(
               reportSummaryLabels[3],
               '\$${_totalVentas.toStringAsFixed(2)}',
               Icons.payments_outlined,
               _monthlySummaryColors.foreground,
               fondo: _monthlySummaryColors.background,
             ),
-            _kpiMovil(
+            _kpiMovilLegacy(
               reportSummaryLabels[4],
               '\$${_totalCobros.toStringAsFixed(2)}',
               Icons.check_circle_outline,
               _monthlySummaryColors.foreground,
               fondo: _monthlySummaryColors.background,
             ),
-            _kpiMovil(
+            _kpiMovilLegacy(
               reportSummaryLabels[5],
               '\$${_totalPorCobrar.toStringAsFixed(2)}',
               Icons.schedule,
@@ -1517,6 +1481,18 @@ extension _ReporteScreenView on _ReporteScreenState {
             ),
           ],
         ),
+      );
+
+  Widget _resumenMovil() => ReportMobileSummary(
+        historicalAggregates: _historicalAggregates,
+        monthlyValues: [
+          '\$${_totalVentas.toStringAsFixed(2)}',
+          '\$${_totalCobros.toStringAsFixed(2)}',
+          '\$${_totalPorCobrar.toStringAsFixed(2)}',
+        ],
+        historicalColors: _historicalSummaryColors,
+        monthlyColors: _monthlySummaryColors,
+        labels: reportSummaryLabels,
       );
 
   Widget _encabezadoMovil() => Column(
@@ -1740,11 +1716,8 @@ extension _ReporteScreenView on _ReporteScreenState {
               ),
         bottomNavigationBar: mobileNavigationIndex(_destination) == null
             ? null
-            : NavigationBar(
-                height: 68,
+            : ReportMobileNavigationBar(
                 selectedIndex: mobileNavigationIndex(_destination)!,
-                indicatorColor:
-                    Theme.of(context).colorScheme.secondaryContainer,
                 onDestinationSelected: (index) =>
                     _navigate(destinationForMobileIndex(index)),
                 destinations: mobileReportNavigationDestinations,
