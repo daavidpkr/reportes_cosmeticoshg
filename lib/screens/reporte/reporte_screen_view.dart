@@ -580,6 +580,7 @@ extension _ReporteScreenView on _ReporteScreenState {
   }) =>
       Expanded(
         child: Container(
+          height: layout.compact ? 88 : 102,
           margin:
               EdgeInsets.only(right: ultimo ? 0 : (layout.compact ? 7 : 14)),
           padding: EdgeInsets.all(layout.compact ? 10 : 16),
@@ -592,41 +593,49 @@ extension _ReporteScreenView on _ReporteScreenState {
                   : Colors.transparent,
             ),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text(
+                titulo,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: layout.compact ? 12 : 13,
+                  height: 1.15,
+                  fontWeight: FontWeight.w600,
+                  color: context.hg.mutedText,
+                ),
+              ),
+              SizedBox(height: layout.compact ? 7 : 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
                     Text(
-                      titulo,
-                      style: TextStyle(
-                        fontSize: layout.compact ? 9.5 : 10.5,
-                        letterSpacing: 1.1,
-                        color: context.hg.mutedText,
-                      ),
-                    ),
-                    SizedBox(height: layout.compact ? 3 : 6),
-                    Text(
                       valor,
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: layout.compact ? 17 : 21,
                         fontWeight: FontWeight.w700,
                         color: color,
                       ),
                     ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Container(
+                        width: layout.compact ? 26 : 30,
+                        height: layout.compact ? 26 : 30,
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: .10),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Icon(icono,
+                            size: layout.compact ? 15 : 17, color: color),
+                      ),
+                    ),
                   ],
                 ),
-              ),
-              Container(
-                width: layout.compact ? 26 : 30,
-                height: layout.compact ? 26 : 30,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: .10),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child:
-                    Icon(icono, size: layout.compact ? 15 : 17, color: color),
               ),
             ],
           ),
@@ -1391,7 +1400,7 @@ extension _ReporteScreenView on _ReporteScreenState {
   }) {
     final colorFondo = fondo ?? context.hg.panel;
     return Container(
-      padding: const EdgeInsets.fromLTRB(13, 12, 10, 12),
+      padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
       decoration: BoxDecoration(
         color: colorFondo,
         borderRadius: BorderRadius.circular(14),
@@ -1401,49 +1410,53 @@ extension _ReporteScreenView on _ReporteScreenState {
               : Colors.transparent,
         ),
       ),
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 28),
-                child: Text(
-                  titulo,
-                  style: TextStyle(
-                    color: context.hg.mutedText,
-                    fontSize: 9.5,
-                    letterSpacing: .8,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 5),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  valor,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            titulo,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: context.hg.mutedText,
+              fontSize: 12,
+              height: 1.15,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          Positioned(
-            top: 0,
-            right: 0,
-            child: Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: .10),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(icono, size: 13, color: color),
+          const SizedBox(height: 9),
+          Expanded(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 25),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      valor,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: .10),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(icono, size: 13, color: color),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -1453,12 +1466,12 @@ extension _ReporteScreenView on _ReporteScreenState {
 
   Widget _resumenMovil() => LayoutBuilder(
         builder: (context, constraints) => GridView.count(
-          crossAxisCount: constraints.maxWidth < 330 ? 1 : 2,
+          crossAxisCount: 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          childAspectRatio: constraints.maxWidth < 330 ? 3.2 : 1.55,
+          childAspectRatio: 1.35,
           children: [
             _kpiMovil(
               reportSummaryLabels[0],
