@@ -239,6 +239,9 @@ class ReporteScreen extends StatefulWidget {
     this.modoOscuro = false,
     this.initialCalendarDate,
     this.calendarRequestId = 0,
+    this.reportesService,
+    this.vendedoresStore,
+    this.customerFinder,
     super.key,
   });
 
@@ -247,6 +250,9 @@ class ReporteScreen extends StatefulWidget {
   final bool modoOscuro;
   final DateTime? initialCalendarDate;
   final int calendarRequestId;
+  final SupabaseReportesService? reportesService;
+  final VendedoresStore? vendedoresStore;
+  final Future<BillingCustomer?> Function(String customerId)? customerFinder;
 
   @override
   State<ReporteScreen> createState() => _ReporteScreenState();
@@ -258,10 +264,10 @@ class _ReporteScreenState extends State<ReporteScreen>
   static const _opcionAnulada = 'ANULADA';
   final _facturas = FacturasStore.instance;
   final _exporter = ReporteExporter();
-  final _vendedores = VendedoresStore();
+  late final VendedoresStore _vendedores;
   final _reportes = ReportesStore();
   final _filterPreferences = ReportFilterPreferencesStore();
-  final _supabaseReportes = SupabaseReportesService();
+  late final SupabaseReportesService _supabaseReportes;
   CustomerTermsDataSource? _customerTermsRepository;
   CustomerTermsDataSource get _profileCustomerTerms =>
       _customerTermsRepository ??= CustomerTermsRepository();
@@ -341,6 +347,8 @@ class _ReporteScreenState extends State<ReporteScreen>
   @override
   void initState() {
     super.initState();
+    _vendedores = widget.vendedoresStore ?? VendedoresStore();
+    _supabaseReportes = widget.reportesService ?? SupabaseReportesService();
     WidgetsBinding.instance.addObserver(this);
     _appEnPrimerPlano =
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
@@ -1107,7 +1115,9 @@ class _ReporteScreenState extends State<ReporteScreen>
     if (customerId.isEmpty) return false;
     BillingCustomer? customer;
     try {
-      customer = await CustomerTermsRepository().findCustomerById(customerId);
+      customer = widget.customerFinder != null
+          ? await widget.customerFinder!(customerId)
+          : await CustomerTermsRepository().findCustomerById(customerId);
     } catch (_) {
       customer = null;
     }
