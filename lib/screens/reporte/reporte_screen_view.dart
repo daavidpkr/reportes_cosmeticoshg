@@ -956,21 +956,9 @@ extension _ReporteScreenView on _ReporteScreenState {
 
   Widget _listaMovil() {
     final filas = _filasVisibles.map((item) => item.value).toList();
-    if (filas.isEmpty) {
-      return const SliverToBoxAdapter(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Center(child: Text('No hay registros para mostrar.')),
-        ),
-      );
-    }
-    return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      sliver: SliverList.separated(
-        itemCount: filas.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
-        itemBuilder: (context, indice) => _tarjetaFilaMovil(filas[indice]),
-      ),
+    return ReportMobileInvoiceList(
+      invoices: filas,
+      itemBuilder: (context, fila) => _tarjetaFilaMovil(fila),
     );
   }
 
@@ -1653,49 +1641,10 @@ extension _ReporteScreenView on _ReporteScreenState {
                                                   ),
                                                 ),
                                                 _listaMovil(),
-                                                SliverToBoxAdapter(
-                                                  child: Padding(
-                                                    padding: const EdgeInsets
-                                                        .fromLTRB(
-                                                        14, 4, 14, 110),
-                                                    child: Column(
-                                                      children: [
-                                                        SizedBox(
-                                                          width:
-                                                              double.infinity,
-                                                          child:
-                                                              FilledButton.icon(
-                                                            onPressed:
-                                                                _reiniciar,
-                                                            style: FilledButton
-                                                                .styleFrom(
-                                                              backgroundColor:
-                                                                  context.hg
-                                                                      .danger,
-                                                              foregroundColor:
-                                                                  Colors.white,
-                                                              padding:
-                                                                  const EdgeInsets
-                                                                      .all(13),
-                                                              shape:
-                                                                  RoundedRectangleBorder(
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
-                                                                            12),
-                                                              ),
-                                                            ),
-                                                            icon: const Icon(
-                                                                Icons
-                                                                    .delete_outline,
-                                                                size: 18),
-                                                            label: const Text(
-                                                                'Eliminar reporte'),
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
+                                                ReportMobileDeleteFooter(
+                                                  onDelete: _reiniciar,
+                                                  backgroundColor:
+                                                      context.hg.danger,
                                                 ),
                                               ],
                                             ),

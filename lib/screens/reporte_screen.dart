@@ -39,6 +39,7 @@ import 'reporte/report_desktop_content.dart';
 import 'reporte/report_desktop_filters.dart';
 import 'reporte/report_header.dart';
 import 'reporte/report_navigation_widgets.dart';
+import 'reporte/report_mobile_list.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
 import 'reporte/report_responsive_layout.dart';
