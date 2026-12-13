@@ -45,6 +45,7 @@ import 'reporte/report_filter_engine.dart';
 import 'reporte/report_summary_calculator.dart';
 import 'reporte/report_navigation_controller.dart';
 import 'reporte/report_filters_controller.dart';
+import 'reporte/report_sync_controller.dart';
 import 'reporte/report_editable_invoice_row.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
@@ -256,6 +257,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   static const _summaryCalculator = ReportSummaryCalculator();
   late final ReportNavigationController _navigationController;
   late final SupabaseReportesService _supabaseReportes;
+  late final ReportSyncController _syncController;
   CustomerTermsDataSource? _customerTermsRepository;
   CustomerTermsDataSource get _profileCustomerTerms =>
       _customerTermsRepository ??= CustomerTermsRepository();
@@ -266,11 +268,11 @@ class _ReporteScreenState extends State<ReporteScreen>
   int _realtimeGeneration = 0;
   bool _appEnPrimerPlano = true;
   bool _openingInvoiceDetail = false;
-  bool _actualizando = false;
   bool _mostrarResumen = true;
   final Set<String> _abonosGuardandose = {};
   int _versionCobrosMensuales = 0;
-  ReportAggregates _historicalAggregates = const ReportAggregates.empty();
+  ReportAggregates get _historicalAggregates => _syncController.aggregates;
+  bool get _actualizando => _syncController.refreshing;
 
   String get _filtro => _filtersController.query;
   set _filtro(String value) => _filtersController.setQuery(value);
@@ -307,6 +309,10 @@ class _ReporteScreenState extends State<ReporteScreen>
     if (mounted) setState(() {});
   }
 
+  void _onSyncChanged() {
+    if (mounted) setState(() {});
+  }
+
   ReportResponsiveLayout get _reportLayout =>
       ReportResponsiveLayout.forWidth(MediaQuery.sizeOf(context).width);
 
@@ -321,6 +327,12 @@ class _ReporteScreenState extends State<ReporteScreen>
     _navigationController.addListener(_onNavigationChanged);
     _vendedores = widget.vendedoresStore ?? VendedoresStore();
     _supabaseReportes = widget.reportesService ?? SupabaseReportesService();
+    _syncController = ReportSyncController(
+      service: SupabaseReportSyncService(_supabaseReportes),
+      reports: ReportesStoreSyncAdapter(_reportes),
+      vendors: VendedoresSyncAdapter(_vendedores),
+    );
+    _syncController.addListener(_onSyncChanged);
     WidgetsBinding.instance.addObserver(this);
     _appEnPrimerPlano =
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
@@ -350,6 +362,8 @@ class _ReporteScreenState extends State<ReporteScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _filtersController.dispose();
+    _syncController.removeListener(_onSyncChanged);
+    _syncController.dispose();
     _navigationController.removeListener(_onNavigationChanged);
     _navigationController.dispose();
     _realtimeGeneration++;
@@ -385,7 +399,13 @@ class _ReporteScreenState extends State<ReporteScreen>
       setState(
           () => _mostrarResumen = prefs.getBool('report_show_summary') ?? true);
     }
-    await Future.wait([_cargarVendedores(), _cargarReportes()]);
+    final loaded = await _syncController.loadInitial();
+    if (!loaded) {
+      _mostrarErrorNube(
+          'No se pudieron cargar los reportes: ${_syncController.error}');
+    } else if (mounted) {
+      _activarReporte(_reportes.activo, guardar: false);
+    }
     await _restaurarFiltros();
   }
 
@@ -431,48 +451,24 @@ class _ReporteScreenState extends State<ReporteScreen>
     if (mounted) setState(_busquedaController.clear);
   }
 
-  Future<void> _cargarVendedores() async {
-    await _vendedores.cargar();
-    if (mounted) setState(() {});
-  }
-
   Future<void> _cargarReportes() async {
-    try {
-      final resultados = await Future.wait([
-        _supabaseReportes.obtenerReportesMensuales(),
-        _supabaseReportes.obtenerAgregadosReportes(),
-      ]);
-      final datos = List<Map<String, dynamic>>.from(resultados[0] as List);
-
-      await _reportes.cargarDesdeNube(datos);
-
-      if (datos.isEmpty) {
-        await _supabaseReportes.guardarReporteMensual(
-          _reportes.activo.anio,
-          _reportes.activo.mes,
-        );
-      }
-
-      if (!mounted) return;
-
-      _historicalAggregates = resultados[1] as ReportAggregates;
-
-      _activarReporte(_reportes.activo, guardar: false);
-    } catch (error) {
-      _mostrarErrorNube('No se pudieron cargar los reportes: $error');
+    final loaded = await _syncController.reload();
+    if (!loaded) {
+      _mostrarErrorNube(
+          'No se pudieron cargar los reportes: ${_syncController.error}');
+      return;
     }
+    if (mounted) _activarReporte(_reportes.activo, guardar: false);
   }
 
   Future<void> _actualizarDesdeSupabase() async {
     if (_actualizando) return;
-    setState(() => _actualizando = true);
     try {
       final auth = Supabase.instance.client.auth;
       if (auth.currentSession == null) {
         throw const AuthException('La sesión ya no está activa.');
       }
       await auth.refreshSession();
-      await _vendedores.cargar();
       await _cargarReportes();
       if (!mounted) return;
       if (_vistaCobrosMensuales) {
@@ -485,16 +481,14 @@ class _ReporteScreenState extends State<ReporteScreen>
       );
     } catch (error) {
       _mostrarErrorNube('No se pudo actualizar: $error');
-    } finally {
-      if (mounted) setState(() => _actualizando = false);
     }
   }
 
   Future<void> _actualizarConsumidoresDeAbonos() async {
-    final aggregates = await _supabaseReportes.obtenerAgregadosReportes();
+    final updated = await _syncController.refreshAggregates();
+    if (!updated) return;
     if (!mounted) return;
     setState(() {
-      _historicalAggregates = aggregates;
       _versionCobrosMensuales++;
     });
   }
