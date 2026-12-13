@@ -1,0 +1,176 @@
+import 'package:flutter/foundation.dart';
+
+import '../../services/reportes_store.dart';
+import '../../services/supabase_reportes_service.dart';
+import '../../services/vendedores_store.dart';
+
+abstract class ReportSyncService {
+  Future<List<Map<String, dynamic>>> fetchReports();
+
+  Future<ReportAggregates> fetchAggregates();
+
+  Future<void> saveMonthlyReport(int year, int month);
+}
+
+class SupabaseReportSyncService implements ReportSyncService {
+  SupabaseReportSyncService(this._service);
+
+  final SupabaseReportesService _service;
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchReports() =>
+      _service.obtenerReportesMensuales();
+
+  @override
+  Future<ReportAggregates> fetchAggregates() =>
+      _service.obtenerAgregadosReportes();
+
+  @override
+  Future<void> saveMonthlyReport(int year, int month) =>
+      _service.guardarReporteMensual(year, month);
+}
+
+abstract class ReportSyncReportsStore {
+  List<ReporteMensual> get reports;
+
+  ReporteMensual get active;
+
+  Future<void> load(List<Map<String, dynamic>> data);
+}
+
+class ReportesStoreSyncAdapter implements ReportSyncReportsStore {
+  ReportesStoreSyncAdapter(this._store);
+
+  final ReportesStore _store;
+
+  @override
+  List<ReporteMensual> get reports => _store.reportes;
+
+  @override
+  ReporteMensual get active => _store.activo;
+
+  @override
+  Future<void> load(List<Map<String, dynamic>> data) =>
+      _store.cargarDesdeNube(data);
+}
+
+abstract class ReportSyncVendorsStore {
+  List<Vendedor> get sellers;
+
+  Future<void> load();
+}
+
+class VendedoresSyncAdapter implements ReportSyncVendorsStore {
+  VendedoresSyncAdapter(this._store);
+
+  final VendedoresStore _store;
+
+  @override
+  List<Vendedor> get sellers => _store.vendedores;
+
+  @override
+  Future<void> load() => _store.cargar();
+}
+
+class ReportSyncController extends ChangeNotifier {
+  ReportSyncController({
+    required ReportSyncService service,
+    required ReportSyncReportsStore reports,
+    required ReportSyncVendorsStore vendors,
+  })  : _service = service,
+        _reports = reports,
+        _vendors = vendors;
+
+  final ReportSyncService _service;
+  final ReportSyncReportsStore _reports;
+  final ReportSyncVendorsStore _vendors;
+  bool _loading = false;
+  bool _refreshing = false;
+  int _generation = 0;
+  ReportAggregates _aggregates = const ReportAggregates.empty();
+  Object? _error;
+  bool _disposed = false;
+
+  bool get loading => _loading;
+  bool get refreshing => _refreshing;
+  List<ReporteMensual> get reports => _reports.reports;
+  ReporteMensual get activeReport => _reports.active;
+  List<Vendedor> get sellers => _vendors.sellers;
+  ReportAggregates get aggregates => _aggregates;
+  Object? get error => _error;
+
+  Future<bool> loadInitial() => _load(initial: true);
+
+  Future<bool> reload() => _load(initial: false);
+
+  Future<bool> refreshAggregates() async {
+    final generation = ++_generation;
+    try {
+      final aggregates = await _service.fetchAggregates();
+      if (_disposed || generation != _generation) return false;
+      _aggregates = aggregates;
+      _error = null;
+      notifyListeners();
+      return true;
+    } catch (error) {
+      if (!_disposed && generation == _generation) {
+        _error = error;
+        notifyListeners();
+      }
+      return false;
+    }
+  }
+
+  Future<bool> _load({required bool initial}) async {
+    final generation = ++_generation;
+    if (initial) {
+      _loading = true;
+    } else {
+      _refreshing = true;
+    }
+    _error = null;
+    notifyListeners();
+    try {
+      final results = await Future.wait<dynamic>([
+        _service.fetchReports(),
+        _service.fetchAggregates(),
+        _vendors.load(),
+      ]);
+      if (_disposed || generation != _generation) return false;
+      final reportData = List<Map<String, dynamic>>.from(results[0] as List);
+      final aggregates = results[1] as ReportAggregates;
+      await _reports.load(reportData);
+      if (_disposed || generation != _generation) return false;
+      if (reportData.isEmpty) {
+        await _service.saveMonthlyReport(
+          _reports.active.anio,
+          _reports.active.mes,
+        );
+      }
+      if (_disposed || generation != _generation) return false;
+      _aggregates = aggregates;
+      _error = null;
+      notifyListeners();
+      return true;
+    } catch (error) {
+      if (!_disposed && generation == _generation) {
+        _error = error;
+        notifyListeners();
+      }
+      return false;
+    } finally {
+      if (!_disposed && generation == _generation) {
+        _loading = false;
+        _refreshing = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _generation++;
+    super.dispose();
+  }
+}
