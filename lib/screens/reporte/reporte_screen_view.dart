@@ -849,10 +849,7 @@ extension _ReporteScreenView on _ReporteScreenState {
               padding: const EdgeInsets.all(13),
               child: Row(
                 children: [
-                  ReportMobileInvoiceNumber(
-                    data: ReportMobileInvoiceNumberData(number: fila.numero),
-                  ),
-                  const SizedBox(width: 10),
+                  ReportMobileInvoiceLeading(number: fila.numero),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -899,17 +896,9 @@ extension _ReporteScreenView on _ReporteScreenState {
                       ],
                     ),
                   ),
-                  ReportMobileInvoiceBalance(
-                    data: ReportMobileInvoiceBalanceData(
-                      balance: fila.saldo,
-                      cancelled: fila.anulada,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(
-                    Icons.chevron_right,
-                    size: 22,
-                    color: context.hg.mutedText,
+                  ReportMobileInvoiceTrailing(
+                    balance: fila.saldo,
+                    cancelled: fila.anulada,
                   ),
                 ],
               ),
