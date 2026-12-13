@@ -46,6 +46,7 @@ import 'reporte/report_summary_calculator.dart';
 import 'reporte/report_navigation_controller.dart';
 import 'reporte/report_filters_controller.dart';
 import 'reporte/report_sync_controller.dart';
+import 'reporte/report_realtime_controller.dart';
 import 'reporte/report_editable_invoice_row.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
@@ -258,15 +259,13 @@ class _ReporteScreenState extends State<ReporteScreen>
   late final ReportNavigationController _navigationController;
   late final SupabaseReportesService _supabaseReportes;
   late final ReportSyncController _syncController;
+  late final ReportRealtimeController _realtimeController;
   CustomerTermsDataSource? _customerTermsRepository;
   CustomerTermsDataSource get _profileCustomerTerms =>
       _customerTermsRepository ??= CustomerTermsRepository();
   late List<FilaVenta> _filas;
   int _handledCalendarRequestId = 0;
   final _busquedaController = TextEditingController();
-  StreamSubscription<List<Map<String, dynamic>>>? _filasSubscription;
-  int _realtimeGeneration = 0;
-  bool _appEnPrimerPlano = true;
   bool _openingInvoiceDetail = false;
   bool _mostrarResumen = true;
   final Set<String> _abonosGuardandose = {};
@@ -332,10 +331,13 @@ class _ReporteScreenState extends State<ReporteScreen>
       reports: ReportesStoreSyncAdapter(_reportes),
       vendors: VendedoresSyncAdapter(_vendedores),
     );
+    _realtimeController = ReportRealtimeController(
+      service: SupabaseReportRealtimeService(_supabaseReportes),
+      onRows: _onRealtimeRows,
+      onError: _onRealtimeError,
+    );
     _syncController.addListener(_onSyncChanged);
     WidgetsBinding.instance.addObserver(this);
-    _appEnPrimerPlano =
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     _crearFilas();
     _inicializar();
     _applyCalendarRequest();
@@ -366,8 +368,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     _syncController.dispose();
     _navigationController.removeListener(_onNavigationChanged);
     _navigationController.dispose();
-    _realtimeGeneration++;
-    _filasSubscription?.cancel();
+    _realtimeController.dispose();
     _busquedaController.dispose();
     super.dispose();
   }
@@ -375,16 +376,11 @@ class _ReporteScreenState extends State<ReporteScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final enPrimerPlano = state == AppLifecycleState.resumed;
-    if (enPrimerPlano == _appEnPrimerPlano) return;
-    _appEnPrimerPlano = enPrimerPlano;
     if (!enPrimerPlano) {
-      _realtimeGeneration++;
-      final subscription = _filasSubscription;
-      _filasSubscription = null;
-      if (subscription != null) unawaited(subscription.cancel());
+      unawaited(_realtimeController.pause());
       return;
     }
-    unawaited(_recuperarYEscucharReporteActivo());
+    unawaited(_realtimeController.resume(_realtimeTarget));
   }
 
   void _abrirRecordatorios() => _navigate(ReportDestination.calendar);
@@ -507,54 +503,22 @@ class _ReporteScreenState extends State<ReporteScreen>
   }
 
   void _escucharReporteActivo() {
-    final reporte = _reportes.activo;
-    unawaited(_crearSuscripcionRealtime(reporte));
+    unawaited(_realtimeController.listen(_realtimeTarget));
   }
 
-  Future<void> _recuperarYEscucharReporteActivo() async {
-    final reporte = _reportes.activo;
-    final generation = ++_realtimeGeneration;
-    final anterior = _filasSubscription;
-    _filasSubscription = null;
-    if (anterior != null) await anterior.cancel();
-    try {
-      final datos = await _supabaseReportes.obtenerFilasReporte(reporte.nombre);
-      if (!_realtimeVigente(generation, reporte)) return;
-      _aplicarFilasRealtime(datos, reporte);
-      await _crearSuscripcionRealtime(reporte, generation: generation);
-    } catch (error) {
-      if (_realtimeVigente(generation, reporte)) {
-        _mostrarErrorRealtime(error);
-      }
-    }
+  ReportRealtimeTarget get _realtimeTarget => ReportRealtimeTarget(
+        id: _reportes.activo.id,
+        name: _reportes.activo.nombre,
+      );
+
+  Future<void> _recuperarYEscucharReporteActivo() =>
+      _realtimeController.reconnect(_realtimeTarget);
+
+  void _onRealtimeRows(List<Map<String, dynamic>> datos) {
+    _aplicarFilasRealtime(datos, _reportes.activo);
   }
 
-  Future<void> _crearSuscripcionRealtime(
-    ReporteMensual reporte, {
-    int? generation,
-  }) async {
-    final currentGeneration = generation ?? ++_realtimeGeneration;
-    final anterior = _filasSubscription;
-    _filasSubscription = null;
-    if (anterior != null) await anterior.cancel();
-    if (!_realtimeVigente(currentGeneration, reporte)) return;
-    _filasSubscription = _supabaseReportes.observarFilas(reporte.nombre).listen(
-      (datos) {
-        if (!_realtimeVigente(currentGeneration, reporte)) return;
-        _aplicarFilasRealtime(datos, reporte);
-      },
-      onError: (Object error) {
-        if (!_realtimeVigente(currentGeneration, reporte)) return;
-        _mostrarErrorRealtime(error);
-      },
-    );
-  }
-
-  bool _realtimeVigente(int generation, ReporteMensual reporte) =>
-      mounted &&
-      _appEnPrimerPlano &&
-      generation == _realtimeGeneration &&
-      _reportes.activo.id == reporte.id;
+  void _onRealtimeError(Object error) => _mostrarErrorRealtime(error);
 
   void _aplicarFilasRealtime(
     List<Map<String, dynamic>> datos,
@@ -618,7 +582,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   }
 
   void _mostrarErrorRealtime(Object error) {
-    if (!mounted || !_appEnPrimerPlano) return;
+    if (!mounted || !_realtimeController.foreground) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
