@@ -849,22 +849,8 @@ extension _ReporteScreenView on _ReporteScreenState {
               padding: const EdgeInsets.all(13),
               child: Row(
                 children: [
-                  Container(
-                    width: 26,
-                    height: 26,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '${fila.numero}',
-                      style: TextStyle(
-                        color: context.hg.plum,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                  ReportMobileInvoiceNumber(
+                    data: ReportMobileInvoiceNumberData(number: fila.numero),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
