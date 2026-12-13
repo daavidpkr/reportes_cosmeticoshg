@@ -44,6 +44,7 @@ import 'reporte/report_mobile_scaffold.dart';
 import 'reporte/report_filter_engine.dart';
 import 'reporte/report_summary_calculator.dart';
 import 'reporte/report_navigation_controller.dart';
+import 'reporte/report_filters_controller.dart';
 import 'reporte/report_editable_invoice_row.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
@@ -250,7 +251,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   final _exporter = ReporteExporter();
   late final VendedoresStore _vendedores;
   final _reportes = ReportesStore();
-  final _filterPreferences = ReportFilterPreferencesStore();
+  late final ReportFiltersController _filtersController;
   static const _filterEngine = ReportFilterEngine();
   static const _summaryCalculator = ReportSummaryCalculator();
   late final ReportNavigationController _navigationController;
@@ -259,13 +260,6 @@ class _ReporteScreenState extends State<ReporteScreen>
   CustomerTermsDataSource get _profileCustomerTerms =>
       _customerTermsRepository ??= CustomerTermsRepository();
   late List<FilaVenta> _filas;
-  String _filtro = '';
-  String _filtroVendedor = '';
-  String _filtroEstado = 'todos';
-  String _filtroPlazo = '';
-  final Map<String, String> _filtrosColumnas = {};
-  String? _ordenColumna;
-  bool _ordenAscendente = true;
   int _handledCalendarRequestId = 0;
   final _busquedaController = TextEditingController();
   StreamSubscription<List<Map<String, dynamic>>>? _filasSubscription;
@@ -277,8 +271,16 @@ class _ReporteScreenState extends State<ReporteScreen>
   final Set<String> _abonosGuardandose = {};
   int _versionCobrosMensuales = 0;
   ReportAggregates _historicalAggregates = const ReportAggregates.empty();
-  String? _filterUserId;
-  String? _filterOrganizationId;
+
+  String get _filtro => _filtersController.query;
+  set _filtro(String value) => _filtersController.setQuery(value);
+  String get _filtroVendedor => _filtersController.seller;
+  set _filtroVendedor(String value) => _filtersController.setSeller(value);
+  String get _filtroEstado => _filtersController.status;
+  set _filtroEstado(String value) => _filtersController.setStatus(value);
+  String get _filtroPlazo => _filtersController.paymentTerm;
+  set _filtroPlazo(String value) => _filtersController.setPaymentTerm(value);
+  Map<String, String> get _filtrosColumnas => _filtersController.columnFilters;
 
   ReportDestination get _destination => _navigationController.destination;
 
@@ -313,6 +315,8 @@ class _ReporteScreenState extends State<ReporteScreen>
   @override
   void initState() {
     super.initState();
+    _filtersController =
+        ReportFiltersController(preferences: ReportFilterPreferencesStore());
     _navigationController = ReportNavigationController();
     _navigationController.addListener(_onNavigationChanged);
     _vendedores = widget.vendedoresStore ?? VendedoresStore();
@@ -345,6 +349,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _filtersController.dispose();
     _navigationController.removeListener(_onNavigationChanged);
     _navigationController.dispose();
     _realtimeGeneration++;
@@ -399,52 +404,21 @@ class _ReporteScreenState extends State<ReporteScreen>
       if (userId == null || organizationId == null || organizationId.isEmpty) {
         return;
       }
-      _filterUserId = userId;
-      _filterOrganizationId = organizationId;
-      final saved = await _filterPreferences.load(
+      await _filtersController.restore(
         userId: userId,
         organizationId: organizationId,
+        validSellers: _vendedores.vendedores.map((seller) => seller.etiqueta),
       );
-      if (!mounted || saved == null) return;
-      final validSeller = saved.seller.isEmpty ||
-          saved.seller == _opcionAnulada ||
-          _vendedores.vendedores
-              .any((seller) => seller.etiqueta == saved.seller);
-      setState(() {
-        _filtro = saved.query;
-        _filtroVendedor = validSeller ? saved.seller : '';
-        _filtroEstado = saved.status;
-        _filtroPlazo = saved.paymentTerm;
-        _filtrosColumnas
-          ..clear()
-          ..addAll(saved.columnFilters);
-        _ordenColumna = saved.sortColumn;
-        _ordenAscendente = saved.sortAscending;
-        _busquedaController.text = _filtro;
-      });
-      if (!validSeller) unawaited(_guardarFiltros());
+      if (mounted) {
+        setState(() => _busquedaController.text = _filtro);
+      }
     } catch (_) {
       // La configuración local nunca debe impedir cargar los datos remotos.
     }
   }
 
   Future<void> _guardarFiltros() async {
-    final userId = _filterUserId;
-    final organizationId = _filterOrganizationId;
-    if (userId == null || organizationId == null) return;
-    await _filterPreferences.save(
-      userId: userId,
-      organizationId: organizationId,
-      value: ReportFilterPreferences(
-        query: _filtro,
-        seller: _filtroVendedor,
-        status: _filtroEstado,
-        paymentTerm: _filtroPlazo,
-        columnFilters: Map.unmodifiable(_filtrosColumnas),
-        sortColumn: _ordenColumna,
-        sortAscending: _ordenAscendente,
-      ),
-    );
+    await _filtersController.save();
   }
 
   void _actualizarFiltros(VoidCallback change) {
@@ -453,24 +427,8 @@ class _ReporteScreenState extends State<ReporteScreen>
   }
 
   Future<void> _limpiarFiltros() async {
-    setState(() {
-      _filtro = '';
-      _filtroVendedor = '';
-      _filtroEstado = 'todos';
-      _filtroPlazo = '';
-      _filtrosColumnas.clear();
-      _ordenColumna = null;
-      _ordenAscendente = true;
-      _busquedaController.clear();
-    });
-    final userId = _filterUserId;
-    final organizationId = _filterOrganizationId;
-    if (userId != null && organizationId != null) {
-      await _filterPreferences.clear(
-        userId: userId,
-        organizationId: organizationId,
-      );
-    }
+    await _filtersController.clear();
+    if (mounted) setState(_busquedaController.clear);
   }
 
   Future<void> _cargarVendedores() async {
@@ -1790,16 +1748,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   List<MapEntry<int, FilaVenta>> get _filasVisibles {
     return _filterEngine.filter(
       rows: _filas,
-      criteria: ReportFilterCriteria(
-        query: _filtro,
-        seller: _filtroVendedor,
-        status: _filtroEstado,
-        paymentTerm: _filtroPlazo,
-        columnFilters: _filtrosColumnas,
-        sortColumn: _ordenColumna,
-        sortAscending: _ordenAscendente,
-        cancelledSellerOption: _opcionAnulada,
-      ),
+      criteria: _filtersController.criteria,
     );
   }
 
@@ -1833,13 +1782,8 @@ class _ReporteScreenState extends State<ReporteScreen>
     );
     controller.dispose();
     if (valor == null || !mounted) return;
-    _actualizarFiltros(() {
-      if (valor.isEmpty) {
-        _filtrosColumnas.remove(columna);
-      } else {
-        _filtrosColumnas[columna] = valor;
-      }
-    });
+    _actualizarFiltros(
+        () => _filtersController.setColumnFilter(columna, valor));
   }
 
   Widget _encabezado(String titulo, String columna) => Row(
@@ -1859,14 +1803,18 @@ class _ReporteScreenState extends State<ReporteScreen>
             ),
             onSelected: (accion) {
               if (accion == 'asc' || accion == 'desc') {
-                _actualizarFiltros(() {
-                  _ordenColumna = columna;
-                  _ordenAscendente = accion == 'asc';
-                });
+                _actualizarFiltros(
+                  () => _filtersController.setSort(
+                    columna,
+                    accion == 'asc',
+                  ),
+                );
               } else if (accion == 'filter') {
                 _filtrarColumna(columna, titulo);
               } else {
-                _actualizarFiltros(() => _filtrosColumnas.remove(columna));
+                _actualizarFiltros(
+                  () => _filtersController.setColumnFilter(columna, null),
+                );
               }
             },
             itemBuilder: (_) => [
