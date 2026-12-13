@@ -13,7 +13,6 @@ import '../models/customer_history.dart';
 import '../models/payment_calendar_entry.dart';
 import '../services/customer_terms_repository.dart';
 import '../services/facturas_store.dart';
-import '../services/invoice_batch_importer.dart';
 import '../services/payment_calendar_refresh.dart';
 import '../services/payment_calendar_repository.dart';
 import '../services/report_filter_preferences.dart';
@@ -42,6 +41,8 @@ import 'reporte/report_navigation_widgets.dart';
 import 'reporte/report_mobile_list.dart';
 import 'reporte/report_mobile_invoice_card.dart';
 import 'reporte/report_mobile_scaffold.dart';
+import 'reporte/report_filter_engine.dart';
+import 'reporte/report_summary_calculator.dart';
 import 'reporte/report_editable_invoice_row.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
@@ -278,6 +279,8 @@ class _ReporteScreenState extends State<ReporteScreen>
   late final VendedoresStore _vendedores;
   final _reportes = ReportesStore();
   final _filterPreferences = ReportFilterPreferencesStore();
+  static const _filterEngine = ReportFilterEngine();
+  static const _summaryCalculator = ReportSummaryCalculator();
   late final SupabaseReportesService _supabaseReportes;
   CustomerTermsDataSource? _customerTermsRepository;
   CustomerTermsDataSource get _profileCustomerTerms =>
@@ -1433,127 +1436,6 @@ class _ReporteScreenState extends State<ReporteScreen>
     _navigate(ReportDestination.sellers);
   }
 
-  // Conservado temporalmente como referencia de la interfaz anterior.
-  // ignore: unused_element
-  Future<void> _gestionarVendedoresAnterior() async {
-    final codigoController = TextEditingController();
-    final nombreController = TextEditingController();
-    Future<void> guardar(StateSetter actualizar) async {
-      if (await _vendedores.agregar(
-        codigoController.text,
-        nombreController.text,
-      )) {
-        codigoController.clear();
-        nombreController.clear();
-        actualizar(() {});
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Ingresa código y nombre. No pueden estar repetidos.',
-            ),
-          ),
-        );
-      }
-    }
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, actualizar) => AlertDialog(
-          title: const Text('Vendedores'),
-          content: SizedBox(
-            width: 440,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: codigoController,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'Código del vendedor',
-                    hintText: 'Ejemplo: V001',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: nombreController,
-                        decoration: const InputDecoration(
-                          labelText: 'Nombre del vendedor',
-                          border: OutlineInputBorder(),
-                        ),
-                        onSubmitted: (_) => guardar(actualizar),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                      tooltip: 'Guardar vendedor',
-                      onPressed: () => guardar(actualizar),
-                      icon: const Icon(Icons.add),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (_vendedores.vendedores.isEmpty)
-                  const Text('Todavía no hay vendedores guardados')
-                else
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 260),
-                    child: ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: _vendedores.vendedores.length,
-                      itemBuilder: (_, indice) {
-                        final vendedor = _vendedores.vendedores[indice];
-                        return ListTile(
-                          dense: true,
-                          leading: CircleAvatar(
-                            child: Text(
-                              vendedor.codigo.isEmpty ? '—' : vendedor.codigo,
-                              style: const TextStyle(fontSize: 10),
-                            ),
-                          ),
-                          title: Text(vendedor.nombre),
-                          subtitle: vendedor.codigo.isEmpty
-                              ? const Text('Sin código (vendedor anterior)')
-                              : Text('Código: ${vendedor.codigo}'),
-                          trailing: IconButton(
-                            tooltip: 'Eliminar',
-                            onPressed: () async {
-                              await _vendedores.eliminar(vendedor);
-                              for (final fila in _filas) {
-                                if (fila.vendedor == vendedor.etiqueta) {
-                                  fila.vendedor = '';
-                                }
-                              }
-                              actualizar(() {});
-                            },
-                            icon: const Icon(Icons.delete_outline),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cerrar'),
-            ),
-          ],
-        ),
-      ),
-    );
-    codigoController.dispose();
-    nombreController.dispose();
-    if (mounted) setState(() {});
-  }
-
   Future<void> _guardar() async {
     await _guardarProgreso();
     if (!mounted) return;
@@ -1746,117 +1628,6 @@ class _ReporteScreenState extends State<ReporteScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('No se pudo guardar el reporte: $error')),
       );
-    }
-  }
-
-  // Conservado para compatibilidad con el flujo de diálogo anterior.
-  // ignore: unused_element
-  Future<void> _buscar() async {
-    final controller = TextEditingController(text: _filtro);
-    var vendedor = _filtroVendedor;
-    var estado = _filtroEstado;
-    final resultado =
-        await showDialog<({String texto, String vendedor, String estado})>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, actualizar) => AlertDialog(
-          title: const Text('Buscar y filtrar reporte'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: controller,
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Factura, cliente, nombre comercial o vendedor',
-                    prefixIcon: Icon(Icons.search),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<String>(
-                  initialValue: vendedor,
-                  decoration: const InputDecoration(
-                    labelText: 'Vendedor',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: [
-                    const DropdownMenuItem(
-                      value: '',
-                      child: Text('Todos los vendedores'),
-                    ),
-                    const DropdownMenuItem(
-                      value: _opcionAnulada,
-                      child: Text(_opcionAnulada),
-                    ),
-                    ..._vendedores.vendedores.map(
-                      (item) => DropdownMenuItem(
-                        value: item.etiqueta,
-                        child: Text(item.etiqueta),
-                      ),
-                    ),
-                  ],
-                  onChanged: (valor) =>
-                      actualizar(() => vendedor = valor ?? ''),
-                ),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<String>(
-                  initialValue: estado,
-                  decoration: const InputDecoration(
-                    labelText: 'Estado de pago',
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'todos', child: Text('Todos')),
-                    DropdownMenuItem(
-                      value: 'pagados',
-                      child: Text('Pagados al 100%'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'pendientes',
-                      child: Text('No pagados / pendientes'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'anuladas',
-                      child: Text('Anuladas'),
-                    ),
-                  ],
-                  onChanged: (valor) =>
-                      actualizar(() => estado = valor ?? 'todos'),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, (
-                texto: '',
-                vendedor: '',
-                estado: 'todos',
-              )),
-              child: const Text('Limpiar filtros'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, (
-                texto: controller.text.trim(),
-                vendedor: vendedor,
-                estado: estado,
-              )),
-              child: const Text('Aplicar'),
-            ),
-          ],
-        ),
-      ),
-    );
-    controller.dispose();
-    if (resultado != null && mounted) {
-      _actualizarFiltros(() {
-        _filtro = resultado.texto;
-        _filtroVendedor = resultado.vendedor;
-        _filtroEstado = resultado.estado;
-      });
     }
   }
 
@@ -2062,130 +1833,19 @@ class _ReporteScreenState extends State<ReporteScreen>
   }
 
   List<MapEntry<int, FilaVenta>> get _filasVisibles {
-    final terms = _filtro
-        .split(',')
-        .map((value) => _normalizeSearch(value))
-        .where((value) => value.isNotEmpty)
-        .toList(growable: false);
-    final resultado = _filas.asMap().entries.where((item) {
-      if (terms.isEmpty) return true;
-      final searchable = _normalizeSearch([
-        item.value.referencia,
-        item.value.numeroFactura,
-        item.value.cliente,
-        item.value.nombreComercial,
-        item.value.vendedor,
-      ].join(' '));
-      return terms.any(searchable.contains);
-    }).where((item) {
-      if (_filtroVendedor.isNotEmpty &&
-          !(_filtroVendedor == _opcionAnulada && item.value.anulada) &&
-          item.value.vendedor != _filtroVendedor) {
-        return false;
-      }
-      if (_filtroPlazo == 'sin_establecer' &&
-          item.value.paymentTermDays != null) {
-        return false;
-      }
-      if (_filtroPlazo.isNotEmpty &&
-          _filtroPlazo != 'sin_establecer' &&
-          item.value.paymentTermDays?.toString() != _filtroPlazo) {
-        return false;
-      }
-      return switch (_filtroEstado) {
-        'pagados' => item.value.pagada,
-        'pendientes' =>
-          item.value.tieneDatos && !item.value.pagada && !item.value.anulada,
-        'anuladas' => item.value.anulada,
-        _ => true,
-      };
-    }).where((item) {
-      return _filtrosColumnas.entries.every(
-        (filtro) {
-          final value = _normalizeSearch(_valorTexto(item.value, filtro.key));
-          final terms = filtro.value
-              .split(',')
-              .map(_normalizeSearch)
-              .where((term) => term.isNotEmpty);
-          return terms.isEmpty || terms.any(value.contains);
-        },
-      );
-    }).toList();
-    final columna = _ordenColumna;
-    if (columna != null) {
-      resultado.sort((a, b) {
-        if (!a.value.tieneDatos && b.value.tieneDatos) return 1;
-        if (a.value.tieneDatos && !b.value.tieneDatos) return -1;
-        final izquierda = _valorOrden(a.value, columna);
-        final derecha = _valorOrden(b.value, columna);
-        final comparacion = columna == 'referencia'
-            ? compareInvoiceReferences(
-                izquierda.toString(),
-                derecha.toString(),
-              )
-            : izquierda is num && derecha is num
-                ? izquierda.compareTo(derecha)
-                : izquierda.toString().toLowerCase().compareTo(
-                      derecha.toString().toLowerCase(),
-                    );
-        return _ordenAscendente ? comparacion : -comparacion;
-      });
-    }
-    return resultado;
-  }
-
-  String _normalizeSearch(String value) {
-    const accented = 'áéíóúüñÁÉÍÓÚÜÑ';
-    const plain = 'aeiouunAEIOUUN';
-    var result = value.trim().toLowerCase();
-    for (var i = 0; i < accented.length; i++) {
-      result = result.replaceAll(accented[i], plain[i]);
-    }
-    return result.replaceAll(RegExp(r'\s+'), ' ');
-  }
-
-  String _valorTexto(FilaVenta fila, String columna) => switch (columna) {
-        'nro' => '${fila.numero}',
-        'referencia' => fila.referencia,
-        'cliente' => fila.cliente,
-        'nombre' => fila.nombreComercial,
-        'fecha' => fila.fecha,
-        'factura' => fila.numeroFactura,
-        'vendedor' => fila.vendedor,
-        'esmalte' => '${fila.esmalte}',
-        'venta' => fila.venta.toStringAsFixed(2),
-        'abono1' => fila.abonos[0].valor.toStringAsFixed(2),
-        'abono2' => fila.abonos[1].valor.toStringAsFixed(2),
-        'totalAbono' => fila.totalAbonos.toStringAsFixed(2),
-        'saldo' => fila.saldo.toStringAsFixed(2),
-        _ => '',
-      };
-
-  Object _valorOrden(FilaVenta fila, String columna) => switch (columna) {
-        'nro' => fila.numero,
-        'referencia' => fila.referencia,
-        'factura' => int.tryParse(fila.numeroFactura) ?? fila.numeroFactura,
-        'fecha' => _fechaParaOrdenar(fila.fecha),
-        'esmalte' => fila.esmalte,
-        'venta' => fila.venta,
-        'abono1' => fila.abonos[0].valor,
-        'abono2' => fila.abonos[1].valor,
-        'totalAbono' => fila.totalAbonos,
-        'saldo' => fila.saldo,
-        _ => _valorTexto(fila, columna),
-      };
-
-  Object _fechaParaOrdenar(String fecha) {
-    final partes = RegExp(
-      r'^(\d{1,4})[-/](\d{1,2})[-/](\d{1,4})',
-    ).firstMatch(fecha.trim());
-    if (partes == null) return fecha;
-    final primera = int.tryParse(partes.group(1)!) ?? 0;
-    final mes = int.tryParse(partes.group(2)!) ?? 0;
-    final tercera = int.tryParse(partes.group(3)!) ?? 0;
-    final anio = partes.group(1)!.length == 4 ? primera : tercera;
-    final dia = partes.group(1)!.length == 4 ? tercera : primera;
-    return anio * 10000 + mes * 100 + dia;
+    return _filterEngine.filter(
+      rows: _filas,
+      criteria: ReportFilterCriteria(
+        query: _filtro,
+        seller: _filtroVendedor,
+        status: _filtroEstado,
+        paymentTerm: _filtroPlazo,
+        columnFilters: _filtrosColumnas,
+        sortColumn: _ordenColumna,
+        sortAscending: _ordenAscendente,
+        cancelledSellerOption: _opcionAnulada,
+      ),
+    );
   }
 
   Future<void> _filtrarColumna(String columna, String titulo) async {
@@ -2271,23 +1931,12 @@ class _ReporteScreenState extends State<ReporteScreen>
 
   Widget _encabezadoSinFiltro(String titulo) => Text(titulo);
 
-  List<FilaVenta> get _filasParaTotales =>
-      _filasVisibles.map((item) => item.value).toList();
-  double get _totalVentas =>
-      _filasParaTotales.where((fila) => !fila.anulada).fold(
-            0,
-            (suma, fila) => suma + fila.venta,
-          );
-  double get _totalCobros =>
-      _filasParaTotales.where((fila) => !fila.anulada).fold(
-            0,
-            (suma, fila) => suma + fila.totalAbonos,
-          );
-  double get _totalPorCobrar =>
-      _filasParaTotales.where((fila) => !fila.anulada).fold(
-            0,
-            (suma, fila) => suma + fila.saldo,
-          );
+  ReportSummary get _summary => _summaryCalculator.calculate(
+        _filasVisibles.map((item) => item.value),
+      );
+  double get _totalVentas => _summary.totalSales;
+  double get _totalCobros => _summary.totalCollections;
+  double get _totalPorCobrar => _summary.totalReceivable;
 
   // ignore: unused_element
   String get _descripcionFiltro {
