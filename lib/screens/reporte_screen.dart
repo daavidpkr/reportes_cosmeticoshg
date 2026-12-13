@@ -42,6 +42,7 @@ import 'reporte/report_navigation_widgets.dart';
 import 'reporte/report_mobile_list.dart';
 import 'reporte/report_mobile_invoice_card.dart';
 import 'reporte/report_mobile_scaffold.dart';
+import 'reporte/report_editable_invoice_row.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
 import 'reporte/report_responsive_layout.dart';
@@ -2372,7 +2373,48 @@ class _ReporteScreenState extends State<ReporteScreen>
                                                             layout)
                                                         : const SizedBox
                                                             .shrink(),
-                                                filters: _barraRedisenada,
+                                                filters: (layout) =>
+                                                    ReportDesktopFilters(
+                                                  layout: layout,
+                                                  search:
+                                                      _campoBusquedaRedisenado(),
+                                                  seller:
+                                                      _filtroVendedorRedisenado(),
+                                                  status:
+                                                      _filtroEstadoRedisenado(),
+                                                  paymentTerm:
+                                                      _filtroPlazoWidget(
+                                                          compact: true),
+                                                  clear: _botonBarra(
+                                                      Icons
+                                                          .filter_alt_off_outlined,
+                                                      'Limpiar filtros',
+                                                      _limpiarFiltros),
+                                                  deleteCustomer: _botonBarra(
+                                                      Icons
+                                                          .person_remove_outlined,
+                                                      'Eliminar cliente',
+                                                      _eliminarReporteCliente),
+                                                  download: FilledButton.icon(
+                                                    onPressed: _guardar,
+                                                    icon: const Icon(
+                                                        Icons.download,
+                                                        size: 18),
+                                                    label: const Text(
+                                                        'Descargar PDF'),
+                                                  ),
+                                                  monthlyReport:
+                                                      FilledButton.icon(
+                                                    onPressed:
+                                                        _guardarResumenMensual,
+                                                    icon: const Icon(
+                                                        Icons
+                                                            .analytics_outlined,
+                                                        size: 18),
+                                                    label: const Text(
+                                                        'Generar reporte mensual'),
+                                                  ),
+                                                ),
                                                 table: _tarjetaTabla(),
                                               ),
           ),

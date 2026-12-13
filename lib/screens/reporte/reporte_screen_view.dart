@@ -9,289 +9,80 @@ extension _ReporteScreenView on _ReporteScreenState {
   ({Color foreground, Color background}) get _monthlySummaryColors =>
       reportSummaryColors(context.hg, ReportSummaryGroup.monthly);
 
-  Widget _abonosAdicionales(FilaVenta fila) => SizedBox(
-        width: 42 * _escalaReporte,
-        height: ReportPaymentButton.touchHeight,
-        child: IconButton.filledTonal(
-          padding: EdgeInsets.zero,
-          visualDensity: VisualDensity.compact,
-          tooltip: fila.abonos.length > 2
-              ? 'Ver o añadir abonos (${fila.abonos.length - 2})'
-              : 'Añadir otro abono a esta fila',
-          onPressed: () => _gestionarAbonosAdicionales(fila),
-          icon: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Icon(Icons.add, size: 20 * _escalaReporte),
-              if (fila.abonos.length > 2)
-                Positioned(
-                  right: -9,
-                  top: -9,
-                  child: CircleAvatar(
-                    radius: 8,
-                    child: Text(
-                      '${fila.abonos.length - 2}',
-                      style: const TextStyle(fontSize: 9),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
-
-  Widget _botonAbono(FilaVenta fila, int indice) {
-    final abono = fila.abonos[indice];
-    return ReportPaymentButton(
-      payment: abono,
-      tooltip: abono.valor == 0
-          ? 'Añadir abono'
-          : 'Número de recibo: '
-              '${abono.numeroRecibo?.toString() ?? 'Sin número de recibo (registro histórico)'}\n'
-              'Comentario: ${abono.comentario.isEmpty ? 'Sin comentario' : abono.comentario}',
-      fontSize: 14 * _escalaReporte,
-      onPressed: fila.anulada ? null : () => _editarAbono(fila, indice),
-    );
-  }
-
-  Widget _entrada(
-    String valor,
-    double ancho,
-    ValueChanged<String> alCambiar, {
-    bool enviar = false,
-  }) =>
-      SizedBox(
-        width: ancho,
-        child: TextFormField(
-          initialValue: valor,
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 7, vertical: 10),
-            border: OutlineInputBorder(),
-          ),
-          onChanged: alCambiar,
-          onFieldSubmitted: enviar ? alCambiar : null,
-        ),
-      );
-
-  Widget _entradaEntera(FilaVenta fila) => SizedBox(
-        width: 58 * _escalaReporte,
-        child: TextFormField(
-          initialValue: fila.esmalte == 0 ? '' : '${fila.esmalte}',
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 7, vertical: 10),
-            border: OutlineInputBorder(),
-          ),
-          onChanged: (texto) {
-            setState(() {
-              fila.esmalte = int.tryParse(texto) ?? 0;
-              _asegurarFilaVacia();
-            });
-            _guardarProgreso();
-            _guardarFilaNube(fila);
-          },
-        ),
-      );
-
-  Widget _selectorVendedor(FilaVenta fila, ReportTableGeometry geometry) =>
-      SizedBox(
-        width: geometry.sellerWidth,
-        child: DropdownButtonFormField<String>(
-          initialValue: fila.vendedor.isEmpty ? null : fila.vendedor,
-          isExpanded: true,
-          icon: const SizedBox.shrink(),
-          hint: const Text('Escoger'),
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-            border: OutlineInputBorder(),
-          ),
-          items: _vendedores.vendedores
-              .map(
-            (item) => DropdownMenuItem<String>(
-              value: item.etiqueta,
-              child: Text(item.etiqueta, overflow: TextOverflow.ellipsis),
-            ),
-          )
-              .followedBy(const [
-            DropdownMenuItem<String>(
-              value: _ReporteScreenState._opcionAnul,
-              child: Text(_ReporteScreenState._opcionAnul),
-            ),
-            DropdownMenuItem<String>(
-              value: _ReporteScreenState._opcionAnulada,
-              child: Text(_ReporteScreenState._opcionAnulada),
-            ),
-          ]).toList(),
-          selectedItemBuilder: (_) => _vendedores.vendedores
-              .map<Widget>(
-            (item) => Align(
-              alignment: Alignment.centerLeft,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  item.codigo.isEmpty ? item.nombre : item.codigo,
-                  maxLines: 1,
-                ),
-              ),
-            ),
-          )
-              .followedBy(const [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(_ReporteScreenState._opcionAnul),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(_ReporteScreenState._opcionAnulada),
-            ),
-          ]).toList(),
-          onChanged: (valor) {
-            setState(() {
-              fila.vendedor = valor ?? '';
-              _asegurarFilaVacia();
-            });
-            _guardarProgreso();
-            _guardarFilaNube(fila);
-          },
-        ),
-      );
-
-  Widget _abonosAdicionalesLectura(FilaVenta fila) {
-    if (fila.abonos.length <= 2) return const SizedBox.shrink();
-    return Tooltip(
-      message: fila.abonos.skip(2).indexed.map((item) {
-        return 'Abono ${item.$1 + 3}: \$${item.$2.valor.toStringAsFixed(2)}';
-      }).join('\n'),
-      child: Chip(label: Text('+${fila.abonos.length - 2}')),
-    );
-  }
-
-  Widget _textoTablaLargo(String texto, double ancho) => Tooltip(
-        message: texto,
-        child: SizedBox(
-          width: ancho,
-          child: Text(
-            texto,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      );
-
-  Widget _enlaceCliente(
-    FilaVenta fila,
-    String texto,
-    double ancho,
-    String campo,
-  ) {
-    final enabled = fila.customerId?.trim().isNotEmpty == true;
-    return Semantics(
-      button: enabled,
-      label: enabled ? 'Abrir perfil por $campo: $texto' : texto,
-      child: Tooltip(
-        message: enabled ? 'Abrir perfil del cliente' : texto,
-        child: InkWell(
-          onTap: enabled ? () => _openCustomerProfile(fila) : null,
-          borderRadius: BorderRadius.circular(8),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: 48, maxWidth: ancho),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                texto,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   ReportInvoiceRow _crearFila(
     int indice,
     FilaVenta fila,
     ReportTableGeometry geometry,
   ) =>
-      ReportInvoiceRow(
-        status: fila.tieneDatos
-            ? reportRowStatus(invoiceStatus(fila))
-            : ReportInvoiceRowStatus.normal,
-        data: DataRow(
-          key: ValueKey(fila.numero),
-          cells: [
-            DataCell(
-              Container(
-                width: 24 * _escalaReporte,
-                height: 24 * _escalaReporte,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  '${fila.numero}',
-                  style: TextStyle(
-                    color: context.hg.plum,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-            DataCell(
-              SizedBox(
-                width: 72 * _escalaReporte,
-                child: Center(
-                  child: Text(
-                    visibleTableReference(fila.referencia),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
-              onTap: fila.referencia.trim().isEmpty
-                  ? null
-                  : () => _abrirDetalleFactura(fila),
-            ),
-            DataCell(_enlaceCliente(
-              fila,
-              fila.cliente,
-              geometry.clientWidth,
-              'nombre',
-            )),
-            DataCell(
-              _enlaceCliente(
-                fila,
-                fila.nombreComercial,
-                geometry.businessNameWidth,
-                'nombre comercial',
-              ),
-            ),
-            DataCell(Text(fila.fecha)),
-            DataCell(Text(fila.numeroFactura)),
-            DataCell(_selectorVendedor(fila, geometry)),
-            DataCell(_entradaEntera(fila)),
-            DataCell(Text(fila.anulada
-                ? 'ANULADA'
-                : '\$${fila.venta.toStringAsFixed(2)}')),
-            DataCell(_botonAbono(fila, 0)),
-            DataCell(_botonAbono(fila, 1)),
-            DataCell(_abonosAdicionales(fila)),
-            DataCell(Text(fila.anulada
-                ? 'ANULADA'
-                : '\$${fila.totalAbonos.toStringAsFixed(2)}')),
-            DataCell(
-              Text(
-                fila.anulada ? 'ANULADA' : '\$${fila.saldo.toStringAsFixed(2)}',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
+      ReportEditableInvoiceRow(
+        data: ReportEditableInvoiceRowData(
+          number: fila.numero,
+          reference: fila.referencia,
+          customer: fila.cliente,
+          businessName: fila.nombreComercial,
+          customerId: fila.customerId,
+          date: fila.fecha,
+          invoiceNumber: fila.numeroFactura,
+          seller: fila.vendedor,
+          cancelledSellerOption: _ReporteScreenState._opcionAnul,
+          nailPolish: fila.esmalte,
+          sale: fila.venta,
+          cancelled: fila.anulada,
+          totalPayments: fila.totalAbonos,
+          balance: fila.saldo,
+          status: fila.tieneDatos
+              ? reportRowStatus(invoiceStatus(fila))
+              : ReportInvoiceRowStatus.normal,
+          payments: fila.abonos
+              .map((payment) => (
+                    value: payment.valor,
+                    receipt: payment.numeroRecibo,
+                    comment: payment.comentario,
+                  ))
+              .toList(growable: false),
+          sellers: _vendedores.vendedores
+              .map((seller) => (
+                    value: seller.etiqueta,
+                    label: seller.etiqueta,
+                    selectedLabel:
+                        seller.codigo.isEmpty ? seller.nombre : seller.codigo,
+                  ))
+              .toList(growable: false),
+          geometry: geometry,
+          scale: _escalaReporte,
         ),
+        onOpenDetail: fila.referencia.trim().isEmpty
+            ? null
+            : () => _abrirDetalleFactura(fila),
+        onOpenCustomerProfile: fila.customerId?.trim().isNotEmpty == true
+            ? () => _openCustomerProfile(fila)
+            : null,
+        onSellerChanged: (value) {
+          setState(() {
+            fila.vendedor = value;
+            _asegurarFilaVacia();
+          });
+          _guardarProgreso();
+          _guardarFilaNube(fila);
+        },
+        onNailPolishChanged: (text) {
+          setState(() {
+            fila.esmalte = int.tryParse(text) ?? 0;
+            _asegurarFilaVacia();
+          });
+          _guardarProgreso();
+          _guardarFilaNube(fila);
+        },
+        onPaymentPressed: (paymentIndex) => _editarAbono(fila, paymentIndex),
+        onAdditionalPayments: () => _gestionarAbonosAdicionales(fila),
+      ).row(context);
+
+  ButtonStyle get _estiloAccionMovil => FilledButton.styleFrom(
+        foregroundColor: context.hg.plum,
+        backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
+        textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       );
 
   Widget _tarjetaTabla() => ReportTableSection(
@@ -462,29 +253,6 @@ extension _ReporteScreenView on _ReporteScreenState {
   }
 
   void _abrirCargaFacturas() => _navigate(ReportDestination.invoiceImport);
-
-  Widget _barraRedisenada(ReportResponsiveLayout layout) =>
-      ReportDesktopFilters(
-        layout: layout,
-        search: _campoBusquedaRedisenado(),
-        seller: _filtroVendedorRedisenado(),
-        status: _filtroEstadoRedisenado(),
-        paymentTerm: _filtroPlazoWidget(compact: true),
-        clear: _botonBarra(
-            Icons.filter_alt_off_outlined, 'Limpiar filtros', _limpiarFiltros),
-        deleteCustomer: _botonBarra(Icons.person_remove_outlined,
-            'Eliminar cliente', _eliminarReporteCliente),
-        download: FilledButton.icon(
-          onPressed: _guardar,
-          icon: const Icon(Icons.download, size: 18),
-          label: const Text('Descargar PDF'),
-        ),
-        monthlyReport: FilledButton.icon(
-          onPressed: _guardarResumenMensual,
-          icon: const Icon(Icons.analytics_outlined, size: 18),
-          label: const Text('Generar reporte mensual'),
-        ),
-      );
 
   Widget _tarjetasResumen(ReportResponsiveLayout layout) => ReportSummaryCards(
         layout: layout,
@@ -794,59 +562,6 @@ extension _ReporteScreenView on _ReporteScreenState {
         ),
       );
 
-  Widget _controlesMoviles() => ReportMobileFilterControls(
-        search: _campoBusquedaMovil(),
-        seller: _filtroVendedorMovil(),
-        status: _filtroEstadoMovil(),
-        paymentTerm: _filtroPlazoWidget(),
-        monthlyReportAction: Row(
-          children: [
-            Expanded(
-              child: FilledButton.tonalIcon(
-                onPressed: _guardarResumenMensual,
-                style: _estiloAccionMovil,
-                icon: const Icon(Icons.analytics_outlined, size: 17),
-                label: const Text('Reporte mensual'),
-              ),
-            ),
-          ],
-        ),
-        clearAction: SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: _limpiarFiltros,
-            icon: const Icon(Icons.filter_alt_off_outlined, size: 17),
-            label: const Text('Limpiar filtros y orden'),
-          ),
-        ),
-        deleteCustomerAction: SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: _eliminarReporteCliente,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: context.hg.plum,
-              backgroundColor: context.hg.panel,
-              side: BorderSide(
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999)),
-            ),
-            icon: const Icon(Icons.person_remove_outlined, size: 17),
-            label: const Text('Eliminar cliente'),
-          ),
-        ),
-      );
-
-  ButtonStyle get _estiloAccionMovil => FilledButton.styleFrom(
-        foregroundColor: context.hg.plum,
-        backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
-        textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-      );
-
   Widget _resumenMovil() => ReportMobileSummary(
         historicalAggregates: _historicalAggregates,
         monthlyValues: [
@@ -988,7 +703,81 @@ extension _ReporteScreenView on _ReporteScreenState {
                                                   _resumenMovil(),
                                                   const SizedBox(height: 14),
                                                 ],
-                                                _controlesMoviles(),
+                                                ReportMobileFilterControls(
+                                                  search: _campoBusquedaMovil(),
+                                                  seller:
+                                                      _filtroVendedorMovil(),
+                                                  status: _filtroEstadoMovil(),
+                                                  paymentTerm:
+                                                      _filtroPlazoWidget(),
+                                                  monthlyReportAction: Row(
+                                                    children: [
+                                                      Expanded(
+                                                        child: FilledButton
+                                                            .tonalIcon(
+                                                          onPressed:
+                                                              _guardarResumenMensual,
+                                                          style:
+                                                              _estiloAccionMovil,
+                                                          icon: const Icon(
+                                                              Icons
+                                                                  .analytics_outlined,
+                                                              size: 17),
+                                                          label: const Text(
+                                                              'Reporte mensual'),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  clearAction: SizedBox(
+                                                    width: double.infinity,
+                                                    child: OutlinedButton.icon(
+                                                      onPressed:
+                                                          _limpiarFiltros,
+                                                      icon: const Icon(Icons
+                                                          .filter_alt_off_outlined),
+                                                      label: const Text(
+                                                          'Limpiar filtros y orden'),
+                                                    ),
+                                                  ),
+                                                  deleteCustomerAction:
+                                                      SizedBox(
+                                                    width: double.infinity,
+                                                    child: OutlinedButton.icon(
+                                                      onPressed:
+                                                          _eliminarReporteCliente,
+                                                      style: OutlinedButton
+                                                          .styleFrom(
+                                                        foregroundColor:
+                                                            context.hg.plum,
+                                                        backgroundColor:
+                                                            context.hg.panel,
+                                                        side: BorderSide(
+                                                          color: Theme.of(
+                                                                  context)
+                                                              .colorScheme
+                                                              .outlineVariant,
+                                                        ),
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                          vertical: 11,
+                                                        ),
+                                                        shape:
+                                                            RoundedRectangleBorder(
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(
+                                                                      999),
+                                                        ),
+                                                      ),
+                                                      icon: const Icon(Icons
+                                                          .person_remove_outlined),
+                                                      label: const Text(
+                                                          'Eliminar cliente'),
+                                                    ),
+                                                  ),
+                                                ),
                                                 const SizedBox(height: 16),
                                                 Row(
                                                   children: [
