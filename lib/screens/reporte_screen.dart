@@ -43,9 +43,12 @@ import 'reporte/report_mobile_invoice_card.dart';
 import 'reporte/report_mobile_scaffold.dart';
 import 'reporte/report_filter_engine.dart';
 import 'reporte/report_summary_calculator.dart';
+import 'reporte/report_navigation_controller.dart';
 import 'reporte/report_editable_invoice_row.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
+
+export 'reporte/report_navigation_controller.dart';
 import 'reporte/report_responsive_layout.dart';
 import 'reporte/report_summary_cards.dart';
 import 'reporte/report_table_section.dart';
@@ -114,37 +117,6 @@ const logoReportMenuLabels = <String>[
   'Vendedores',
   'Estadísticas',
 ];
-
-enum ReportDestination {
-  sales,
-  monthlyCollections,
-  clients,
-  globalSearch,
-  sellers,
-  statistics,
-  calendar,
-  invoiceImport,
-  catalogs,
-}
-
-int? mobileNavigationIndex(ReportDestination destination) =>
-    switch (destination) {
-      ReportDestination.sales => 0,
-      ReportDestination.globalSearch => 1,
-      ReportDestination.clients => 2,
-      ReportDestination.calendar => 3,
-      _ => null,
-    };
-
-ReportDestination destinationForMobileIndex(int index) => switch (index) {
-      1 => ReportDestination.globalSearch,
-      2 => ReportDestination.clients,
-      3 => ReportDestination.calendar,
-      _ => ReportDestination.sales,
-    };
-
-bool isPrimaryReportDestination(ReportDestination destination) =>
-    mobileNavigationIndex(destination) != null;
 
 class ReportLogoMenu extends StatelessWidget {
   const ReportLogoMenu({
@@ -281,6 +253,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   final _filterPreferences = ReportFilterPreferencesStore();
   static const _filterEngine = ReportFilterEngine();
   static const _summaryCalculator = ReportSummaryCalculator();
+  late final ReportNavigationController _navigationController;
   late final SupabaseReportesService _supabaseReportes;
   CustomerTermsDataSource? _customerTermsRepository;
   CustomerTermsDataSource get _profileCustomerTerms =>
@@ -293,8 +266,6 @@ class _ReporteScreenState extends State<ReporteScreen>
   final Map<String, String> _filtrosColumnas = {};
   String? _ordenColumna;
   bool _ordenAscendente = true;
-  ReportDestination _destination = ReportDestination.sales;
-  final List<ReportDestination> _destinationHistory = [];
   int _handledCalendarRequestId = 0;
   final _busquedaController = TextEditingController();
   StreamSubscription<List<Map<String, dynamic>>>? _filasSubscription;
@@ -308,6 +279,8 @@ class _ReporteScreenState extends State<ReporteScreen>
   ReportAggregates _historicalAggregates = const ReportAggregates.empty();
   String? _filterUserId;
   String? _filterOrganizationId;
+
+  ReportDestination get _destination => _navigationController.destination;
 
   bool get _vistaCobrosMensuales =>
       _destination == ReportDestination.monthlyCollections;
@@ -323,34 +296,13 @@ class _ReporteScreenState extends State<ReporteScreen>
   bool get _esAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  void _navigate(ReportDestination destination) {
-    if (_destination == destination) return;
-    setState(() {
-      if (isPrimaryReportDestination(destination)) {
-        _destinationHistory.clear();
-      } else {
-        final previousIndex = _destinationHistory.lastIndexOf(destination);
-        if (previousIndex >= 0) {
-          _destinationHistory.removeRange(
-            previousIndex,
-            _destinationHistory.length,
-          );
-        } else if (_destinationHistory.isEmpty ||
-            _destinationHistory.last != _destination) {
-          _destinationHistory.add(_destination);
-        }
-      }
-      _destination = destination;
-    });
-  }
+  void _navigate(ReportDestination destination) =>
+      _navigationController.navigate(destination);
 
-  void _goBack() {
-    if (isPrimaryReportDestination(_destination)) return;
-    setState(() {
-      _destination = _destinationHistory.isEmpty
-          ? ReportDestination.sales
-          : _destinationHistory.removeLast();
-    });
+  void _goBack() => _navigationController.goBack();
+
+  void _onNavigationChanged() {
+    if (mounted) setState(() {});
   }
 
   ReportResponsiveLayout get _reportLayout =>
@@ -361,6 +313,8 @@ class _ReporteScreenState extends State<ReporteScreen>
   @override
   void initState() {
     super.initState();
+    _navigationController = ReportNavigationController();
+    _navigationController.addListener(_onNavigationChanged);
     _vendedores = widget.vendedoresStore ?? VendedoresStore();
     _supabaseReportes = widget.reportesService ?? SupabaseReportesService();
     WidgetsBinding.instance.addObserver(this);
@@ -375,7 +329,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   void didUpdateWidget(covariant ReporteScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.calendarRequestId != widget.calendarRequestId) {
-      setState(_applyCalendarRequest);
+      _applyCalendarRequest();
     }
   }
 
@@ -385,13 +339,14 @@ class _ReporteScreenState extends State<ReporteScreen>
       return;
     }
     _handledCalendarRequestId = widget.calendarRequestId;
-    _destinationHistory.clear();
-    _destination = ReportDestination.calendar;
+    _navigationController.replace(ReportDestination.calendar);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _navigationController.removeListener(_onNavigationChanged);
+    _navigationController.dispose();
     _realtimeGeneration++;
     _filasSubscription?.cancel();
     _busquedaController.dispose();
