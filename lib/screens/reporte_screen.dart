@@ -42,6 +42,7 @@ import 'reporte/report_navigation_widgets.dart';
 import 'reporte/report_mobile_list.dart';
 import 'reporte/report_mobile_invoice_balance.dart';
 import 'reporte/report_mobile_invoice_number.dart';
+import 'reporte/report_mobile_invoice_customer.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
 import 'reporte/report_responsive_layout.dart';

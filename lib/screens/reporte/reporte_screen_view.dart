@@ -857,13 +857,9 @@ extension _ReporteScreenView on _ReporteScreenState {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          fila.cliente,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
+                        ReportMobileInvoiceCustomer(
+                          data: ReportMobileInvoiceCustomerData(
+                            name: fila.cliente,
                           ),
                         ),
                         const SizedBox(height: 1),
