@@ -917,27 +917,11 @@ extension _ReporteScreenView on _ReporteScreenState {
                       ],
                     ),
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        fila.anulada
-                            ? 'ANULADA'
-                            : '\$${fila.saldo.toStringAsFixed(2)}',
-                        style: TextStyle(
-                          color: context.hg.burgundy,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        'saldo',
-                        style: TextStyle(
-                          color: context.hg.mutedText,
-                          fontSize: 10.5,
-                        ),
-                      ),
-                    ],
+                  ReportMobileInvoiceBalance(
+                    data: ReportMobileInvoiceBalanceData(
+                      balance: fila.saldo,
+                      cancelled: fila.anulada,
+                    ),
                   ),
                   const SizedBox(width: 6),
                   Icon(
