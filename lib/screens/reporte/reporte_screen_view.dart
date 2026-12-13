@@ -873,114 +873,40 @@ extension _ReporteScreenView on _ReporteScreenState {
         onImportInvoices: _abrirCargaFacturas,
       );
 
-  Widget _vistaMovil() => PopScope(
-      canPop: isPrimaryReportDestination(_destination),
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _goBack();
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          leading: isPrimaryReportDestination(_destination)
-              ? null
-              : IconButton(
-                  tooltip: 'Atrás',
-                  onPressed: _goBack,
-                  icon: const Icon(Icons.arrow_back),
-                ),
-          foregroundColor: Colors.white,
-          flexibleSpace: const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [Color(0xFF591530), Color(0xFF3D1A4A)],
-              ),
-            ),
-          ),
-          titleSpacing: 16,
-          title: ReportLogoMenu(
-            compact: true,
-            destination: _destination,
-            onSelected: (destination) {
-              if (destination == ReportDestination.sellers) {
-                _gestionarVendedores();
-              } else {
-                _navigate(destination);
-              }
-            },
-          ),
-          actions: [
-            PopupMenuButton<String>(
-              tooltip: 'Abrir menú',
-              icon: const Icon(Icons.menu),
-              onSelected: (value) async {
-                switch (value) {
-                  case 'collections':
-                    _navigate(ReportDestination.monthlyCollections);
-                  case 'catalogs':
-                    _navigate(ReportDestination.catalogs);
-                  case 'notifications':
-                    await Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const PaymentRemindersScreen()));
-                  case 'updates':
-                    await Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => UpdatesScreen()));
-                  case 'refresh':
-                    await _actualizarDesdeSupabase();
-                  case 'theme':
-                    widget.onCambiarTema?.call();
-                  case 'logout':
-                    widget.onCerrarSesion?.call();
-                }
-              },
-              itemBuilder: (_) => [
-                CheckedPopupMenuItem(
-                    value: 'collections',
-                    checked: _vistaCobrosMensuales,
-                    child: const ListTile(
-                        leading: Icon(Icons.payments_outlined),
-                        title: Text('Cobros mensuales'))),
-                CheckedPopupMenuItem(
-                    value: 'catalogs',
-                    checked: _vistaCatalogos,
-                    child: const ListTile(
-                        leading: Icon(Icons.auto_stories_outlined),
-                        title: Text('Catálogos'))),
-                const PopupMenuDivider(),
-                const PopupMenuItem(
-                    value: 'notifications',
-                    child: ListTile(
-                        leading: Icon(Icons.notifications_outlined),
-                        title: Text('Notificaciones'))),
-                if (_esAndroid)
-                  const PopupMenuItem(
-                      value: 'updates',
-                      child: ListTile(
-                          leading: Icon(Icons.system_update_outlined),
-                          title: Text('Updates'))),
-                const PopupMenuItem(
-                    value: 'refresh',
-                    child: ListTile(
-                        leading: Icon(Icons.refresh),
-                        title: Text('Actualizar datos'))),
-                PopupMenuItem(
-                    value: 'theme',
-                    child: ListTile(
-                        leading: Icon(widget.modoOscuro
-                            ? Icons.light_mode_outlined
-                            : Icons.dark_mode_outlined),
-                        title: const Text('Cambiar tema'))),
-                const PopupMenuItem(
-                    value: 'logout',
-                    child: ListTile(
-                        leading: Icon(Icons.logout),
-                        title: Text('Cerrar sesión'))),
-              ],
-            ),
-            const SizedBox(width: 8),
-          ],
+  Widget _vistaMovil() => ReportMobileScaffold(
+        body: _vistaMovilBody(),
+        selectedDestination: _destination,
+        logoMenu: ReportLogoMenu(
+          compact: true,
+          destination: _destination,
+          onSelected: (destination) {
+            if (destination == ReportDestination.sellers) {
+              _gestionarVendedores();
+            } else {
+              _navigate(destination);
+            }
+          },
         ),
+        selectedNavigationIndex: mobileNavigationIndex(_destination),
+        navigationDestinations: mobileReportNavigationDestinations,
+        onNavigationSelected: (index) =>
+            _navigate(destinationForMobileIndex(index)),
+        onCalendar: () => _navigate(ReportDestination.calendar),
+        onBack: _goBack,
+        onOpenCollections: () =>
+            _navigate(ReportDestination.monthlyCollections),
+        onOpenCatalogs: () => _navigate(ReportDestination.catalogs),
+        onOpenNotifications: () {
+          Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const PaymentRemindersScreen()));
+        },
+        onOpenUpdates: () {
+          Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => UpdatesScreen()));
+        },
+        onRefresh: _actualizarDesdeSupabase,
+        onToggleTheme: () => widget.onCambiarTema?.call(),
+        onLogout: () => widget.onCerrarSesion?.call(),
         floatingActionButton: _vistaCobrosMensuales ||
                 _vistaEstadisticas ||
                 _vistaVendedores ||
@@ -1001,122 +927,112 @@ extension _ReporteScreenView on _ReporteScreenState {
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
-        bottomNavigationBar: mobileNavigationIndex(_destination) == null
-            ? null
-            : ReportMobileNavigationBar(
-                selectedIndex: mobileNavigationIndex(_destination)!,
-                onDestinationSelected: (index) =>
-                    _navigate(destinationForMobileIndex(index)),
-                destinations: mobileReportNavigationDestinations,
-              ),
-        body: _vistaCatalogos
-            ? const SafeArea(child: CatalogsScreen())
-            : _vistaCalendario
-                ? PaymentCalendarView(
-                    key: ValueKey(widget.calendarRequestId),
-                    initialMonth: widget.initialCalendarDate,
-                    initialDate: widget.initialCalendarDate,
-                    onPaymentPersisted: _actualizarConsumidoresDeAbonos,
-                    onOpenInvoiceDetail: _abrirDetalleDesdePerfil)
-                : _vistaCargaFacturas
-                    ? CargaFacturasView(
-                        key: ValueKey(_reportes.activo.id),
-                        mes: _reportes.activo.mes,
-                        anio: _reportes.activo.anio,
-                        onVolver: _goBack,
-                        onFacturasGuardadas: _actualizarDesdeSupabase,
-                        vendedores: _vendedores.vendedores,
-                      )
-                    : _vistaVendedores
-                        ? SafeArea(child: VendedoresContent(store: _vendedores))
-                        : _vistaClientes
-                            ? SafeArea(
-                                child: ClientesScreen(
-                                  onOpenInvoiceDetail: _abrirDetalleDesdePerfil,
-                                ),
-                              )
-                            : _vistaBusquedaGeneral
-                                ? SafeArea(child: _busquedaGeneral())
-                                : _vistaEstadisticas
-                                    ? const SafeArea(
-                                        child: EstadisticasScreen())
-                                    : _vistaCobrosMensuales
-                                        ? SafeArea(
-                                            child: CobrosMensualesView(
-                                                key: ValueKey(
-                                                    _versionCobrosMensuales)),
-                                          )
-                                        : SafeArea(
-                                            child: CustomScrollView(
-                                              keyboardDismissBehavior:
-                                                  ScrollViewKeyboardDismissBehavior
-                                                      .onDrag,
-                                              slivers: [
-                                                SliverPadding(
-                                                  padding:
-                                                      const EdgeInsets.fromLTRB(
-                                                          14, 16, 14, 8),
-                                                  sliver: SliverList.list(
-                                                    children: [
-                                                      _encabezadoMovil(),
-                                                      const SizedBox(
-                                                          height: 14),
-                                                      if (_mostrarResumen) ...[
-                                                        _resumenMovil(),
-                                                        const SizedBox(
-                                                            height: 14),
-                                                      ],
-                                                      _controlesMoviles(),
-                                                      const SizedBox(
-                                                          height: 16),
-                                                      Row(
-                                                        children: [
-                                                          Text(
-                                                            'Clientes',
-                                                            style: TextStyle(
-                                                              color: context
-                                                                  .hg.plum,
-                                                              fontSize: 13,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w700,
-                                                            ),
-                                                          ),
-                                                          const Spacer(),
-                                                          Text(
-                                                            '${_filasVisibles.length} registros',
-                                                            style: TextStyle(
-                                                              color: context
-                                                                  .hg.mutedText,
-                                                              fontSize: 11,
-                                                            ),
-                                                          ),
-                                                        ],
+        showBackButton: !isPrimaryReportDestination(_destination),
+        collectionsActive: _vistaCobrosMensuales,
+        catalogsActive: _vistaCatalogos,
+        showUpdates: _esAndroid,
+        refreshing: _actualizando,
+        darkMode: widget.modoOscuro,
+      );
+
+  Widget _vistaMovilBody() => _vistaCatalogos
+      ? const SafeArea(child: CatalogsScreen())
+      : _vistaCalendario
+          ? PaymentCalendarView(
+              key: ValueKey(widget.calendarRequestId),
+              initialMonth: widget.initialCalendarDate,
+              initialDate: widget.initialCalendarDate,
+              onPaymentPersisted: _actualizarConsumidoresDeAbonos,
+              onOpenInvoiceDetail: _abrirDetalleDesdePerfil)
+          : _vistaCargaFacturas
+              ? CargaFacturasView(
+                  key: ValueKey(_reportes.activo.id),
+                  mes: _reportes.activo.mes,
+                  anio: _reportes.activo.anio,
+                  onVolver: _goBack,
+                  onFacturasGuardadas: _actualizarDesdeSupabase,
+                  vendedores: _vendedores.vendedores,
+                )
+              : _vistaVendedores
+                  ? SafeArea(child: VendedoresContent(store: _vendedores))
+                  : _vistaClientes
+                      ? SafeArea(
+                          child: ClientesScreen(
+                            onOpenInvoiceDetail: _abrirDetalleDesdePerfil,
+                          ),
+                        )
+                      : _vistaBusquedaGeneral
+                          ? SafeArea(child: _busquedaGeneral())
+                          : _vistaEstadisticas
+                              ? const SafeArea(child: EstadisticasScreen())
+                              : _vistaCobrosMensuales
+                                  ? SafeArea(
+                                      child: CobrosMensualesView(
+                                          key: ValueKey(
+                                              _versionCobrosMensuales)),
+                                    )
+                                  : SafeArea(
+                                      child: CustomScrollView(
+                                        keyboardDismissBehavior:
+                                            ScrollViewKeyboardDismissBehavior
+                                                .onDrag,
+                                        slivers: [
+                                          SliverPadding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                                14, 16, 14, 8),
+                                            sliver: SliverList.list(
+                                              children: [
+                                                _encabezadoMovil(),
+                                                const SizedBox(height: 14),
+                                                if (_mostrarResumen) ...[
+                                                  _resumenMovil(),
+                                                  const SizedBox(height: 14),
+                                                ],
+                                                _controlesMoviles(),
+                                                const SizedBox(height: 16),
+                                                Row(
+                                                  children: [
+                                                    Text(
+                                                      'Clientes',
+                                                      style: TextStyle(
+                                                        color: context.hg.plum,
+                                                        fontSize: 13,
+                                                        fontWeight:
+                                                            FontWeight.w700,
                                                       ),
-                                                      if (_descripcionFiltro
-                                                          .isNotEmpty) ...[
-                                                        const SizedBox(
-                                                            height: 4),
-                                                        Text(
-                                                          _descripcionFiltro,
-                                                          style: TextStyle(
-                                                            color: context
-                                                                .hg.mutedText,
-                                                            fontSize: 12,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ],
+                                                    ),
+                                                    const Spacer(),
+                                                    Text(
+                                                      '${_filasVisibles.length} registros',
+                                                      style: TextStyle(
+                                                        color: context
+                                                            .hg.mutedText,
+                                                        fontSize: 11,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                if (_descripcionFiltro
+                                                    .isNotEmpty) ...[
+                                                  const SizedBox(height: 4),
+                                                  Text(
+                                                    _descripcionFiltro,
+                                                    style: TextStyle(
+                                                      color:
+                                                          context.hg.mutedText,
+                                                      fontSize: 12,
+                                                    ),
                                                   ),
-                                                ),
-                                                _listaMovil(),
-                                                ReportMobileDeleteFooter(
-                                                  onDelete: _reiniciar,
-                                                  backgroundColor:
-                                                      context.hg.danger,
-                                                ),
+                                                ],
                                               ],
                                             ),
                                           ),
-      ));
+                                          _listaMovil(),
+                                          ReportMobileDeleteFooter(
+                                            onDelete: _reiniciar,
+                                            backgroundColor: context.hg.danger,
+                                          ),
+                                        ],
+                                      ),
+                                    );
 }
