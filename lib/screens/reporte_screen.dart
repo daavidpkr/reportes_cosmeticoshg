@@ -49,6 +49,7 @@ import 'reporte/report_sync_controller.dart';
 import 'reporte/report_realtime_controller.dart';
 import 'reporte/report_period_controller.dart';
 import 'reporte/report_invoice_controller.dart';
+import 'reporte/report_payments_controller.dart';
 import 'reporte/report_editable_invoice_row.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
@@ -264,6 +265,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   late final ReportRealtimeController _realtimeController;
   late final ReportPeriodController _periodController;
   late final ReportInvoiceController _invoiceController;
+  late final ReportPaymentsController _paymentsController;
   CustomerTermsDataSource? _customerTermsRepository;
   CustomerTermsDataSource get _profileCustomerTerms =>
       _customerTermsRepository ??= CustomerTermsRepository();
@@ -272,7 +274,6 @@ class _ReporteScreenState extends State<ReporteScreen>
   final _busquedaController = TextEditingController();
   bool _openingInvoiceDetail = false;
   bool _mostrarResumen = true;
-  final Set<String> _abonosGuardandose = {};
   int _versionCobrosMensuales = 0;
   ReportAggregates get _historicalAggregates => _syncController.aggregates;
   bool get _actualizando => _syncController.refreshing;
@@ -348,6 +349,10 @@ class _ReporteScreenState extends State<ReporteScreen>
       invoices: _facturas,
       sellers: VendedoresStoreInvoiceAdapter(_vendedores),
       service: SupabaseReportInvoiceService(_supabaseReportes),
+    );
+    _paymentsController = ReportPaymentsController(
+      service: SupabaseReportPaymentsService(_supabaseReportes),
+      onPersisted: () async => paymentCalendarRefresh.refresh(),
     );
     _syncController.addListener(_onSyncChanged);
     WidgetsBinding.instance.addObserver(this);
@@ -818,14 +823,6 @@ class _ReporteScreenState extends State<ReporteScreen>
     String? mesReporte,
     bool pagoCompletoInicial = false,
   }) async {
-    if (fila.anulada) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Una factura anulada no puede recibir abonos.'),
-        ),
-      );
-      return false;
-    }
     final abono = borrador ?? (nuevo ? Abono() : fila.abonos[indice]);
     final saldoInicial = fila.saldo + (nuevo ? 0 : abono.valor);
     final factura = fila.numeroFactura.trim().isEmpty
@@ -847,73 +844,46 @@ class _ReporteScreenState extends State<ReporteScreen>
       await _eliminarAbono(
         fila,
         indice,
-        abono,
         mesReporte: mesReporte,
       );
       return true;
     }
     final pagoResultado = resultado?.payment;
-    if (pagoResultado != null) {
-      final totalPropuesto =
-          fila.totalAbonos - abono.valor + pagoResultado.valor;
-      if (totalPropuesto > fila.venta + 0.005) {
+    if (pagoResultado == null) return false;
+    final reportName = mesReporte ?? _reportes.activo.nombre;
+    final resultadoPago = await _paymentsController.save(
+      row: fila,
+      reportName: reportName,
+      index: indice,
+      payment: pagoResultado,
+      isNew: nuevo,
+      fullPayment: pagoCompletoInicial && nuevo,
+    );
+    if (!resultadoPago.succeeded) {
+      if (!mounted) return false;
+      final mensaje = resultadoPago.message ?? '';
+      if (resultadoPago.status == ReportPaymentStatus.rejected &&
+          mensaje.contains('Sobrepago')) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: context.hg.warning,
             content: Text(
-              'El total de abonos (\$${totalPropuesto.toStringAsFixed(2)}) '
-              'supera el valor de la factura (\$${fila.venta.toStringAsFixed(2)}).',
+              'El total de abonos supera el valor de la factura '
+              '(\$${fila.venta.toStringAsFixed(2)}).',
             ),
           ),
         );
-        return false;
+      } else {
+        _mostrarErrorNube(
+          resultadoPago.status == ReportPaymentStatus.rejected
+              ? 'Una factura anulada no puede recibir abonos.'
+              : 'No fue posible guardar el abono. Inténtalo nuevamente.',
+        );
       }
+      return false;
     }
-    if (pagoResultado == null) return false;
-
-    // Persistimos una copia: totales y saldo visibles no cambian hasta que la
-    // RPC confirme. Ante cualquier error, el estado local permanece intacto.
-    final propuesta = FilaVenta.fromJson(fila.toJson());
-    final abonoPropuesto = Abono(
-      valor: pagoResultado.valor,
-      numeroRecibo: pagoResultado.numeroRecibo,
-      comentario: pagoResultado.comentario,
-    );
-    if (nuevo) {
-      propuesta.abonos.add(abonoPropuesto);
-    } else {
-      propuesta.abonos[indice] = abonoPropuesto;
-    }
-    final reportName = mesReporte ?? _reportes.activo.nombre;
-    final saveKey = '$reportName:${fila.numero}:$indice';
-    if (!_abonosGuardandose.add(saveKey)) return false;
-    late final FilaVenta confirmada;
-    try {
-      confirmada = await _invoiceController.saveRowConfirmed(
-            propuesta,
-            reportName,
-          ) ??
-          (throw StateError('No se pudo confirmar la fila'));
-    } catch (error) {
-      _abonosGuardandose.remove(saveKey);
-      if (!mounted) return false;
-      _mostrarErrorNube(
-        'No fue posible guardar el abono. Inténtalo nuevamente.',
-      );
-      return _editarAbono(
-        fila,
-        indice,
-        nuevo: nuevo,
-        borrador: abonoPropuesto,
-        mesReporte: mesReporte,
-      );
-    }
-    _abonosGuardandose.remove(saveKey);
     if (!mounted) return false;
     setState(() {
-      fila.abonos
-        ..clear()
-        ..addAll(confirmada.abonos);
       if (mesReporte == null) _asegurarFilaVacia();
     });
     if (mesReporte == null) {
@@ -923,7 +893,6 @@ class _ReporteScreenState extends State<ReporteScreen>
       await _cargarReportes();
       if (mounted) setState(() => _versionCobrosMensuales++);
     }
-    paymentCalendarRefresh.refresh();
     return true;
   }
 
@@ -1235,37 +1204,36 @@ class _ReporteScreenState extends State<ReporteScreen>
 
   Future<void> _eliminarAbono(
     FilaVenta fila,
-    int indice,
-    Abono esperado, {
+    int indice, {
     String? mesReporte,
   }) async {
-    late final FilaVenta confirmada;
-    try {
-      confirmada = await _supabaseReportes.eliminarAbono(
-          fila, mesReporte ?? _reportes.activo.nombre, indice, esperado);
-      if (mesReporte == null) {
-        await _actualizarConsumidoresDeAbonos();
-      } else {
-        await _cargarReportes();
-        if (mounted) setState(() => _versionCobrosMensuales++);
-      }
-    } catch (_) {
+    final resultado = await _paymentsController.delete(
+      row: fila,
+      reportName: mesReporte ?? _reportes.activo.nombre,
+      index: indice,
+    );
+    if (!resultado.succeeded) {
       if (!mounted) return;
       _mostrarErrorNube(
-          'No fue posible eliminar el abono. Pudo cambiar en otro dispositivo; actualiza e inténtalo nuevamente.');
+        'No fue posible eliminar el abono. Pudo cambiar en otro dispositivo; actualiza e inténtalo nuevamente.',
+      );
       return;
+    }
+    if (mesReporte == null) {
+      await _actualizarConsumidoresDeAbonos();
+    } else {
+      await _cargarReportes();
+      if (mounted) setState(() => _versionCobrosMensuales++);
     }
     if (!mounted) return;
     setState(() {
-      fila.abonos
-        ..clear()
-        ..addAll(confirmada.abonos);
       if (mesReporte == null) _asegurarFilaVacia();
     });
     if (mesReporte == null) await _guardarProgreso();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Abono eliminado correctamente.')));
+      const SnackBar(content: Text('Abono eliminado correctamente.')),
+    );
   }
 
   Future<void> _agregarAbono(FilaVenta fila, {String? mesReporte}) async {
