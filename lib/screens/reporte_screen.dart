@@ -47,6 +47,7 @@ import 'reporte/report_navigation_controller.dart';
 import 'reporte/report_filters_controller.dart';
 import 'reporte/report_sync_controller.dart';
 import 'reporte/report_realtime_controller.dart';
+import 'reporte/report_period_controller.dart';
 import 'reporte/report_editable_invoice_row.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
@@ -260,6 +261,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   late final SupabaseReportesService _supabaseReportes;
   late final ReportSyncController _syncController;
   late final ReportRealtimeController _realtimeController;
+  late final ReportPeriodController _periodController;
   CustomerTermsDataSource? _customerTermsRepository;
   CustomerTermsDataSource get _profileCustomerTerms =>
       _customerTermsRepository ??= CustomerTermsRepository();
@@ -336,6 +338,10 @@ class _ReporteScreenState extends State<ReporteScreen>
       onRows: _onRealtimeRows,
       onError: _onRealtimeError,
     );
+    _periodController = ReportPeriodController(
+      store: ReportesStorePeriodAdapter(_reportes),
+      service: SupabaseReportPeriodService(_supabaseReportes),
+    );
     _syncController.addListener(_onSyncChanged);
     WidgetsBinding.instance.addObserver(this);
     _crearFilas();
@@ -369,6 +375,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     _navigationController.removeListener(_onNavigationChanged);
     _navigationController.dispose();
     _realtimeController.dispose();
+    _periodController.dispose();
     _busquedaController.dispose();
     super.dispose();
   }
@@ -490,7 +497,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   }
 
   void _activarReporte(ReporteMensual reporte, {bool guardar = true}) {
-    _reportes.activo = reporte;
+    unawaited(_periodController.activate(reporte, persist: false));
     _filas = reporte.filas;
     _normalizarFilas();
     _facturas
@@ -499,7 +506,7 @@ class _ReporteScreenState extends State<ReporteScreen>
       ..cargar(reporte.facturas);
     if (mounted) setState(() {});
     _escucharReporteActivo();
-    if (guardar) _guardarProgreso();
+    if (guardar) unawaited(_guardarProgreso());
   }
 
   void _escucharReporteActivo() {
@@ -602,7 +609,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     if (_reportes.reportes.isEmpty) return;
     _reportes.activo.filas = _filas;
     _reportes.activo.facturas = _facturas.facturas;
-    await _reportes.guardar();
+    await _periodController.persistActive();
   }
 
   Future<void> _nuevoReporte() async {
@@ -693,11 +700,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     }
 
     try {
-      // Primero se crea en Supabase.
-      await _supabaseReportes.guardarReporteMensual(anio, mes);
-
-      // Después se agrega a la aplicación.
-      _reportes.crear(anio, mes);
+      await _periodController.create(anio, mes);
 
       if (!mounted) return;
 
@@ -1505,8 +1508,6 @@ class _ReporteScreenState extends State<ReporteScreen>
   Future<void> _reiniciar() async {
     final reporteEliminar = _reportes.activo;
     final nombre = reporteEliminar.nombre;
-    final anio = reporteEliminar.anio;
-    final mes = reporteEliminar.mes;
 
     final confirmacionController = TextEditingController();
 
@@ -1563,25 +1564,12 @@ class _ReporteScreenState extends State<ReporteScreen>
     if (confirmado != true || !mounted) return;
 
     try {
-      final eraUnico = _reportes.reportes.length == 1;
-
-      // Elimina todas las filas del mes.
-      await _supabaseReportes.eliminarFilasReporte(nombre);
-
-      // Elimina también el mes de la lista de reportes.
-      await _supabaseReportes.eliminarReporteMensual(anio, mes);
-
-      // Actualiza la memoria local.
-      _reportes.eliminarActivo();
-
-      // ReportesStore crea automáticamente un nuevo mes
-      // si acabamos de eliminar el único existente.
-      if (eraUnico) {
-        await _supabaseReportes.guardarReporteMensual(
-          _reportes.activo.anio,
-          _reportes.activo.mes,
-        );
+      if (_reportes.reportes.length <= 1) {
+        _mostrarErrorNube('No se puede eliminar el único reporte mensual.');
+        return;
       }
+
+      await _periodController.deleteActive();
 
       if (!mounted) return;
 

@@ -81,6 +81,8 @@ class ReportPeriodController extends ChangeNotifier {
 
   Future<void> restore() => store.restore();
 
+  Future<void> persistActive() => store.persistActive();
+
   Future<bool> activate(ReporteMensual report, {bool persist = true}) async {
     if (!store.reports.contains(report)) return false;
     store.activate(report);
