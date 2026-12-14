@@ -25,6 +25,16 @@ on:
         required: false
         default: false
         type: boolean
+      title:
+        description: Título de la actualización Android
+        required: false
+        default: ""
+        type: string
+      description:
+        description: Descripción de la actualización Android
+        required: false
+        default: ""
+        type: string
   workflow_dispatch:
     inputs:
       ref:
@@ -42,6 +52,16 @@ on:
         required: false
         default: false
         type: boolean
+      title:
+        description: Título de la actualización Android
+        required: false
+        default: ""
+        type: string
+      description:
+        description: Descripción de la actualización Android
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
@@ -77,6 +97,8 @@ jobs:
           REQUESTED_VERSION: ${{ inputs.version }}
           REQUESTED_MINIMUM: ${{ inputs.minimum_supported_version }}
           REQUESTED_MANDATORY: ${{ inputs.mandatory }}
+          REQUESTED_TITLE: ${{ inputs.title }}
+          REQUESTED_DESCRIPTION: ${{ inputs.description }}
         run: |
           set -euo pipefail
           declared="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' pubspec.yaml)"
@@ -125,12 +147,13 @@ jobs:
           fi
           changes="$(git log ${range:-$release_sha} --format='- %s (%h)' --no-merges | grep -Ev '^- chore\(release\):' || true)"
           [[ -n "$changes" ]] || changes="- Actualizacion de mantenimiento."
-          title="Cosmeticos HG $version"
+          title="${REQUESTED_TITLE:-Cosmeticos HG $version}"
           if [[ -n "$previous_android_version" ]]; then
             description="$(printf 'Cambios desde Android %s:\n\n%s' "$previous_android_version" "$changes")"
           else
             description="$(printf 'Cambios incluidos:\n\n%s' "$changes")"
           fi
+          description="${REQUESTED_DESCRIPTION:-$description}"
 
           mandatory="${REQUESTED_MANDATORY:-false}"
           minimum="$REQUESTED_MINIMUM"

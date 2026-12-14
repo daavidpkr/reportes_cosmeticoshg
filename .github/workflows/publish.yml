@@ -25,6 +25,8 @@ jobs:
       release_sha: ${{ steps.commit.outputs.release_sha }}
       mandatory: ${{ steps.policy.outputs.mandatory }}
       minimum_supported_version: ${{ steps.policy.outputs.minimum_supported_version }}
+      title: ${{ steps.policy.outputs.title }}
+      description: ${{ steps.policy.outputs.description }}
       android_release: ${{ steps.policy.outputs.android_release }}
     steps:
       - name: Checkout completo
@@ -48,6 +50,8 @@ jobs:
 
           mandatory="$(sed -nE 's/^Android-Mandatory:[[:space:]]*(true|false)[[:space:]]*$/\1/p' <<<"$COMMIT_MESSAGE")"
           minimum="$(sed -nE 's/^Android-Minimum-Version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+)[[:space:]]*$/\1/p' <<<"$COMMIT_MESSAGE")"
+          title="$(sed -nE 's/^Android-Release-Title:[[:space:]]*(.+)[[:space:]]*$/\1/p' <<<"$COMMIT_MESSAGE")"
+          description="$(sed -nE 's/^Android-Release-Description:[[:space:]]*(.+)[[:space:]]*$/\1/p' <<<"$COMMIT_MESSAGE")"
           bootstrap="$(sed -nE 's/^Android-Release:[[:space:]]*bootstrap[[:space:]]*$/true/p' <<<"$COMMIT_MESSAGE")"
           correction="$(sed -nE 's/^Release-Correction:[[:space:]]*true[[:space:]]*$/true/p' <<<"$COMMIT_MESSAGE")"
           mandatory="${mandatory:-false}"
@@ -70,6 +74,12 @@ jobs:
             echo "minimum_supported_version=$minimum"
             echo "android_release=$android_release"
             echo "correction=$correction"
+            echo "title<<RELEASE_TITLE_EOF"
+            echo "${title:-Actualización de estabilidad y rendimiento}"
+            echo "RELEASE_TITLE_EOF"
+            echo "description<<RELEASE_DESCRIPTION_EOF"
+            echo "${description:-Actualización de estabilidad y rendimiento.}"
+            echo "RELEASE_DESCRIPTION_EOF"
           } >> "$GITHUB_OUTPUT"
 
       - name: Configurar Flutter
@@ -156,4 +166,6 @@ jobs:
       release_type: ${{ needs.version.outputs.release_type }}
       mandatory: ${{ needs.version.outputs.mandatory == 'true' }}
       minimum_supported_version: ${{ needs.version.outputs.minimum_supported_version }}
+      title: ${{ needs.version.outputs.title }}
+      description: ${{ needs.version.outputs.description }}
     secrets: inherit
