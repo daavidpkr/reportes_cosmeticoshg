@@ -58,20 +58,10 @@ extension _ReporteScreenView on _ReporteScreenState {
             ? () => _openCustomerProfile(fila)
             : null,
         onSellerChanged: (value) {
-          setState(() {
-            fila.vendedor = value;
-            _asegurarFilaVacia();
-          });
-          _guardarProgreso();
-          _guardarFilaNube(fila);
+          unawaited(_actualizarVendedor(fila, value));
         },
         onNailPolishChanged: (text) {
-          setState(() {
-            fila.esmalte = int.tryParse(text) ?? 0;
-            _asegurarFilaVacia();
-          });
-          _guardarProgreso();
-          _guardarFilaNube(fila);
+          unawaited(_actualizarEsmalte(fila, int.tryParse(text) ?? 0));
         },
         onPaymentPressed: (paymentIndex) => _editarAbono(fila, paymentIndex),
         onAdditionalPayments: () => _gestionarAbonosAdicionales(fila),

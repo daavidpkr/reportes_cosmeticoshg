@@ -62,14 +62,20 @@ class ReportInvoiceController {
   }
 
   Future<bool> saveRow(FilaVenta row, String reportName) async {
-    if (!row.tieneDatos) return true;
+    return await saveRowConfirmed(row, reportName) != null;
+  }
+
+  Future<FilaVenta?> saveRowConfirmed(
+    FilaVenta row,
+    String reportName,
+  ) async {
+    if (!row.tieneDatos) return row;
     final key = '$reportName:${row.numero}';
-    if (!_saving.add(key)) return false;
+    if (!_saving.add(key)) return null;
     try {
-      await service.saveRow(row, reportName);
-      return true;
+      return await service.saveRow(row, reportName);
     } catch (_) {
-      return false;
+      return null;
     } finally {
       _saving.remove(key);
     }
@@ -98,17 +104,14 @@ class ReportInvoiceController {
     void Function() update,
   ) async {
     final rowSnapshots = rows.map(_copyRow).toList();
+    final originalRow = _copyRow(row);
     update();
     final normalized = normalizeRows(rows);
     rows
       ..clear()
       ..addAll(normalized);
     if (await saveRow(row, reportName)) return true;
-    final original = rowSnapshots.firstWhere(
-      (snapshot) => snapshot.numero == row.numero,
-      orElse: () => rowSnapshots.first,
-    );
-    _restore(row, original);
+    _restore(row, originalRow);
     rows
       ..clear()
       ..addAll(rowSnapshots);

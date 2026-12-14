@@ -48,6 +48,7 @@ import 'reporte/report_filters_controller.dart';
 import 'reporte/report_sync_controller.dart';
 import 'reporte/report_realtime_controller.dart';
 import 'reporte/report_period_controller.dart';
+import 'reporte/report_invoice_controller.dart';
 import 'reporte/report_editable_invoice_row.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
@@ -262,6 +263,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   late final ReportSyncController _syncController;
   late final ReportRealtimeController _realtimeController;
   late final ReportPeriodController _periodController;
+  late final ReportInvoiceController _invoiceController;
   CustomerTermsDataSource? _customerTermsRepository;
   CustomerTermsDataSource get _profileCustomerTerms =>
       _customerTermsRepository ??= CustomerTermsRepository();
@@ -341,6 +343,11 @@ class _ReporteScreenState extends State<ReporteScreen>
     _periodController = ReportPeriodController(
       store: ReportesStorePeriodAdapter(_reportes),
       service: SupabaseReportPeriodService(_supabaseReportes),
+    );
+    _invoiceController = ReportInvoiceController(
+      invoices: _facturas,
+      sellers: VendedoresStoreInvoiceAdapter(_vendedores),
+      service: SupabaseReportInvoiceService(_supabaseReportes),
     );
     _syncController.addListener(_onSyncChanged);
     WidgetsBinding.instance.addObserver(this);
@@ -732,16 +739,12 @@ class _ReporteScreenState extends State<ReporteScreen>
   Future<void> _completarFacturaNube(FilaVenta fila, String referencia) async {
     if (fila.cliente.isNotEmpty && fila.venta > 0) return;
     try {
-      final factura = await _supabaseReportes.buscarFacturaPorRef(referencia);
-      if (!mounted || factura == null || fila.referencia != referencia) return;
-      setState(() {
-        fila
-          ..cliente = factura.cliente
-          ..nombreComercial = factura.nombreComercial
-          ..fecha = factura.fecha
-          ..numeroFactura = factura.secuencial
-          ..venta = factura.total;
-      });
+      final changed = await _invoiceController.completeFromCanonical(
+        fila,
+        referencia,
+      );
+      if (!mounted || !changed) return;
+      setState(() {});
     } catch (_) {
       // El stream volverá a intentar completar la factura en la próxima emisión.
     }
@@ -750,8 +753,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   Future<bool> _guardarFilaNube(FilaVenta fila) async {
     if (!fila.tieneDatos) return true;
     try {
-      await _supabaseReportes.guardarFila(fila, _reportes.activo.nombre);
-      return true;
+      return _invoiceController.saveRow(fila, _reportes.activo.nombre);
     } catch (error) {
       _mostrarErrorNube('No se pudo guardar la fila ${fila.numero}: $error');
       return false;
@@ -766,16 +768,46 @@ class _ReporteScreenState extends State<ReporteScreen>
   }
 
   void _normalizarFilas() {
-    final filasConDatos = _filas.where((fila) => fila.tieneDatos).toList();
-    for (var indice = 0; indice < filasConDatos.length; indice++) {
-      filasConDatos[indice].numero = indice + 1;
-    }
-    _filas = [...filasConDatos, FilaVenta(numero: filasConDatos.length + 1)];
+    _filas = _invoiceController.normalizeRows(_filas);
     _reportes.activo.filas = _filas;
   }
 
   void _asegurarFilaVacia() {
     _normalizarFilas();
+  }
+
+  Future<void> _actualizarVendedor(FilaVenta fila, String vendedor) async {
+    final guardado = await _invoiceController.updateSeller(
+      _filas,
+      fila,
+      vendedor,
+      _reportes.activo.nombre,
+    );
+    if (!mounted) return;
+    _reportes.activo.filas = _filas;
+    setState(() {});
+    if (guardado) {
+      await _guardarProgreso();
+    } else {
+      _mostrarErrorNube('No se pudo guardar el vendedor.');
+    }
+  }
+
+  Future<void> _actualizarEsmalte(FilaVenta fila, int esmalte) async {
+    final guardado = await _invoiceController.updateNailPolish(
+      _filas,
+      fila,
+      esmalte,
+      _reportes.activo.nombre,
+    );
+    if (!mounted) return;
+    _reportes.activo.filas = _filas;
+    setState(() {});
+    if (guardado) {
+      await _guardarProgreso();
+    } else {
+      _mostrarErrorNube('No se pudo guardar el esmalte.');
+    }
   }
 
   Future<bool> _editarAbono(
@@ -857,10 +889,11 @@ class _ReporteScreenState extends State<ReporteScreen>
     if (!_abonosGuardandose.add(saveKey)) return false;
     late final FilaVenta confirmada;
     try {
-      confirmada = await _supabaseReportes.guardarFila(
-        propuesta,
-        reportName,
-      );
+      confirmada = await _invoiceController.saveRowConfirmed(
+            propuesta,
+            reportName,
+          ) ??
+          (throw StateError('No se pudo confirmar la fila'));
     } catch (error) {
       _abonosGuardandose.remove(saveKey);
       if (!mounted) return false;
@@ -1671,15 +1704,14 @@ class _ReporteScreenState extends State<ReporteScreen>
     if (confirmar != true || !mounted) return;
 
     try {
-      await _supabaseReportes.eliminarFacturaMaestra(
-        seleccionada.numeroFactura,
+      await _invoiceController.deleteInvoice(
+        _filas,
+        seleccionada,
+        _reportes.activo.nombre,
       );
       if (!mounted) return;
-      _facturas.eliminar(seleccionada.numeroFactura);
-      final indice = _filas.indexOf(seleccionada);
       setState(() {
-        _filas[indice] = FilaVenta(numero: seleccionada.numero);
-        _normalizarFilas();
+        _reportes.activo.filas = _filas;
       });
       await _guardarProgreso();
       if (!mounted) return;
