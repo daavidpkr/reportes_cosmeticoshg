@@ -340,17 +340,18 @@ class _ClientesScreenState extends State<ClientesScreen> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 16),
                     child: Column(children: [
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Tooltip(
+                      LayoutBuilder(builder: (context, box) {
+                        final review = Tooltip(
                           message:
                               'Revisar y actualizar las fechas de cobro seg\u00fan los plazos actuales',
                           child: Semantics(
                             button: true,
                             label:
                                 'Revisar programaciones de todas las facturas pendientes',
-                            child: FilledButton.tonalIcon(
+                            child: FilledButton.icon(
                               key: const ValueKey('review-bulk-schedules'),
+                              style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 48)),
                               onPressed: _bulkBusy ? null : _reviewSchedules,
                               icon: _bulkBusy
                                   ? const SizedBox.square(
@@ -361,18 +362,32 @@ class _ClientesScreenState extends State<ClientesScreen> {
                               label: const Text('Revisar programaciones'),
                             ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: FilledButton.tonalIcon(
+                        );
+                        final download = OutlinedButton.icon(
                           key: const ValueKey('download-customers'),
+                          style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 48)),
                           onPressed: _exporting ? null : _downloadCustomers,
                           icon: const Icon(Icons.download_outlined),
                           label: const Text('Descargar clientes'),
-                        ),
-                      ),
+                        );
+                        final actions = [
+                          Expanded(child: review),
+                          Expanded(child: download),
+                        ];
+                        if (box.maxWidth >= 372) {
+                          return Row(children: [
+                            actions[0],
+                            const SizedBox(width: 12),
+                            actions[1]
+                          ]);
+                        }
+                        return Column(children: [
+                          SizedBox(width: double.infinity, child: review),
+                          const SizedBox(height: 8),
+                          SizedBox(width: double.infinity, child: download),
+                        ]);
+                      }),
                       const SizedBox(height: 10),
                       LayoutBuilder(builder: (context, box) {
                         final search = TextField(
