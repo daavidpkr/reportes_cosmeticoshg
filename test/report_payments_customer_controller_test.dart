@@ -226,7 +226,7 @@ void main() {
     late FakeCustomerLookup lookup;
     late FakeCustomerRepository repository;
     late ReportCustomerController controller;
-    final customer = BillingCustomer(
+    const customer = BillingCustomer(
       id: 'customer-1',
       name: 'Cliente',
       commercialName: 'Comercial',

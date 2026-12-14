@@ -50,6 +50,7 @@ import 'reporte/report_realtime_controller.dart';
 import 'reporte/report_period_controller.dart';
 import 'reporte/report_invoice_controller.dart';
 import 'reporte/report_payments_controller.dart';
+import 'reporte/report_customer_controller.dart';
 import 'reporte/report_editable_invoice_row.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
@@ -266,6 +267,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   late final ReportPeriodController _periodController;
   late final ReportInvoiceController _invoiceController;
   late final ReportPaymentsController _paymentsController;
+  late final ReportCustomerController _customerController;
   CustomerTermsDataSource? _customerTermsRepository;
   CustomerTermsDataSource get _profileCustomerTerms =>
       _customerTermsRepository ??= CustomerTermsRepository();
@@ -353,6 +355,16 @@ class _ReporteScreenState extends State<ReporteScreen>
     _paymentsController = ReportPaymentsController(
       service: SupabaseReportPaymentsService(_supabaseReportes),
       onPersisted: () async => paymentCalendarRefresh.refresh(),
+    );
+    _customerController = ReportCustomerController(
+      lookup: CustomerTermsLookupAdapter(
+        widget.customerFinder ??
+            (customerId) => CustomerTermsRepository().findCustomerById(
+                  customerId,
+                ),
+      ),
+      repository: _profileCustomerTerms,
+      onChanged: () async => paymentCalendarRefresh.refresh(),
     );
     _syncController.addListener(_onSyncChanged);
     WidgetsBinding.instance.addObserver(this);
@@ -1003,27 +1015,19 @@ class _ReporteScreenState extends State<ReporteScreen>
   Future<bool> _openCustomerProfile(FilaVenta invoice) async {
     final customerId = invoice.customerId?.trim() ?? '';
     if (customerId.isEmpty) return false;
-    BillingCustomer? customer;
-    try {
-      customer = widget.customerFinder != null
-          ? await widget.customerFinder!(customerId)
-          : await CustomerTermsRepository().findCustomerById(customerId);
-    } catch (_) {
-      customer = null;
-    }
+    final customer = await _customerController.resolve(customerId);
     if (!mounted || customer == null) return false;
     await showDialog<void>(
       context: context,
       builder: (_) => CustomerHistoryScreen(
-        customer: customer!,
+        customer: customer,
         onToggleTheme: widget.onCambiarTema,
         onEditTerm: _editProfileCustomerTerm,
         onEditHours: (customer, value) async {
-          final updated = await _profileCustomerTerms.saveBusinessHours(
-            customer.id,
-            value,
-          );
-          paymentCalendarRefresh.refresh();
+          final updated = await _customerController.saveHours(customer, value);
+          if (updated == null) {
+            throw StateError('No se pudo actualizar el horario.');
+          }
           return updated;
         },
         onSchedule: _scheduleProfileCustomer,
@@ -1032,7 +1036,6 @@ class _ReporteScreenState extends State<ReporteScreen>
       ),
     );
     if (!mounted) return true;
-    paymentCalendarRefresh.refresh();
     return true;
   }
 
@@ -1094,13 +1097,11 @@ class _ReporteScreenState extends State<ReporteScreen>
       ),
     );
     if (confirmed != true) return null;
-    await _profileCustomerTerms.savePaymentTerm(
-      customer.id,
+    return _customerController.saveTerm(
+      customer,
       days,
       applyExisting: true,
     );
-    paymentCalendarRefresh.refresh();
-    return days;
   }
 
   Future<void> _scheduleProfileCustomer(BillingCustomer customer) async {
@@ -1124,8 +1125,7 @@ class _ReporteScreenState extends State<ReporteScreen>
       ),
     );
     if (confirmed != true) return;
-    await _profileCustomerTerms.schedulePending(customer);
-    paymentCalendarRefresh.refresh();
+    await _customerController.schedulePending(customer);
   }
 
   Future<bool> _deleteProfileCustomer(BillingCustomer customer) async {
@@ -1149,9 +1149,7 @@ class _ReporteScreenState extends State<ReporteScreen>
       ),
     );
     if (confirmed != true) return false;
-    await _profileCustomerTerms.deleteCustomer(customer);
-    paymentCalendarRefresh.refresh();
-    return true;
+    return _customerController.delete(customer);
   }
 
   Future<void> _reprogramarDesdeDetalle(FilaVenta fila) async {

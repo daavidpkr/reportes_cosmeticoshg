@@ -6,13 +6,12 @@ abstract interface class ReportCustomerLookup {
 }
 
 class CustomerTermsLookupAdapter implements ReportCustomerLookup {
-  CustomerTermsLookupAdapter(this.repository);
+  CustomerTermsLookupAdapter(this.finder);
 
-  final CustomerTermsRepository repository;
+  final Future<BillingCustomer?> Function(String customerId) finder;
 
   @override
-  Future<BillingCustomer?> findById(String customerId) =>
-      repository.findCustomerById(customerId);
+  Future<BillingCustomer?> findById(String customerId) => finder(customerId);
 }
 
 class ReportCustomerController {
