@@ -1,0 +1,269 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:cosmeticos_hg_reportes/models/billing_customer.dart';
+import 'package:cosmeticos_hg_reportes/models/fila_venta.dart';
+import 'package:cosmeticos_hg_reportes/screens/reporte/report_customer_controller.dart';
+import 'package:cosmeticos_hg_reportes/screens/reporte/report_payments_controller.dart';
+import 'package:cosmeticos_hg_reportes/services/customer_terms_repository.dart';
+
+FilaVenta invoice({
+  double sale = 100,
+  String seller = 'Vendedor',
+  List<Abono>? payments,
+}) =>
+    FilaVenta(
+      numero: 1,
+      referencia: '001',
+      numeroFactura: '001',
+      cliente: 'Cliente',
+      vendedor: seller,
+      venta: sale,
+      abonos: payments,
+    );
+
+class FakePaymentsService implements ReportPaymentsService {
+  bool fail = false;
+  Completer<FilaVenta>? blocker;
+  int saves = 0;
+  int deletes = 0;
+
+  @override
+  Future<FilaVenta> deletePayment(
+    FilaVenta row,
+    String reportName,
+    int index,
+    Abono expected,
+  ) async {
+    deletes++;
+    if (fail) throw StateError('delete failed');
+    return FilaVenta.fromJson(row.toJson())..abonos.removeAt(index);
+  }
+
+  @override
+  Future<FilaVenta> savePayment(FilaVenta row, String reportName) async {
+    saves++;
+    if (fail) throw StateError('save failed');
+    if (blocker != null) return blocker!.future;
+    return FilaVenta.fromJson(row.toJson());
+  }
+}
+
+class FakeCustomerLookup implements ReportCustomerLookup {
+  BillingCustomer? customer;
+  @override
+  Future<BillingCustomer?> findById(String customerId) async => customer;
+}
+
+class FakeCustomerRepository implements CustomerTermsDataSource {
+  bool fail = false;
+  int termsSaved = 0;
+  int contactsSaved = 0;
+  int scheduled = 0;
+  int deleted = 0;
+
+  void check() {
+    if (fail) throw StateError('customer persistence failed');
+  }
+
+  @override
+  Future<void> deleteCustomer(BillingCustomer customer) async {
+    check();
+    deleted++;
+  }
+
+  @override
+  Future<InvoicePaymentPlan?> getInvoicePlan(String facturaId) async => null;
+
+  @override
+  Future<List<BillingCustomer>> listCustomers() async => const [];
+
+  @override
+  Future<int> previewImpact(String customerId, int days) async => 1;
+
+  @override
+  Future<int> savePaymentTerm(String customerId, int days,
+      {required bool applyExisting}) async {
+    check();
+    termsSaved++;
+    return 1;
+  }
+
+  @override
+  Future<BillingCustomer> saveBusinessHours(
+      String customerId, String? businessHours) async {
+    check();
+    contactsSaved++;
+    return BillingCustomer(
+      id: customerId,
+      name: 'Cliente',
+      commercialName: 'Comercial',
+      paymentTermDays: 30,
+      businessHours: businessHours,
+    );
+  }
+
+  @override
+  Future<CustomerSchedulingResult> schedulePending(
+      BillingCustomer customer) async {
+    check();
+    scheduled++;
+    return const CustomerSchedulingResult(
+      eligibleCount: 2,
+      createdCount: 1,
+      skippedExistingCount: 1,
+      skippedCount: 0,
+    );
+  }
+
+  @override
+  Future<DateTime?> saveInvoiceException(String facturaId, int? days,
+          {required bool confirmManualOverride}) async =>
+      null;
+}
+
+void main() {
+  group('ReportPaymentsController', () {
+    late FakePaymentsService service;
+    late FilaVenta row;
+    late ReportPaymentsController controller;
+    var notifications = 0;
+
+    setUp(() {
+      service = FakePaymentsService();
+      row = invoice();
+      notifications = 0;
+      controller = ReportPaymentsController(
+        service: service,
+        onPersisted: () async => notifications++,
+      );
+    });
+
+    test('adds, edits, deletes and pays a complete invoice', () async {
+      var result = await controller.addPayment(
+        row: row,
+        reportName: 'Enero 2026',
+        payment: Abono(valor: 20),
+      );
+      expect(result.succeeded, isTrue);
+      expect(row.totalAbonos, 20);
+      result = await controller.save(
+        row: row,
+        reportName: 'Enero 2026',
+        index: 2,
+        payment: Abono(valor: 100),
+      );
+      expect(result.succeeded, isTrue);
+      expect(row.totalAbonos, 100);
+      result = await controller.delete(
+        row: row,
+        reportName: 'Enero 2026',
+        index: 2,
+      );
+      expect(result.succeeded, isTrue);
+      expect(row.totalAbonos, 0);
+      result = await controller.payInFull(
+        row: row,
+        reportName: 'Enero 2026',
+        payment: Abono(valor: 100),
+      );
+      expect(result.succeeded, isTrue);
+      expect(notifications, 4);
+    });
+
+    test('rejects overpayments and cancelled invoices without writing',
+        () async {
+      var result = await controller.addPayment(
+        row: row,
+        reportName: 'Enero 2026',
+        payment: Abono(valor: 101),
+      );
+      expect(result.status, ReportPaymentStatus.rejected);
+      expect(service.saves, 0);
+      row = invoice(seller: 'ANULADA');
+      result = await controller.addPayment(
+        row: row,
+        reportName: 'Enero 2026',
+        payment: Abono(valor: 1),
+      );
+      expect(result.status, ReportPaymentStatus.rejected);
+      expect(service.saves, 0);
+    });
+
+    test('blocks concurrent writes per invoice and rolls back on error',
+        () async {
+      final completer = Completer<FilaVenta>();
+      service.blocker = completer;
+      final first = controller.addPayment(
+        row: row,
+        reportName: 'Enero 2026',
+        payment: Abono(valor: 10),
+      );
+      final second = await controller.addPayment(
+        row: row,
+        reportName: 'Enero 2026',
+        payment: Abono(valor: 10),
+      );
+      expect(second.status, ReportPaymentStatus.busy);
+      completer.complete(FilaVenta.fromJson(row.toJson()));
+      expect((await first).succeeded, isTrue);
+
+      service.blocker = null;
+      service.fail = true;
+      final before = row.totalAbonos;
+      final failed = await controller.addPayment(
+        row: row,
+        reportName: 'Enero 2026',
+        payment: Abono(valor: 5),
+      );
+      expect(failed.status, ReportPaymentStatus.failed);
+      expect(row.totalAbonos, before);
+    });
+  });
+
+  group('ReportCustomerController', () {
+    late FakeCustomerLookup lookup;
+    late FakeCustomerRepository repository;
+    late ReportCustomerController controller;
+    final customer = BillingCustomer(
+      id: 'customer-1',
+      name: 'Cliente',
+      commercialName: 'Comercial',
+      paymentTermDays: 30,
+    );
+
+    setUp(() {
+      lookup = FakeCustomerLookup()..customer = customer;
+      repository = FakeCustomerRepository();
+      controller = ReportCustomerController(
+        lookup: lookup,
+        repository: repository,
+      );
+    });
+
+    test('resolves canonical customer and updates term/contact/schedule',
+        () async {
+      expect((await controller.resolve(' customer-1 '))?.id, 'customer-1');
+      expect(await controller.saveTerm(customer, 45, applyExisting: true), 45);
+      expect(
+          (await controller.saveHours(customer, '09:00-17:00'))?.businessHours,
+          '09:00-17:00');
+      expect((await controller.schedulePending(customer))?.createdCount, 1);
+      expect(repository.termsSaved, 1);
+      expect(repository.contactsSaved, 1);
+      expect(repository.scheduled, 1);
+    });
+
+    test('deletes safely and returns failure without local state changes',
+        () async {
+      expect(await controller.delete(customer), isTrue);
+      repository.fail = true;
+      expect(
+          await controller.saveTerm(customer, 60, applyExisting: true), isNull);
+      expect(await controller.delete(customer), isFalse);
+      expect(repository.termsSaved, 0);
+      expect(repository.deleted, 1);
+    });
+  });
+}

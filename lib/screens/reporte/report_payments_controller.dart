@@ -1,0 +1,174 @@
+import '../../models/fila_venta.dart';
+import '../../services/supabase_reportes_service.dart';
+
+enum ReportPaymentStatus { saved, rejected, busy, failed }
+
+class ReportPaymentResult {
+  const ReportPaymentResult(this.status, {this.message});
+
+  final ReportPaymentStatus status;
+  final String? message;
+  bool get succeeded => status == ReportPaymentStatus.saved;
+}
+
+abstract interface class ReportPaymentsService {
+  Future<FilaVenta> savePayment(FilaVenta row, String reportName);
+  Future<FilaVenta> deletePayment(
+    FilaVenta row,
+    String reportName,
+    int index,
+    Abono expected,
+  );
+}
+
+class SupabaseReportPaymentsService implements ReportPaymentsService {
+  SupabaseReportPaymentsService(this.service);
+
+  final SupabaseReportesService service;
+
+  @override
+  Future<FilaVenta> savePayment(FilaVenta row, String reportName) =>
+      service.guardarFila(row, reportName);
+
+  @override
+  Future<FilaVenta> deletePayment(
+    FilaVenta row,
+    String reportName,
+    int index,
+    Abono expected,
+  ) =>
+      service.eliminarAbono(row, reportName, index, expected);
+}
+
+class ReportPaymentsController {
+  ReportPaymentsController({
+    required this.service,
+    this.onPersisted,
+  });
+
+  final ReportPaymentsService service;
+  final Future<void> Function()? onPersisted;
+  final Set<String> _pending = {};
+
+  Future<ReportPaymentResult> save({
+    required FilaVenta row,
+    required String reportName,
+    required int index,
+    required Abono payment,
+    bool isNew = false,
+    bool fullPayment = false,
+  }) async {
+    if (row.anulada) {
+      return const ReportPaymentResult(
+        ReportPaymentStatus.rejected,
+        message: 'Factura anulada',
+      );
+    }
+    if (fullPayment && row.pagada) {
+      return const ReportPaymentResult(
+        ReportPaymentStatus.rejected,
+        message: 'Factura pagada',
+      );
+    }
+    if (index < 0 || (!isNew && index >= row.abonos.length)) {
+      return const ReportPaymentResult(ReportPaymentStatus.rejected);
+    }
+    final current = isNew ? Abono() : row.abonos[index];
+    final proposedTotal = row.totalAbonos - current.valor + payment.valor;
+    if (payment.valor <= 0 || proposedTotal > row.venta + 0.005) {
+      return const ReportPaymentResult(
+        ReportPaymentStatus.rejected,
+        message: 'Sobrepago o valor inválido',
+      );
+    }
+    final key = '$reportName:${row.numero}:$index';
+    if (!_pending.add(key)) {
+      return const ReportPaymentResult(ReportPaymentStatus.busy);
+    }
+    final proposal = FilaVenta.fromJson(row.toJson());
+    final proposedPayment = Abono.fromJson(payment.toJson());
+    if (isNew) {
+      proposal.abonos.add(proposedPayment);
+    } else {
+      proposal.abonos[index] = proposedPayment;
+    }
+    try {
+      final confirmed = await service.savePayment(proposal, reportName);
+      _replacePayments(row, confirmed);
+      await onPersisted?.call();
+      return const ReportPaymentResult(ReportPaymentStatus.saved);
+    } catch (error) {
+      return ReportPaymentResult(
+        ReportPaymentStatus.failed,
+        message: error.toString(),
+      );
+    } finally {
+      _pending.remove(key);
+    }
+  }
+
+  Future<ReportPaymentResult> addPayment({
+    required FilaVenta row,
+    required String reportName,
+    required Abono payment,
+  }) =>
+      save(
+        row: row,
+        reportName: reportName,
+        index: row.abonos.length,
+        payment: payment,
+        isNew: true,
+      );
+
+  Future<ReportPaymentResult> payInFull({
+    required FilaVenta row,
+    required String reportName,
+    required Abono payment,
+  }) =>
+      save(
+        row: row,
+        reportName: reportName,
+        index: row.abonos.length,
+        payment: payment,
+        isNew: true,
+        fullPayment: true,
+      );
+
+  Future<ReportPaymentResult> delete({
+    required FilaVenta row,
+    required String reportName,
+    required int index,
+  }) async {
+    if (row.anulada || index < 0 || index >= row.abonos.length) {
+      return const ReportPaymentResult(ReportPaymentStatus.rejected);
+    }
+    final key = '$reportName:${row.numero}:delete:$index';
+    if (!_pending.add(key)) {
+      return const ReportPaymentResult(ReportPaymentStatus.busy);
+    }
+    try {
+      final confirmed = await service.deletePayment(
+        FilaVenta.fromJson(row.toJson()),
+        reportName,
+        index,
+        Abono.fromJson(row.abonos[index].toJson()),
+      );
+      _replacePayments(row, confirmed);
+      await onPersisted?.call();
+      return const ReportPaymentResult(ReportPaymentStatus.saved);
+    } catch (error) {
+      return ReportPaymentResult(
+        ReportPaymentStatus.failed,
+        message: error.toString(),
+      );
+    } finally {
+      _pending.remove(key);
+    }
+  }
+
+  void _replacePayments(FilaVenta target, FilaVenta confirmed) {
+    target.abonos
+      ..clear()
+      ..addAll(confirmed.abonos.map((item) => Abono.fromJson(item.toJson())));
+  }
+}
