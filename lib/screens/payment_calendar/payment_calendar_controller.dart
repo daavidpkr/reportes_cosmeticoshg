@@ -97,7 +97,7 @@ class PaymentCalendarController extends ChangeNotifier {
   }
 
   Future<bool> recordPayment(PaymentCalendarEntry entry, double amount,
-      {String comment = '', int? receiptNumber}) async {
+      {String comment = '', int? receiptNumber, bool payInFull = false}) async {
     if (repository is! CalendarPaymentDataSource) return false;
     final paymentRepository = repository as CalendarPaymentDataSource;
     try {
@@ -106,7 +106,7 @@ class PaymentCalendarController extends ChangeNotifier {
           amount: amount,
           comment: comment,
           receiptNumber: receiptNumber,
-          payInFull: false);
+          payInFull: payInFull);
       _cache.clear();
       await load(refresh: true);
       return true;
@@ -116,15 +116,6 @@ class PaymentCalendarController extends ChangeNotifier {
   }
 
   Future<bool> payInFull(PaymentCalendarEntry entry) async {
-    if (repository is! CalendarPaymentDataSource) return false;
-    try {
-      await (repository as CalendarPaymentDataSource)
-          .recordPayment(entry: entry, amount: entry.balance, payInFull: true);
-      _cache.clear();
-      await load(refresh: true);
-      return true;
-    } catch (_) {
-      return false;
-    }
+    return recordPayment(entry, entry.balance, payInFull: true);
   }
 }

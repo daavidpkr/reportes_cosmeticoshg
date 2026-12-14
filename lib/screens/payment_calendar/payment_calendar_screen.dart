@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
@@ -18,6 +16,8 @@ import 'dialogs/schedule_invoice_dialog.dart';
 import 'payment_calendar_controller.dart';
 import 'widgets/calendar_grid.dart';
 import 'widgets/calendar_header.dart';
+import '../../models/fila_venta.dart';
+import '../../widgets/payment_editor_dialog.dart';
 
 const _monthNames = [
   'Enero',
@@ -448,72 +448,22 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   }
 
   Future<void> _payment(PaymentCalendarEntry entry) async {
-    final amount = TextEditingController();
-    final comment = TextEditingController();
-    final receipt = TextEditingController();
-    final result = await showDialog<(double, String, int?)>(
-        context: context,
-        builder: (context) => AlertDialog(
-              title: const Text('Registrar abono'),
-              content: SingleChildScrollView(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                        'Factura ${entry.invoiceNumber.isEmpty ? entry.facturaId : entry.invoiceNumber}'),
-                    subtitle: Text(
-                        '${entry.cliente}\nSaldo actual: \$${entry.balance.toStringAsFixed(2)}')),
-                TextField(
-                    controller: amount,
-                    autofocus: true,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration:
-                        const InputDecoration(labelText: 'Valor del abono')),
-                const SizedBox(height: 10),
-                TextField(
-                    controller: comment,
-                    decoration: const InputDecoration(
-                        labelText: 'Comentario opcional')),
-                const SizedBox(height: 10),
-                TextField(
-                    controller: receipt,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'Recibo opcional')),
-              ])),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancelar')),
-                FilledButton(
-                    onPressed: () {
-                      final value =
-                          double.tryParse(amount.text.replaceAll(',', '.'));
-                      final receiptValue = receipt.text.trim().isEmpty
-                          ? null
-                          : int.tryParse(receipt.text.trim());
-                      if (value == null ||
-                          value <= 0 ||
-                          value > entry.balance + .005 ||
-                          (receipt.text.trim().isNotEmpty &&
-                              receiptValue == null)) {
-                        return;
-                      }
-                      Navigator.pop(
-                          context, (value, comment.text, receiptValue));
-                    },
-                    child: const Text('Guardar')),
-              ],
-            ));
-    unawaited(Future<void>.delayed(kThemeAnimationDuration, () {
-      amount.dispose();
-      comment.dispose();
-      receipt.dispose();
-    }));
+    if (entry.balance <= .005) return;
+    final result = await showPaymentEditorDialog(
+      context: context,
+      title: 'Registrar abono',
+      availableBalance: entry.balance,
+      initialPayment: Abono(),
+      fullPaymentEnabled: true,
+      invoiceLabel:
+          'Factura ${entry.invoiceNumber.isEmpty ? entry.facturaId : entry.invoiceNumber}\n'
+          '${entry.cliente}\nSaldo pendiente: \$${entry.balance.toStringAsFixed(2)}',
+    );
     if (result == null || !mounted) return;
-    await _savePayment(entry, result.$1,
-        comment: result.$2, receipt: result.$3);
+    await _savePayment(entry, result.payment!.valor,
+        comment: result.payment!.comentario,
+        receipt: result.payment!.numeroRecibo,
+        payInFull: (result.payment!.valor - entry.balance).abs() <= .005);
   }
 
   Future<void> _paid(PaymentCalendarEntry entry) async {
@@ -554,9 +504,9 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   }
 
   Future<void> _savePayment(PaymentCalendarEntry entry, double amount,
-      {String comment = '', int? receipt}) async {
+      {String comment = '', int? receipt, bool payInFull = false}) async {
     final saved = await controller.recordPayment(entry, amount,
-        comment: comment, receiptNumber: receipt);
+        comment: comment, receiptNumber: receipt, payInFull: payInFull);
     if (!mounted) return;
     var refreshed = saved;
     if (saved) {

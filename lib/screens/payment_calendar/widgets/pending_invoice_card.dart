@@ -56,11 +56,33 @@ class PendingInvoiceCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('REF. ${visibleInvoiceReference(entry.facturaId)}',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w800)),
+            Row(children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('FACTURA PROGRAMADA',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              letterSpacing: 1.1,
+                              fontWeight: FontWeight.w900,
+                              color: Theme.of(context).colorScheme.primary,
+                            )),
+                    const SizedBox(height: 3),
+                    Text('REF. ${visibleInvoiceReference(entry.facturaId)}',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ),
+              Chip(
+                label: Text(entry.reminderDate.isBefore(DateTime.now())
+                    ? 'Atrasada'
+                    : 'Pendiente'),
+                visualDensity: VisualDensity.compact,
+              ),
+            ]),
             const SizedBox(height: 8),
             _line(
                 'Nro. factura',

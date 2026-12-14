@@ -836,6 +836,15 @@ class _ReporteScreenState extends State<ReporteScreen>
     String? mesReporte,
     bool pagoCompletoInicial = false,
   }) async {
+    if (fila.anulada || fila.pagada || fila.saldo <= .005) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'Esta factura está pagada, anulada o no tiene saldo pendiente.'),
+        ));
+      }
+      return false;
+    }
     final abono = borrador ?? (nuevo ? Abono() : fila.abonos[indice]);
     final saldoInicial = fila.saldo + (nuevo ? 0 : abono.valor);
     final factura = fila.numeroFactura.trim().isEmpty

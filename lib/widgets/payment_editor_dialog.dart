@@ -50,71 +50,144 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, update) => AlertDialog(
-        title: Text(title),
+        titlePadding: const EdgeInsets.fromLTRB(24, 22, 14, 10),
+        contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+        actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+        title: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('ABONO DE FACTURA',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            letterSpacing: 1.4,
+                            fontWeight: FontWeight.w900,
+                            color: Theme.of(context).colorScheme.primary,
+                          )),
+                  const SizedBox(height: 4),
+                  Text(title),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Cerrar',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
         content: SizedBox(
-          width: 360,
-          child: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  key: const ValueKey('payment-amount'),
-                  controller: amountController,
-                  autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+          width: 520,
+          child: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (invoiceLabel.trim().isNotEmpty) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest
+                            .withValues(alpha: .45),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(invoiceLabel,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  TextFormField(
+                    key: const ValueKey('payment-amount'),
+                    controller: amountController,
+                    autofocus: true,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    readOnly: fullPayment,
+                    decoration: const InputDecoration(
+                      labelText: 'Valor del abono',
+                      prefixText: '\$ ',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) {
+                      final message = validarValorAbono(value ?? '');
+                      if (message != null) return message;
+                      final amount =
+                          double.parse(value!.trim().replaceAll(',', '.'));
+                      if (amount > availableBalance + .005) {
+                        return 'El valor no puede superar el saldo pendiente.';
+                      }
+                      return null;
+                    },
                   ),
-                  readOnly: fullPayment,
-                  decoration: const InputDecoration(
-                    labelText: 'Valor',
-                    prefixText: '\$ ',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('use-full-balance'),
+                      onPressed: fullPaymentEnabled &&
+                              !lockFullPayment &&
+                              availableBalance > .005
+                          ? () => update(() {
+                                manualValue = amountController.text;
+                                fullPayment = true;
+                                amountController.text =
+                                    availableBalance.toStringAsFixed(2);
+                              })
+                          : null,
+                      icon: const Icon(Icons.check_circle_outline),
+                      label: const Text('Usar saldo completo'),
+                    ),
                   ),
-                  validator: (value) => validarValorAbono(value ?? ''),
-                ),
-                CheckboxListTile(
-                  key: const ValueKey('full-payment-checkbox'),
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Pago completo'),
-                  value: fullPayment,
-                  onChanged: lockFullPayment ||
-                          !fullPaymentEnabled ||
-                          availableBalance <= .005
-                      ? null
-                      : (value) => update(() {
-                            fullPayment = value ?? false;
-                            if (fullPayment) {
-                              manualValue = amountController.text;
-                              amountController.text =
-                                  availableBalance.toStringAsFixed(2);
-                            } else {
-                              amountController.text = manualValue;
-                            }
-                          }),
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  key: const ValueKey('payment-receipt'),
-                  controller: receiptController,
-                  keyboardType: TextInputType.number,
-                  validator: (value) => validarNumeroRecibo(value ?? ''),
-                  decoration: const InputDecoration(
-                    labelText: 'Número de recibo (opcional)',
-                    border: OutlineInputBorder(),
+                  CheckboxListTile(
+                    key: const ValueKey('full-payment-checkbox'),
+                    contentPadding: EdgeInsets.zero,
+                    title:
+                        const Text('Este abono completa el pago de la factura'),
+                    value: fullPayment,
+                    onChanged: lockFullPayment ||
+                            !fullPaymentEnabled ||
+                            availableBalance <= .005
+                        ? null
+                        : (value) => update(() {
+                              fullPayment = value ?? false;
+                              if (fullPayment) {
+                                manualValue = amountController.text;
+                                amountController.text =
+                                    availableBalance.toStringAsFixed(2);
+                              } else {
+                                amountController.text = manualValue;
+                              }
+                            }),
                   ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  key: const ValueKey('payment-comment'),
-                  controller: commentController,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Comentario',
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const ValueKey('payment-receipt'),
+                    controller: receiptController,
+                    keyboardType: TextInputType.number,
+                    validator: (value) => validarNumeroRecibo(value ?? ''),
+                    decoration: const InputDecoration(
+                      labelText: 'Número de recibo (opcional)',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  TextField(
+                    key: const ValueKey('payment-comment'),
+                    controller: commentController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Comentario',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

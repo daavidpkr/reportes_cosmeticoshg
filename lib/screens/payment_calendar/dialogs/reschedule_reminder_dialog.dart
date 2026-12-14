@@ -20,7 +20,18 @@ Future<ReminderEdit?> showRescheduleReminderDialog(
       context: context,
       builder: (context) => StatefulBuilder(builder: (context, setState) {
             return AlertDialog(
-              title: const Text('Actualizar recordatorio'),
+              titlePadding: const EdgeInsets.fromLTRB(24, 22, 14, 8),
+              contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+              actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+              title: Row(children: [
+                const Expanded(
+                    child: Text('Actualizar recordatorio',
+                        style: TextStyle(fontWeight: FontWeight.w800))),
+                IconButton(
+                    tooltip: 'Cerrar',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close)),
+              ]),
               content: SingleChildScrollView(
                   child: SizedBox(
                       width: 420,
@@ -57,6 +68,27 @@ Future<ReminderEdit?> showRescheduleReminderDialog(
                                               .colorScheme
                                               .primary,
                                           fontWeight: FontWeight.w600))),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [7, 15, 30]
+                                  .map((days) => OutlinedButton(
+                                        onPressed: () {
+                                          final next = DateTime(
+                                              selected.year,
+                                              selected.month,
+                                              selected.day + days);
+                                          setState(() {
+                                            selected = next;
+                                            adjusted =
+                                                adjustedReminderDate(next);
+                                          });
+                                        },
+                                        child: Text('+$days días'),
+                                      ))
+                                  .toList(),
+                            ),
                             const SizedBox(height: 16),
                             TextField(
                                 controller: controller,
