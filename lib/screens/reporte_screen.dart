@@ -51,6 +51,7 @@ import 'reporte/report_period_controller.dart';
 import 'reporte/report_invoice_controller.dart';
 import 'reporte/report_payments_controller.dart';
 import 'reporte/report_customer_controller.dart';
+import 'reporte/report_additional_payments_dialog.dart';
 import 'reporte/report_editable_invoice_row.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
@@ -1249,58 +1250,14 @@ class _ReporteScreenState extends State<ReporteScreen>
   }) async {
     await showDialog<void>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, actualizar) => AlertDialog(
-          title: const Text('Abonos adicionales'),
-          content: SizedBox(
-            width: 360,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (fila.abonos.length == 2)
-                  const Text('No hay abonos adicionales en esta fila.'),
-                for (var indice = 2; indice < fila.abonos.length; indice++)
-                  ListTile(
-                    title: Text('Abono ${indice + 1}'),
-                    subtitle: Text(
-                      'Número de recibo: '
-                      '${fila.abonos[indice].numeroRecibo?.toString() ?? 'Sin número de recibo (registro histórico)'}\n'
-                      'Comentario: ${fila.abonos[indice].comentario.isEmpty ? 'Sin comentario' : fila.abonos[indice].comentario}',
-                    ),
-                    trailing: Text(
-                      '\$${fila.abonos[indice].valor.toStringAsFixed(2)}',
-                    ),
-                    onTap: fila.anulada
-                        ? null
-                        : () async {
-                            await _editarAbono(
-                              fila,
-                              indice,
-                              mesReporte: mesReporte,
-                            );
-                            actualizar(() {});
-                          },
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cerrar'),
-            ),
-            FilledButton.icon(
-              onPressed: fila.anulada
-                  ? null
-                  : () async {
-                      await _agregarAbono(fila, mesReporte: mesReporte);
-                      actualizar(() {});
-                    },
-              icon: const Icon(Icons.add),
-              label: const Text('Añadir abono'),
-            ),
-          ],
+      builder: (_) => ReportAdditionalPaymentsDialog(
+        row: fila,
+        onEdit: (index) => _editarAbono(
+          fila,
+          index,
+          mesReporte: mesReporte,
         ),
+        onAdd: () => _agregarAbono(fila, mesReporte: mesReporte),
       ),
     );
   }
