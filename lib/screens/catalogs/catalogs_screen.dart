@@ -916,14 +916,16 @@ class _CatalogFormDialog extends StatefulWidget {
   const _CatalogFormDialog({this.catalog});
   final Catalog? catalog;
   @override
-  State<_CatalogFormDialog> createState() => _CatalogFormDialogState();
+  State<_CatalogFormDialog> createState() => _CatalogFormDialogStateModern();
 }
 
-class _CatalogFormDialogState extends State<_CatalogFormDialog> {
+abstract class _CatalogFormDialogStateLegacy extends State<_CatalogFormDialog> {
   late final TextEditingController _title;
   late final TextEditingController _order;
   Uint8List? _pdf;
   Uint8List? _cover;
+  String? _pdfName;
+  String? _coverName;
   int _pages = 0;
   String _coverMime = 'image/png';
   bool _publish = false;
@@ -981,8 +983,10 @@ class _CatalogFormDialogState extends State<_CatalogFormDialog> {
       if (!mounted) return;
       setState(() {
         _pdf = Uint8List.fromList(bytes);
+        _pdfName = result!.files.single.name;
         _pages = document!.pagesCount;
         _cover = image.bytes;
+        _coverName = 'Portada generada desde el PDF';
         _coverMime = 'image/png';
       });
     } catch (error) {
@@ -1012,6 +1016,7 @@ class _CatalogFormDialogState extends State<_CatalogFormDialog> {
     }
     setState(() {
       _cover = file.bytes;
+      _coverName = file.name;
       _coverMime = mime;
       _error = null;
     });
@@ -1055,6 +1060,7 @@ class _CatalogFormDialogState extends State<_CatalogFormDialog> {
             coverMime: _coverMime));
   }
 
+  /*
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: Text(
@@ -1122,4 +1128,264 @@ class _CatalogFormDialogState extends State<_CatalogFormDialog> {
               onPressed: _busy ? null : _submit, child: const Text('Guardar')),
         ],
       );
+  */
+}
+
+class _CatalogFormDialogStateModern extends _CatalogFormDialogStateLegacy {
+  Widget _field({
+    required String label,
+    required TextEditingController controller,
+    TextInputType? keyboardType,
+    int? maxLength,
+  }) {
+    final colors = context.hg;
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      maxLength: maxLength,
+      enabled: !_busy,
+      decoration: InputDecoration(
+        labelText: label,
+        counterText: maxLength == null ? null : '',
+        filled: true,
+        fillColor: colors.input,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
+      ),
+    );
+  }
+
+  Widget _fileCard({
+    required IconData icon,
+    required String title,
+    required String helper,
+    required VoidCallback onTap,
+    String? fileName,
+    bool ready = false,
+  }) {
+    final colors = context.hg;
+    return Semantics(
+      button: true,
+      label: title,
+      child: InkWell(
+        onTap: _busy ? null : onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          constraints: const BoxConstraints(minHeight: 145),
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: ready ? colors.positiveContainer : colors.hover,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: ready ? colors.positive : colors.lilac,
+              width: ready ? 1.4 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(ready ? Icons.check_circle_outline : icon,
+                  size: 30, color: ready ? colors.positive : colors.plum),
+              const SizedBox(height: 8),
+              Text(ready ? 'Archivo seleccionado' : title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text(fileName ?? helper,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: colors.mutedText, fontSize: 12)),
+              if (ready) ...[
+                const SizedBox(height: 3),
+                Text('Listo${_pages > 0 ? ' · $_pages páginas' : ''}',
+                    style: TextStyle(color: colors.positive, fontSize: 12)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _publishSection() {
+    final colors = context.hg;
+    final locked = widget.catalog?.status == CatalogStatus.publicado;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 17),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.hover,
+        border: Border.all(color: colors.lilac.withValues(alpha: .45)),
+        borderRadius: BorderRadius.circular(17),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Publicar inmediatamente',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Text(
+                    locked
+                        ? 'Este catálogo ya está publicado.'
+                        : 'Desactívalo para guardar como borrador.',
+                    style: TextStyle(color: colors.mutedText, fontSize: 12)),
+              ],
+            ),
+          ),
+          Switch(
+            value: _publish,
+            onChanged: _busy || locked
+                ? null
+                : (value) => setState(() => _publish = value),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _uploadPair(bool isNew, double width) {
+    final cards = [
+      _fileCard(
+          icon: Icons.picture_as_pdf_outlined,
+          title: isNew ? 'Seleccionar PDF' : 'Reemplazar PDF',
+          helper: 'Obligatorio al publicar · máximo 100 MB',
+          onTap: _pickPdf,
+          fileName: _pdfName,
+          ready: _pdf != null),
+      _fileCard(
+          icon: Icons.image_outlined,
+          title: 'Seleccionar portada',
+          helper: 'Opcional · JPG, PNG o WEBP',
+          onTap: _pickCover,
+          fileName: _coverName,
+          ready: _cover != null),
+    ];
+    return width >= 500
+        ? Row(children: [
+            Expanded(child: cards[0]),
+            const SizedBox(width: 12),
+            Expanded(child: cards[1]),
+          ])
+        : Column(children: [cards[0], const SizedBox(height: 12), cards[1]]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isNew = widget.catalog == null;
+    final colors = context.hg;
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 650, maxHeight: 760),
+        child: LayoutBuilder(
+          builder: (context, constraints) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(28, 26, 28, 20),
+                color: colors.panel,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('ADMINISTRACIÓN DE CATÁLOGOS',
+                        style: TextStyle(
+                            color: colors.burgundy,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.4)),
+                    const SizedBox(height: 5),
+                    Text(isNew ? 'Añadir catálogo' : 'Editar catálogo',
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 3),
+                    Text('Configura la información y adjunta los archivos.',
+                        style: TextStyle(color: colors.mutedText)),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(28, 23, 28, 8),
+                  child: Column(
+                    children: [
+                      if (constraints.maxWidth >= 500)
+                        Row(children: [
+                          Expanded(
+                              child: _field(
+                                  label: 'Título',
+                                  controller: _title,
+                                  maxLength: 200)),
+                          const SizedBox(width: 12),
+                          SizedBox(
+                              width: 150,
+                              child: _field(
+                                  label: 'Orden',
+                                  controller: _order,
+                                  keyboardType: TextInputType.number)),
+                        ])
+                      else ...[
+                        _field(
+                            label: 'Título',
+                            controller: _title,
+                            maxLength: 200),
+                        _field(
+                            label: 'Orden',
+                            controller: _order,
+                            keyboardType: TextInputType.number),
+                      ],
+                      _publishSection(),
+                      _uploadPair(isNew, constraints.maxWidth),
+                      if (_busy) ...[
+                        const SizedBox(height: 14),
+                        const LinearProgressIndicator(),
+                        const SizedBox(height: 4),
+                        Text('Leyendo archivo y preparando portada…',
+                            style: TextStyle(
+                                fontSize: 12, color: colors.mutedText)),
+                      ],
+                      if (_error != null)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(top: 14),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                              color: colors.danger.withValues(alpha: .12),
+                              borderRadius: BorderRadius.circular(12)),
+                          child: Text(_error!,
+                              style: TextStyle(color: colors.danger)),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(28, 2, 28, 27),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                        onPressed: _busy ? null : () => Navigator.pop(context),
+                        child: const Text('Cancelar')),
+                    const SizedBox(width: 10),
+                    FilledButton(
+                        onPressed: _busy ? null : _submit,
+                        child: const Text('Guardar')),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
