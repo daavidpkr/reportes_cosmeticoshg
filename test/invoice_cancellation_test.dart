@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cosmeticos_hg_reportes/models/factura.dart';
 import 'package:cosmeticos_hg_reportes/models/fila_venta.dart';
 import 'package:cosmeticos_hg_reportes/services/supabase_reportes_service.dart';
+import 'package:cosmeticos_hg_reportes/services/vendedores_store.dart';
 
 const _invoice = Factura(
   cliente: 'N98 BYRON FABRICIO PESANTEZ',
@@ -14,6 +15,18 @@ const _invoice = Factura(
 );
 
 void main() {
+  test('normaliza códigos y etiquetas históricas, pero no ANUL', () {
+    const catalog = [
+      Vendedor(codigo: '001', nombre: 'Henry Giron'),
+      Vendedor(codigo: '008', nombre: 'Esteban Tamayo'),
+    ];
+    expect(canonicalSellerCode('001', catalog), '001');
+    expect(canonicalSellerCode('001 - Henry Giron', catalog), '001');
+    expect(canonicalSellerCode('008 - Esteban Tamayo', catalog), '008');
+    expect(canonicalSellerCode('ANUL', catalog), isNull);
+    expect(canonicalSellerCode('ANULADA', catalog), isNull);
+    expect(canonicalSellerCode('001 - Otro', catalog), isNull);
+  });
   test('el importador envía el código canónico y no una etiqueta visible', () {
     final params = construirParametrosImportarFacturas(
       facturasAsignadas: [
@@ -62,8 +75,7 @@ void main() {
         .readAsStringSync();
     expect(sql, contains('invoice_cancellation_audit'));
     expect(sql, contains("'legacy_seller_migration'"));
-    expect(sql, contains("set vendedor = ''"));
+    expect(sql, contains('set vendedor = null'));
     expect(sql, contains('operational_status'));
-    expect(sql, contains('trim(seller.codigo)=v_seller_label'));
   });
 }

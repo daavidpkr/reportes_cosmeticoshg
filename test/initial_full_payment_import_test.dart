@@ -28,7 +28,7 @@ ReviewableInvoice _reviewable() => ReviewableInvoice(
         sourceName: '900.xml',
       ),
     )
-      ..vendedor = '01 - Ana'
+      ..vendedor = '01'
       ..termEstablished = true
       ..paymentTermDays = 30;
 
@@ -134,7 +134,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Conservar pago'));
     await tester.pumpAndSettle();
-    expect(invoice.vendedor, '01 - Ana');
+    expect(invoice.vendedor, '01');
     expect(invoice.pago, isNotNull);
 
     tester
@@ -145,7 +145,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Quitar pago'));
     await tester.pumpAndSettle();
-    expect(invoice.vendedor, 'ANUL');
+    await tester.tap(find.widgetWithText(FilledButton, 'Guardar estado'));
+    await tester.pumpAndSettle();
+    expect(invoice.vendedor, isNull);
     expect(invoice.pago, isNull);
     expect(
       tester
@@ -158,7 +160,7 @@ void main() {
   test('serializa un pago canónico y rechaza pago con ANUL', () {
     final paid = FacturaAsignada(
       factura: _invoice,
-      vendedor: '01 - Ana',
+      vendedor: '01',
       paymentTermDays: 30,
       pago: Abono(
         valor: 123.45,
@@ -184,7 +186,7 @@ void main() {
         persistidas: const [
           {
             'ref_fact': '900',
-            'vendedor': '01 - Ana',
+            'vendedor': '01',
             'abonos': [123.45],
             'numeros_recibo': [4587],
             'comentarios_abonos': ['Transferencia'],
@@ -199,7 +201,7 @@ void main() {
         persistidas: const [
           {
             'ref_fact': '900',
-            'vendedor': '01 - Ana',
+            'vendedor': '01',
             'abonos': [],
             'numeros_recibo': [],
             'comentarios_abonos': [],

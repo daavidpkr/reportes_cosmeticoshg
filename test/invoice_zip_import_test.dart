@@ -509,7 +509,7 @@ void main() {
     expect(find.text('Días de pago obligatorios'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('assign-all-seller')));
     await tester.pumpAndSettle();
-    expect(find.text('ANUL'), findsOneWidget);
+    expect(find.text('ANULADA'), findsOneWidget);
     await tester.tap(find.text('01 - Ana').last);
     await tester.pumpAndSettle();
     expect(
@@ -582,20 +582,29 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('01 - Ana').last);
     await tester.pumpAndSettle();
-    expect(review.invoices.every((e) => e.vendedor == '01 - Ana'), isTrue);
+    expect(review.invoices.every((e) => e.vendedor == '01'), isTrue);
     expect(
         tester
             .widget<FilledButton>(
                 find.byKey(const ValueKey('confirm-invoice-import')))
             .onPressed,
         isNotNull);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('seller-022')),
+      500,
+      scrollable: find.byType(Scrollable).last,
+    );
     tester
         .widget<DropdownButtonFormField<String>>(
             find.byKey(const ValueKey('seller-022')))
         .onChanged!('ANUL');
     await tester.pumpAndSettle();
-    expect(review.invoices.first.vendedor, '01 - Ana');
-    expect(review.invoices.last.vendedor, 'ANUL');
+    await tester.tap(find.widgetWithText(FilledButton, 'Guardar estado'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('invoice-tab-0')));
+    await tester.pumpAndSettle();
+    expect(review.invoices.first.vendedor, '01');
+    expect(review.invoices.last.vendedor, isNull);
     expect(store.cantidad, 0);
   });
 }

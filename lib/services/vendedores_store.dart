@@ -15,6 +15,30 @@ class Vendedor {
   Map<String, String> toJson() => {'codigo': codigo, 'nombre': nombre};
 }
 
+/// Resolves canonical codes and exact legacy labels. Operational cancellation
+/// markers are never accepted as seller codes.
+String? canonicalSellerCode(String? value, Iterable<Vendedor> catalog) {
+  final raw = value?.trim() ?? '';
+  if (raw.isEmpty || _esVendedorAnulado(raw)) return null;
+  final normalized = raw.toUpperCase();
+  for (final seller in catalog) {
+    if (seller.codigo.trim().toUpperCase() == normalized) {
+      return seller.codigo.trim().toUpperCase();
+    }
+  }
+  for (final seller in catalog) {
+    if (seller.etiqueta.trim().toUpperCase() == normalized) {
+      return seller.codigo.trim().toUpperCase();
+    }
+  }
+  return null;
+}
+
+bool _esVendedorAnulado(String value) {
+  final normalized = value.trim().toUpperCase();
+  return normalized == 'ANUL' || normalized == 'ANULADA';
+}
+
 class VendedoresStore {
   static const _clave = 'vendedores_con_codigo';
 

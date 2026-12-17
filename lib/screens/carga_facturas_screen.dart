@@ -79,14 +79,15 @@ class InvoiceReviewDialog extends StatefulWidget {
 }
 
 class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
-  bool _soloPendientes = false;
   bool _guardando = false;
   String? _masivo;
   String? _plazoMasivo;
+  int _selectedTab = 0;
 
   @override
   void initState() {
     super.initState();
+    _normalizarVendedores();
     if (!widget.requirePaymentTerms) {
       for (final invoice in widget.review.invoices) {
         invoice.termEstablished = true;
@@ -94,10 +95,50 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
     }
   }
 
+  void _normalizarVendedores() {
+    for (final invoice in widget.review.invoices) {
+      final raw = invoice.vendedor;
+      if (raw == null || raw.trim().isEmpty) continue;
+      if (esVendedorAnulado(raw)) {
+        invoice.vendedor = null;
+        continue;
+      }
+      invoice.vendedor = canonicalSellerCode(raw, widget.vendedores);
+    }
+  }
+
+  bool _esSinVendedor(ReviewableInvoice item) =>
+      item.cancellation == null && (item.vendedor?.trim().isEmpty ?? true);
+
+  bool _esContado(ReviewableInvoice item) =>
+      item.vendedor != null && item.paymentTermDays == 0;
+
+  bool _esCredito(ReviewableInvoice item) =>
+      item.vendedor != null && (item.paymentTermDays ?? 1) > 0;
+
+  List<ReviewableInvoice> _facturasDeTab(int tab) => widget.review.invoices
+      .where((item) => switch (tab) {
+            0 => _esSinVendedor(item) ||
+                (item.cancellation != null && item.vendedor == null),
+            1 => _esContado(item),
+            _ => _esCredito(item),
+          })
+      .toList();
+
+  int _tabDisponible() {
+    if (_facturasDeTab(_selectedTab).isNotEmpty) return _selectedTab;
+    for (var index = 0; index < 3; index++) {
+      if (_facturasDeTab(index).isNotEmpty) return index;
+    }
+    return 0;
+  }
+
   int get _asignadas => widget.review.invoices
       .where((item) =>
           (item.vendedor?.isNotEmpty ?? false) || item.cancellation != null)
       .length;
+  int get _faltanVendedores =>
+      widget.review.invoices.where(_esSinVendedor).length;
   bool get _plazosListos => widget.review.invoices.every((item) =>
       !item.customerAmbiguous &&
       (item.cancellation != null ||
@@ -158,7 +199,9 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
     setState(() {
       _masivo = value;
       for (final invoice in widget.review.invoices) {
-        invoice.vendedor = value == _vendedorAnulacion ? null : value;
+        invoice.vendedor = value == _vendedorAnulacion
+            ? null
+            : canonicalSellerCode(value, widget.vendedores);
         invoice.cancellation = cancellation;
         if (value == _vendedorAnulacion) invoice.pago = null;
       }
@@ -191,6 +234,13 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
     String? value,
   ) async {
     if (value == _vendedorAnulacion || value == 'ANUL') {
+      if (invoice.pago != null) {
+        final remove = await _confirmarQuitarPagos(
+          'La factura ${invoice.factura.secuencial} está marcada como pagada. '
+          'Para registrar un estado de anulación se quitará el pago.',
+        );
+        if (!remove || !mounted) return;
+      }
       final cancellation = await _askCancellation(invoice);
       if (!mounted || cancellation == null) return;
       setState(() {
@@ -212,9 +262,11 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
       if (!remove || !mounted) return;
       invoice.pago = null;
     }
+    final canonical = canonicalSellerCode(value, widget.vendedores);
+    if (value != null && canonical == null) return;
     if (!mounted) return;
     setState(() {
-      invoice.vendedor = value;
+      invoice.vendedor = canonical;
       _masivo = null;
     });
   }
@@ -249,6 +301,75 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
     if (remove && mounted) setState(() => invoice.pago = null);
   }
 
+  List<ReviewableInvoice> get _pagablesEnContado => widget.review.invoices
+      .where((item) =>
+          _esContado(item) &&
+          item.cancellation == null &&
+          item.pago == null &&
+          item.factura.total > .005)
+      .toList();
+
+  Future<void> _marcarTodasComoPagadas() async {
+    final items = _pagablesEnContado;
+    if (items.isEmpty) return;
+    final total =
+        items.fold<double>(0, (sum, item) => sum + item.factura.total);
+    final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: const Text('Marcar todas como pagadas'),
+            content: Text('${items.length} factura(s) por un total de '
+                '\$${total.toStringAsFixed(2)}. Los pagos quedarán como borradores hasta importar.'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancelar')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Confirmar')),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed || !mounted) return;
+    setState(() {
+      for (final item in items) {
+        item.pago = Abono(valor: item.factura.total);
+      }
+    });
+  }
+
+  Future<void> _quitarPagosDeTodas() async {
+    final items = widget.review.invoices
+        .where((item) => _esContado(item) && item.pago != null)
+        .toList();
+    if (items.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: const Text('Quitar pagos de todas'),
+            content: Text(
+                'Se quitarán los pagos de ${items.length} factura(s) antes de importar.'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancelar')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Quitar pagos')),
+            ],
+          ),
+        ) ??
+        false;
+    if (confirmed && mounted) {
+      setState(() {
+        for (final item in items) {
+          item.pago = null;
+        }
+      });
+    }
+  }
+
   Future<bool> _confirmarDescarte() async {
     if (_asignadas == 0) return true;
     return await showDialog<bool>(
@@ -272,9 +393,10 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final visibles = widget.review.invoices
-        .where((item) => !_soloPendientes || (item.vendedor?.isEmpty ?? true))
-        .toList();
+    final activeTab = _tabDisponible();
+    final visibles = _facturasDeTab(activeTab);
+    final tabCounts =
+        List<int>.generate(3, (index) => _facturasDeTab(index).length);
     return PopScope(
       canPop: _asignadas == 0,
       onPopInvokedWithResult: (didPop, _) async {
@@ -332,7 +454,7 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                                 child: Text(_vendedorAnulacion),
                               ),
                               ...widget.vendedores.map((v) => DropdownMenuItem(
-                                  value: v.etiqueta,
+                                  value: v.codigo,
                                   child: Text(v.etiqueta,
                                       overflow: TextOverflow.ellipsis))),
                             ],
@@ -371,13 +493,59 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                               });
                             },
                           )),
-                      FilterChip(
-                          label: const Text('Sin vendedor'),
-                          selected: _soloPendientes,
-                          onSelected: (value) =>
-                              setState(() => _soloPendientes = value)),
                     ]),
               ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                      children: List.generate(3, (index) {
+                    const labels = ['Sin vendedor', 'Al contado', 'A crédito'];
+                    final enabled = tabCounts[index] > 0;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        key: ValueKey('invoice-tab-$index'),
+                        label: Text('${labels[index]} (${tabCounts[index]})'),
+                        selected: activeTab == index,
+                        onSelected: enabled
+                            ? (_) => setState(() => _selectedTab = index)
+                            : null,
+                      ),
+                    );
+                  })),
+                ),
+              ),
+              if (_faltanVendedores > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Text(
+                    'Faltan $_faltanVendedores factura(s) normales sin vendedor; no se puede importar.',
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+                ),
+              if (activeTab == 1)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Wrap(spacing: 8, children: [
+                    OutlinedButton.icon(
+                      onPressed: _pagablesEnContado.isEmpty
+                          ? null
+                          : _marcarTodasComoPagadas,
+                      icon: const Icon(Icons.done_all),
+                      label: const Text('Marcar todas como pagadas'),
+                    ),
+                    TextButton(
+                      onPressed: widget.review.invoices.any(
+                              (item) => _esContado(item) && item.pago != null)
+                          ? _quitarPagosDeTodas
+                          : null,
+                      child: const Text('Quitar pagos de todas'),
+                    ),
+                  ]),
+                ),
               if (widget.vendedores.isEmpty)
                 const Padding(
                     padding: EdgeInsets.all(12),
@@ -454,8 +622,7 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                               child: const Text('Cancelar')),
                           FilledButton.icon(
                               key: const ValueKey('confirm-invoice-import'),
-                              onPressed: _asignadas !=
-                                          widget.review.invoices.length ||
+                              onPressed: _faltanVendedores > 0 ||
                                       !_plazosListos ||
                                       _guardando
                                   ? null
@@ -493,7 +660,10 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                                           widget.review.invoices
                                               .map((item) => FacturaAsignada(
                                                   factura: item.factura,
-                                                  vendedor: item.vendedor ?? '',
+                                                  vendedor: canonicalSellerCode(
+                                                          item.vendedor,
+                                                          widget.vendedores) ??
+                                                      '',
                                                   paymentTermDays: item
                                                           .termEstablished
                                                       ? null
@@ -562,13 +732,7 @@ class _InvoiceReviewCard extends StatelessWidget {
               final selector = DropdownButtonFormField<String>(
                 key: ValueKey('seller-${invoice.factura.secuencial}'),
                 // ignore: deprecated_member_use
-                value: vendedores
-                        .any((seller) => seller.codigo == invoice.vendedor)
-                    ? invoice.vendedor
-                    : vendedores
-                        .where((seller) => seller.etiqueta == invoice.vendedor)
-                        .map((seller) => seller.codigo)
-                        .firstOrNull,
+                value: canonicalSellerCode(invoice.vendedor, vendedores),
                 isExpanded: true,
                 decoration: InputDecoration(
                     labelText: 'Vendedor obligatorio',
@@ -738,7 +902,8 @@ class _CancellationDialogState extends State<_CancellationDialog> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _state,
+              initialValue: _state,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Estado'),
               items: const [
                 DropdownMenuItem(
@@ -751,7 +916,8 @@ class _CancellationDialogState extends State<_CancellationDialog> {
             if (_state == 'cancelled') ...[
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                value: _method,
+                initialValue: _method,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Método'),
                 items: const [
                   DropdownMenuItem(value: 'sri', child: Text('Anulada en SRI')),
