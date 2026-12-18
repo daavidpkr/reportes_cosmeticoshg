@@ -104,39 +104,78 @@ class ReportPaymentButton extends StatelessWidget {
   final Key? buttonKey;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-        message: tooltip,
-        child: SizedBox(
-          width: width,
-          height: touchHeight,
-          child: Center(
-            child: OutlinedButton(
-              key: buttonKey,
-              style: ButtonStyle(
-                minimumSize: const WidgetStatePropertyAll(
-                  Size(width, visualHeight),
-                ),
-                padding: const WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                ),
-                mouseCursor: WidgetStateProperty.resolveWith((states) =>
-                    states.contains(WidgetState.disabled)
-                        ? SystemMouseCursors.basic
-                        : SystemMouseCursors.click),
-                textStyle: WidgetStatePropertyAll(
-                  TextStyle(fontSize: fontSize),
-                ),
+  Widget build(BuildContext context) {
+    final colors = context.hg;
+    final hasPayment = payment.valor != 0 ||
+        payment.numeroRecibo != null ||
+        payment.comentario.trim().isNotEmpty;
+    final scheme = Theme.of(context).colorScheme;
+    final emptyBackground = Color.alphaBlend(
+      scheme.surfaceContainerHighest.withValues(alpha: .55),
+      scheme.surface,
+    );
+    return Tooltip(
+      message: tooltip,
+      child: SizedBox(
+        width: width,
+        height: touchHeight,
+        child: Center(
+          child: OutlinedButton(
+            key: buttonKey,
+            style: ButtonStyle(
+              minimumSize: const WidgetStatePropertyAll(
+                Size(width, visualHeight),
               ),
-              onPressed: onPressed,
-              child: Text(
-                payment.valor == 0
-                    ? 'Añadir'
-                    : '\$${payment.valor.toStringAsFixed(2)}',
+              padding: const WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
+              side: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.disabled)) {
+                  return BorderSide(color: colors.disabledText, width: 1.2);
+                }
+                return BorderSide(
+                  color: hasPayment ? colors.positive : scheme.outline,
+                  width: hasPayment ? 1.6 : 1.2,
+                );
+              }),
+              backgroundColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.disabled)) {
+                  return scheme.surfaceContainerHighest;
+                }
+                if (states.contains(WidgetState.hovered) ||
+                    states.contains(WidgetState.focused)) {
+                  return scheme.primary.withValues(alpha: .12);
+                }
+                return hasPayment ? colors.positiveContainer : emptyBackground;
+              }),
+              foregroundColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.disabled)) {
+                  return colors.disabledText;
+                }
+                return hasPayment ? colors.positive : scheme.onSurface;
+              }),
+              overlayColor: WidgetStatePropertyAll(
+                scheme.primary.withValues(alpha: .12),
+              ),
+              mouseCursor: WidgetStateProperty.resolveWith((states) =>
+                  states.contains(WidgetState.disabled)
+                      ? SystemMouseCursors.basic
+                      : SystemMouseCursors.click),
+              textStyle: WidgetStatePropertyAll(
+                TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600),
+              ),
+            ),
+            onPressed: onPressed,
+            child: Text(
+              payment.valor == 0
+                  ? 'Añadir'
+                  : '\$${payment.valor.toStringAsFixed(2)}',
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// Canonical table used by monthly sales and global invoice search. Row

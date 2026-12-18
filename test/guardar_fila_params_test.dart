@@ -47,14 +47,14 @@ void main() {
               fecha: '19/08/2026',
               secuencial: '700',
               total: 10),
-          vendedor: '02 - Luz',
+          vendedor: '02',
         ),
       ],
       anio: 2026,
       mes: 8,
       requestId: '00000000-0000-0000-0000-000000000008',
     );
-    expect((params['p_invoices'] as List).single['vendedor'], '02 - Luz');
+    expect((params['p_invoices'] as List).single['vendedor'], '02');
   });
 
   test('assigned batch is serialized in numeric order with each seller', () {
@@ -66,9 +66,9 @@ void main() {
         total: 10);
     final params = construirParametrosImportarFacturas(
       facturasAsignadas: [
-        FacturaAsignada(factura: invoice('13'), vendedor: '03 - Sol'),
-        FacturaAsignada(factura: invoice('11'), vendedor: '01 - Ana'),
-        FacturaAsignada(factura: invoice('12'), vendedor: '08 - Esteban'),
+        FacturaAsignada(factura: invoice('13'), vendedor: '03'),
+        FacturaAsignada(factura: invoice('11'), vendedor: '01'),
+        FacturaAsignada(factura: invoice('12'), vendedor: '08'),
       ],
       anio: 2026,
       mes: 8,
@@ -76,8 +76,7 @@ void main() {
     );
     final invoices = params['p_invoices'] as List;
     expect(invoices.map((e) => e['ref_fact']), ['11', '12', '13']);
-    expect(invoices.map((e) => e['vendedor']),
-        ['01 - Ana', '08 - Esteban', '03 - Sol']);
+    expect(invoices.map((e) => e['vendedor']), ['01', '08', '03']);
   });
 
   test('second read must exactly match every selected seller', () {
@@ -89,10 +88,10 @@ void main() {
               fecha: '19/08/2026',
               secuencial: '11',
               total: 10),
-          vendedor: '01 - Ana'),
+          vendedor: '01'),
     ];
     verificarVendedoresPersistidos(esperadas: expected, persistidas: const [
-      {'ref_fact': '11', 'vendedor': '01 - Ana'}
+      {'ref_fact': '11', 'vendedor': '01'}
     ]);
     expect(
         () => verificarVendedoresPersistidos(

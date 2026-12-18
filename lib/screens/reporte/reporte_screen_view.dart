@@ -23,7 +23,8 @@ extension _ReporteScreenView on _ReporteScreenState {
           customerId: fila.customerId,
           date: fila.fecha,
           invoiceNumber: fila.numeroFactura,
-          seller: fila.vendedor,
+          seller:
+              canonicalSellerCode(fila.vendedor, _vendedores.vendedores) ?? '',
           cancelledSellerOption: _ReporteScreenState._opcionAnul,
           nailPolish: fila.esmalte,
           sale: fila.venta,
@@ -42,7 +43,7 @@ extension _ReporteScreenView on _ReporteScreenState {
               .toList(growable: false),
           sellers: _vendedores.vendedores
               .map((seller) => (
-                    value: seller.etiqueta,
+                    value: seller.codigo,
                     label: seller.etiqueta,
                     selectedLabel:
                         seller.codigo.isEmpty ? seller.nombre : seller.codigo,

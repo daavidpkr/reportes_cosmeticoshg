@@ -235,4 +235,44 @@ void main() {
     expect(sql, contains("else '[]'::jsonb"));
     expect(sql, contains('elsif public.sync_enterprise_reminder'));
   });
+
+  test('asignacion masiva conserva unicamente los codigos 001 y 008', () {
+    const invoices = [
+      FacturaAsignada(factura: _invoice, vendedor: '001'),
+      FacturaAsignada(
+        factura: Factura(
+          cliente: 'Cliente 2',
+          nombreComercial: 'Local 2',
+          fecha: '24/10/2026',
+          secuencial: '901',
+          total: 50,
+        ),
+        vendedor: '008',
+      ),
+    ];
+    final payload = construirParametrosImportarFacturas(
+      facturasAsignadas: invoices,
+      anio: 2026,
+      mes: 10,
+      requestId: '00000000-0000-0000-0000-000000000011',
+    );
+    expect((payload['p_invoices'] as List).map((row) => row['vendedor']),
+        ['001', '008']);
+    validarVendedoresContraCatalogo(
+      facturas: invoices,
+      codigosCatalogo: const ['001', '008'],
+    );
+  });
+
+  test('catalogo invalido rechaza todo el lote y muestra referencias', () {
+    const invalid = FacturaAsignada(factura: _invoice, vendedor: 'Escog');
+    expect(
+      () => validarVendedoresContraCatalogo(
+        facturas: [invalid],
+        codigosCatalogo: const ['001', '008'],
+      ),
+      throwsA(isA<FormatException>()
+          .having((error) => error.message, 'message', contains('900'))),
+    );
+  });
 }

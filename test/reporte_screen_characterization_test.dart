@@ -248,7 +248,7 @@ class FakeReportesService extends SupabaseReportesService {
   Map<String, dynamic> _row(String reference) => {
         'nro_fila': 1,
         'ref_fact': reference,
-        'vendedor': '01 - Ana',
+        'vendedor': '01',
         'esmaltes': 2,
         'abonos': const [],
         'numeros_recibo': const [],

@@ -78,15 +78,47 @@ void main() {
         tester.getSize(find.byKey(const ValueKey('abono-2'))));
   });
 
-  testWidgets('visual button remains 40 high inside a 48 high touch target',
+  testWidgets('empty, registered and disabled states have semantic styling',
       (tester) async {
-    await tester.pumpWidget(app(onAdd: () {}, onValue: () {}));
-    final button = tester.widget<OutlinedButton>(
-      find.byKey(const ValueKey('abono-1')),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.light(),
+        home: Column(
+          children: [
+            ReportPaymentButton(
+              payment: Abono(),
+              tooltip: 'Añadir abono',
+              onPressed: () {},
+              fontSize: 14,
+            ),
+            ReportPaymentButton(
+              payment: Abono(valor: 25),
+              tooltip: 'Abono registrado',
+              onPressed: () {},
+              fontSize: 14,
+            ),
+            ReportPaymentButton(
+              payment: Abono(),
+              tooltip: 'Abono bloqueado',
+              onPressed: null,
+              fontSize: 14,
+            ),
+          ],
+        ),
+      ),
     );
-    final minimum = button.style!.minimumSize!.resolve(const {});
-    final padding = button.style!.padding!.resolve(const {});
-    expect(minimum, const Size(104, 40));
-    expect(padding, const EdgeInsets.symmetric(horizontal: 12, vertical: 10));
+    await tester.pumpAndSettle();
+    final buttons =
+        tester.widgetList<OutlinedButton>(find.byType(OutlinedButton));
+    expect(buttons, hasLength(3));
+    final empty = buttons.elementAt(0).style!;
+    final registered = buttons.elementAt(1).style!;
+    final disabled = buttons.elementAt(2).style!;
+    expect(empty.minimumSize!.resolve({}), const Size(104, 40));
+    expect(registered.side!.resolve({})!.width,
+        greaterThan(empty.side!.resolve({})!.width));
+    expect(disabled.side!.resolve({WidgetState.disabled}), isNotNull);
+    expect(
+        disabled.backgroundColor!.resolve({WidgetState.disabled}), isNotNull);
   });
 }

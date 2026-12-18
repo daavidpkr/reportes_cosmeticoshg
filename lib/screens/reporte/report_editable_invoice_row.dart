@@ -91,6 +91,7 @@ class ReportEditableInvoiceRow {
       payment: payment,
       tooltip: _paymentTooltip(payment),
       fontSize: 14 * data.scale,
+      buttonKey: ValueKey('report-payment-$index'),
       onPressed: data.cancelled ? null : () => onPaymentPressed(index),
     );
   }

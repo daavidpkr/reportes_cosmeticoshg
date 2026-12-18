@@ -314,6 +314,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
               }
             });
           return ListView.builder(
+              // ignore: deprecated_member_use
               cacheExtent: 10000,
               padding: const EdgeInsets.all(16),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -432,7 +433,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
                               setState(() => _selectedTerm = value),
                         );
                         final sort = DropdownButtonFormField<String>(
-                          value: _sort,
+                          initialValue: _sort,
                           isExpanded: true,
                           decoration: const InputDecoration(
                               labelText: 'Ordenar',

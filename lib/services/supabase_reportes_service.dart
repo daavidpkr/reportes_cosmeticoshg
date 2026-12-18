@@ -78,7 +78,10 @@ Map<String, dynamic> construirParametrosImportarFacturas({
     'p_invoices': assigned != null
         ? assigned
             .map((item) => _facturaJson(item.factura,
-                vendedor: item.vendedor.trim(),
+                // Cancellation has no seller. For normal invoices this is
+                // already the canonical code held by FacturaAsignada.
+                vendedor:
+                    item.cancellation == null ? item.vendedor.trim() : null,
                 paymentTermDays: item.paymentTermDays,
                 esmaltes: item.esmaltes,
                 payment: item.pago,
@@ -132,6 +135,27 @@ void verificarVendedoresPersistidos({
 
 void validarFacturasAsignadasParaImportacion(
     Iterable<FacturaAsignada> facturas) {
+  final invalid = <String>[];
+  for (final item in facturas) {
+    final seller = item.vendedor.trim();
+    final invalidSeller = item.cancellation == null &&
+        (seller.isEmpty ||
+            seller.contains(' - ') ||
+            {
+              'ESCOGER',
+              'ESCOG',
+              'SELECCIONAR',
+              'VENDEDOR OBLIGATORIO',
+            }.contains(seller.toUpperCase()) ||
+            esVendedorAnulado(seller));
+    if (invalidSeller || parseInvoiceDate(item.factura.fecha) == null) {
+      invalid.add(item.factura.secuencial.trim());
+    }
+  }
+  if (invalid.isNotEmpty) {
+    throw FormatException(
+        'Facturas con vendedor o fecha inválidos: ${invalid.join(', ')}');
+  }
   for (final item in facturas) {
     if ((item.vendedor.trim().isEmpty && item.cancellation == null) ||
         (item.cancellation == null &&
@@ -148,6 +172,30 @@ void validarFacturasAsignadasParaImportacion(
       throw const FormatException(
           'El pago completo es inválido para la factura.');
     }
+  }
+}
+
+/// Validates the complete batch against the current Supabase seller catalog.
+/// This runs before the RPC so one invalid reference cannot create a partial
+/// import. Values are compared as codes only; labels are never accepted here.
+void validarVendedoresContraCatalogo({
+  required Iterable<FacturaAsignada> facturas,
+  required Iterable<String> codigosCatalogo,
+}) {
+  final catalog = codigosCatalogo
+      .map((code) => code.trim().toUpperCase())
+      .where((code) => code.isNotEmpty)
+      .toSet();
+  final invalid = facturas
+      .where((item) =>
+          item.cancellation == null &&
+          !catalog.contains(item.vendedor.trim().toUpperCase()))
+      .map((item) =>
+          '${item.factura.secuencial.trim()}: ${item.vendedor.trim()}')
+      .toList(growable: false);
+  if (invalid.isNotEmpty) {
+    throw FormatException(
+        'Vendedores inválidos; no se importó el lote: ${invalid.join('; ')}');
   }
 }
 
@@ -809,6 +857,12 @@ class SupabaseReportesService {
       Iterable<FacturaAsignada> facturas, int anio, int mes) async {
     final lote = facturas.toList(growable: false);
     validarFacturasAsignadasParaImportacion(lote);
+    final catalogRows = await _client.from('vendedores').select('codigo');
+    validarVendedoresContraCatalogo(
+      facturas: lote,
+      codigosCatalogo: List<Map<String, dynamic>>.from(catalogRows)
+          .map((row) => row['codigo']?.toString() ?? ''),
+    );
     final result = await _client.rpc('enterprise_import_monthly_invoices',
         params: construirParametrosImportarFacturas(
             facturasAsignadas: lote,
