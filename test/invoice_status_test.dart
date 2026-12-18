@@ -79,4 +79,31 @@ void main() {
   test('calcula el vencimiento histórico sin backfill', () {
     expect(invoiceDueDate(invoice()), DateTime(2026, 1, 31));
   });
+  test('cancelled nulo no exige vendedor y pending_verification conserva deuda',
+      () {
+    final cancelled = FilaVenta(
+      numero: 903,
+      operationalStatus: 'cancelled',
+      venta: 120,
+      abonos: [Abono(), Abono()],
+    );
+    expect(cancelled.anulada, isTrue);
+    expect(cancelled.vendedorVisible, 'No aplica');
+    expect(cancelled.esmalteVisible, '—');
+    expect(
+        invoiceDisplayStatus(cancelled, invoiceStatus(cancelled)), 'Anulada');
+
+    final pending = FilaVenta(
+      numero: 904,
+      operationalStatus: 'pending_verification',
+      venta: 120,
+      paymentTermDays: 30,
+      fecha: '2026-01-01',
+      abonos: [Abono(), Abono()],
+    );
+    expect(pending.anulada, isFalse);
+    expect(pending.saldo, 120);
+    expect(invoiceDisplayStatus(pending, invoiceStatus(pending)),
+        'Pendiente de verificación');
+  });
 }

@@ -50,6 +50,7 @@ class CustomerHistoryInvoice {
     required this.cancelled,
     required this.overdue,
     required this.payments,
+    this.operationalStatus = 'normal',
     this.reminderDate,
     this.calendarComment = '',
     this.scheduleSource,
@@ -60,6 +61,7 @@ class CustomerHistoryInvoice {
   final String? scheduleSource;
   final double sale, paid, balance;
   final bool cancelled, overdue;
+  final String operationalStatus;
   final List<CustomerHistoryPayment> payments;
   bool get isPaid => !cancelled && balance <= .005;
   bool get isPartial => !cancelled && paid > .005 && balance > .005;
@@ -70,10 +72,14 @@ class CustomerHistoryInvoice {
         hasPayments: isPartial,
         overdue: overdue,
       );
-  String get status => invoiceStatusLabel(semanticStatus);
+  String get status => operationalStatus == 'pending_verification' && !cancelled
+      ? 'Pendiente de verificación'
+      : invoiceStatusLabel(semanticStatus);
 
   factory CustomerHistoryInvoice.fromJson(Map<String, dynamic> json) {
     final seller = json['seller']?.toString() ?? '';
+    final operationalStatus =
+        json['operational_status']?.toString() ?? 'normal';
     return CustomerHistoryInvoice(
       reference: json['reference']?.toString() ?? '',
       invoiceNumber: json['invoice_number']?.toString() ?? '',
@@ -84,6 +90,7 @@ class CustomerHistoryInvoice {
       paid: (json['paid'] as num?)?.toDouble() ?? 0,
       balance: (json['balance'] as num?)?.toDouble() ?? 0,
       cancelled: json['cancelled'] == true || esVendedorAnulado(seller),
+      operationalStatus: operationalStatus,
       overdue: json['overdue'] == true,
       reminderDate: _date(json['reminder_date']),
       calendarComment: json['calendar_comment']?.toString() ?? '',

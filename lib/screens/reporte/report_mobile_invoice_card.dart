@@ -14,6 +14,9 @@ class ReportMobileInvoiceCardData {
     required this.cancelled,
     required this.paid,
     required this.partialPayment,
+    this.seller = '',
+    this.nailPolish = '',
+    this.statusLabel,
   });
 
   final int number;
@@ -24,6 +27,9 @@ class ReportMobileInvoiceCardData {
   final bool cancelled;
   final bool paid;
   final bool partialPayment;
+  final String seller;
+  final String nailPolish;
+  final String? statusLabel;
 }
 
 class ReportMobileInvoiceCard extends StatelessWidget {
@@ -113,6 +119,15 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
+                        if (data.cancelled) ...[
+                          const SizedBox(height: 6),
+                          Text('Vendedor: ${data.seller}',
+                              style: TextStyle(
+                                  color: context.hg.mutedText, fontSize: 11)),
+                          Text('Esmalte: ${data.nailPolish}',
+                              style: TextStyle(
+                                  color: context.hg.mutedText, fontSize: 11)),
+                        ],
                         const SizedBox(height: 1),
                         Semantics(
                           button: true,

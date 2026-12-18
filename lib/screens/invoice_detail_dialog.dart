@@ -194,7 +194,7 @@ class _InvoiceDetailDialogState extends State<_InvoiceDetailDialog> {
   String _money(double value) => '\$${value.toStringAsFixed(2)}';
 
   String get _status {
-    return invoiceStatusLabel(_semanticStatus);
+    return invoiceDisplayStatus(_detail.invoice, _semanticStatus);
   }
 
   InvoiceStatus get _semanticStatus => invoiceStatus(
@@ -700,7 +700,7 @@ class _InvoiceDetailDialogState extends State<_InvoiceDetailDialog> {
             ? 'Sin configurar'
             : '${invoice.paymentTermDays} días'
       ),
-      ('Vendedor', invoice.vendedor),
+      ('Vendedor', invoice.vendedorVisible),
       ('Programación', _scheduleStatus),
     ];
     return _panel(

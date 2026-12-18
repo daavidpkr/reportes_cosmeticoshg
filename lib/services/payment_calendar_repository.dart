@@ -65,6 +65,14 @@ class PaymentCalendarRepository
       '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 
   Future<void> _ensureInvoiceMutable(String facturaId) async {
+    final master = await _client
+        .from('facturas_maestras')
+        .select('operational_status')
+        .eq('ref_fact', facturaId.trim())
+        .maybeSingle();
+    if (master?['operational_status']?.toString() == 'cancelled') {
+      throw StateError('Factura anulada: las acciones están bloqueadas');
+    }
     final rows = await _client
         .from('reportes_ventas')
         .select('vendedor')
@@ -162,7 +170,7 @@ class PaymentCalendarRepository
       PaymentCalendarEntry entry, double expectedBalance) async {
     final invoice = await _client
         .from('facturas_maestras')
-        .select('ref_fact,nro_fact,venta')
+        .select('ref_fact,nro_fact,venta,operational_status')
         .eq('ref_fact', entry.facturaId)
         .single();
     final rows = await _client
@@ -173,6 +181,9 @@ class PaymentCalendarRepository
     if (invoice['ref_fact']?.toString() != entry.facturaId ||
         reportRows.isEmpty) {
       throw StateError('canonical invoice row was not confirmed');
+    }
+    if (invoice['operational_status']?.toString() == 'cancelled') {
+      throw StateError('Factura anulada: las acciones están bloqueadas');
     }
     final paid = reportRows
         .where((row) => !esVendedorAnulado(row['vendedor']?.toString() ?? ''))

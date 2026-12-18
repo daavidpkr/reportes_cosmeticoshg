@@ -102,4 +102,23 @@ void main() {
     expect(aggregates.historicalSales, 1234.5);
     expect(aggregates.totalReceivable, 321.25);
   });
+  test('excluye cancelled por operational_status aunque vendedor sea nulo', () {
+    final cobros = calcularCobrosMensuales(
+      reportes: const [
+        {'anio': 2026, 'mes': 10},
+      ],
+      filas: const [
+        {
+          'mes_reporte': 'Octubre 2026',
+          'ref_fact': '903',
+          'vendedor': null,
+          'abonos': [],
+        },
+      ],
+      facturas: const [
+        {'ref_fact': '903', 'venta': 120, 'operational_status': 'cancelled'},
+      ],
+    );
+    expect(cobros.single.valorPorCobrar, 0);
+  });
 }

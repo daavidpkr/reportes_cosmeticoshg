@@ -72,6 +72,11 @@ String invoiceStatusLabel(InvoiceStatus status) => switch (status) {
       InvoiceStatus.pending => 'Pendiente',
     };
 
+String invoiceDisplayStatus(FilaVenta invoice, InvoiceStatus status) =>
+    invoice.pendienteVerificacion
+        ? 'Pendiente de verificación'
+        : invoiceStatusLabel(status);
+
 Color invoiceStatusForeground(BuildContext context, InvoiceStatus status) {
   final colors = context.hg;
   return switch (status) {

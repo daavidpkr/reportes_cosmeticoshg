@@ -95,6 +95,10 @@ class FilaVenta {
   double get saldo => venta - totalAbonos;
   bool get anulada =>
       operationalStatus == 'cancelled' || esVendedorAnulado(vendedor);
+  bool get pendienteVerificacion =>
+      !anulada && operationalStatus == 'pending_verification';
+  String get vendedorVisible => anulada ? 'No aplica' : vendedor;
+  String get esmalteVisible => anulada ? '—' : '$esmalte';
   bool get pagada => !anulada && venta > 0 && saldo <= 0.005;
   bool get abonoParcial => !anulada && totalAbonos > 0 && saldo > 0;
   bool get tieneDatos =>

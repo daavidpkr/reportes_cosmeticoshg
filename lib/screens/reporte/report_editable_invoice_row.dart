@@ -89,7 +89,7 @@ class ReportEditableInvoiceRow {
     final payment = _payment(index);
     return ReportPaymentButton(
       payment: payment,
-      tooltip: _paymentTooltip(payment),
+      tooltip: data.cancelled ? 'Factura anulada' : _paymentTooltip(payment),
       fontSize: 14 * data.scale,
       buttonKey: ValueKey('report-payment-$index'),
       onPressed: data.cancelled ? null : () => onPaymentPressed(index),
@@ -104,10 +104,12 @@ class ReportEditableInvoiceRow {
       child: IconButton.filledTonal(
         padding: EdgeInsets.zero,
         visualDensity: VisualDensity.compact,
-        tooltip: extra > 0
-            ? 'Ver o a\u00f1adir abonos ($extra)'
-            : 'A\u00f1adir otro abono a esta fila',
-        onPressed: onAdditionalPayments,
+        tooltip: data.cancelled
+            ? 'Factura anulada'
+            : extra > 0
+                ? 'Ver o a\u00f1adir abonos ($extra)'
+                : 'A\u00f1adir otro abono a esta fila',
+        onPressed: data.cancelled ? null : onAdditionalPayments,
         icon: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -127,67 +129,89 @@ class ReportEditableInvoiceRow {
     );
   }
 
-  Widget _nailPolishField() => SizedBox(
-        width: 58 * data.scale,
-        child: TextFormField(
-          initialValue: data.nailPolish == 0 ? '' : '${data.nailPolish}',
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 7, vertical: 10),
-            border: OutlineInputBorder(),
+  Widget _nailPolishField() => data.cancelled
+      ? SizedBox(
+          width: 58,
+          child: Semantics(
+            label: 'Esmalte: —. Factura anulada',
+            child: const Align(
+              alignment: Alignment.center,
+              child: Text('—'),
+            ),
           ),
-          onChanged: onNailPolishChanged,
-        ),
-      );
+        )
+      : SizedBox(
+          width: 58 * data.scale,
+          child: TextFormField(
+            initialValue: data.nailPolish == 0 ? '' : '${data.nailPolish}',
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(horizontal: 7, vertical: 10),
+              border: OutlineInputBorder(),
+            ),
+            onChanged: onNailPolishChanged,
+          ),
+        );
 
-  Widget _sellerField() => SizedBox(
-        width: data.geometry.sellerWidth,
-        child: DropdownButtonFormField<String>(
-          initialValue: data.seller.isEmpty ? null : data.seller,
-          isExpanded: true,
-          icon: const SizedBox.shrink(),
-          hint: const Text('Escoger'),
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-            border: OutlineInputBorder(),
+  Widget _sellerField() => data.cancelled
+      ? SizedBox(
+          width: data.geometry.sellerWidth,
+          child: Semantics(
+            label: 'Vendedor: No aplica. Factura anulada',
+            child: const Align(
+              alignment: Alignment.centerLeft,
+              child: Text('No aplica'),
+            ),
           ),
-          items: [
-            ...data.sellers.map((seller) => DropdownMenuItem<String>(
-                  value: seller.value,
-                  child: Text(seller.label, overflow: TextOverflow.ellipsis),
-                )),
-            DropdownMenuItem<String>(
-              value: data.cancelledSellerOption,
-              child: Text(data.cancelledSellerOption),
+        )
+      : SizedBox(
+          width: data.geometry.sellerWidth,
+          child: DropdownButtonFormField<String>(
+            initialValue: data.seller.isEmpty ? null : data.seller,
+            isExpanded: true,
+            icon: const SizedBox.shrink(),
+            hint: const Text('Escoger'),
+            decoration: const InputDecoration(
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              border: OutlineInputBorder(),
             ),
-            const DropdownMenuItem<String>(
-              value: 'ANULADA',
-              child: Text('ANULADA'),
-            ),
-          ],
-          selectedItemBuilder: (_) => [
-            ...data.sellers.map((seller) => Align(
-                  alignment: Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
+            items: [
+              ...data.sellers.map((seller) => DropdownMenuItem<String>(
+                    value: seller.value,
+                    child: Text(seller.label, overflow: TextOverflow.ellipsis),
+                  )),
+              DropdownMenuItem<String>(
+                value: data.cancelledSellerOption,
+                child: Text(data.cancelledSellerOption),
+              ),
+              const DropdownMenuItem<String>(
+                value: 'ANULADA',
+                child: Text('ANULADA'),
+              ),
+            ],
+            selectedItemBuilder: (_) => [
+              ...data.sellers.map((seller) => Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(seller.selectedLabel, maxLines: 1),
-                  ),
-                )),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(data.cancelledSellerOption),
-            ),
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text('ANULADA'),
-            ),
-          ],
-          onChanged: (value) => onSellerChanged(value ?? ''),
-        ),
-      );
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(seller.selectedLabel, maxLines: 1),
+                    ),
+                  )),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(data.cancelledSellerOption),
+              ),
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text('ANULADA'),
+              ),
+            ],
+            onChanged: (value) => onSellerChanged(value ?? ''),
+          ),
+        );
 
   Widget _customerLink(String text, double width, String field) {
     final enabled = data.customerId?.trim().isNotEmpty == true;

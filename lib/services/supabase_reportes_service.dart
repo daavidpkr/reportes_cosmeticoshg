@@ -314,11 +314,18 @@ List<CobroMensual> calcularCobrosMensuales({
       factura['ref_fact']?.toString().trim() ?? '':
           (factura['venta'] as num?)?.toDouble() ?? 0,
   };
+  final cancelledReferences = facturas
+      .where(
+          (factura) => factura['operational_status']?.toString() == 'cancelled')
+      .map((factura) => factura['ref_fact']?.toString().trim() ?? '')
+      .where((reference) => reference.isNotEmpty)
+      .toSet();
   final filasUnicas = <String, Map<String, dynamic>>{};
   for (final dato in filas) {
     final nombreReporte = dato['mes_reporte']?.toString() ?? '';
     final referencia = dato['ref_fact']?.toString().trim() ?? '';
     if (nombreReporte.isEmpty || referencia.isEmpty) continue;
+    if (cancelledReferences.contains(referencia)) continue;
     final key = '$nombreReporte::$referencia';
     final anterior = filasUnicas[key];
     if (anterior == null ||
@@ -544,6 +551,7 @@ GlobalInvoiceRow globalInvoiceRowFromJson(Map<String, dynamic> data) {
       venta: (data['venta'] as num?)?.toDouble() ?? 0,
       paymentTermDays: (data['plazo_pago_dias'] as num?)?.toInt(),
       customerId: data['customer_id']?.toString(),
+      operationalStatus: data['operational_status']?.toString() ?? 'normal',
       abonos: payments,
     ),
   );
@@ -722,7 +730,7 @@ class SupabaseReportesService {
       _obtenerEnPaginas(
         (desde, hasta) => _client
             .from('facturas_maestras')
-            .select('ref_fact, venta')
+            .select('ref_fact, venta, operational_status')
             .range(desde, hasta),
       );
 

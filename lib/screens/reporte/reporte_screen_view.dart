@@ -469,6 +469,8 @@ extension _ReporteScreenView on _ReporteScreenState {
           cancelled: fila.anulada,
           paid: fila.pagada,
           partialPayment: fila.abonoParcial,
+          seller: fila.vendedorVisible,
+          nailPolish: fila.esmalteVisible,
         ),
         onOpenDetail: fila.referencia.trim().isEmpty
             ? null

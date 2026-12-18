@@ -153,11 +153,13 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
     final payment = invoice.row.abonos[index];
     return ReportPaymentButton(
       payment: payment,
-      tooltip: payment.valor == 0
-          ? 'Añadir abono · ${invoice.reportMonth}'
-          : 'Número de recibo: '
-              '${payment.numeroRecibo?.toString() ?? 'Sin número de recibo (registro histórico)'}\n'
-              'Comentario: ${payment.comentario.isEmpty ? 'Sin comentario' : payment.comentario}',
+      tooltip: invoice.row.anulada
+          ? 'Factura anulada'
+          : payment.valor == 0
+              ? 'Añadir abono · ${invoice.reportMonth}'
+              : 'Número de recibo: '
+                  '${payment.numeroRecibo?.toString() ?? 'Sin número de recibo (registro histórico)'}\n'
+                  'Comentario: ${payment.comentario.isEmpty ? 'Sin comentario' : payment.comentario}',
       buttonKey: ValueKey(
         'global-payment-${invoice.reportMonth}-${invoice.row.numero}-$index',
       ),
@@ -176,10 +178,12 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
         key: ValueKey('global-additional-${invoice.reportMonth}-${row.numero}'),
         padding: EdgeInsets.zero,
         visualDensity: VisualDensity.compact,
-        tooltip: row.abonos.length > 2
-            ? 'Ver o añadir abonos (${row.abonos.length - 2})'
-            : 'Añadir otro abono a esta fila',
-        onPressed: () => _managePayments(invoice),
+        tooltip: row.anulada
+            ? 'Factura anulada'
+            : row.abonos.length > 2
+                ? 'Ver o añadir abonos (${row.abonos.length - 2})'
+                : 'Añadir otro abono a esta fila',
+        onPressed: row.anulada ? null : () => _managePayments(invoice),
         icon: Badge(
           isLabelVisible: row.abonos.length > 2,
           label: Text('${row.abonos.length - 2}'),
@@ -264,9 +268,9 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
           DataCell(_fitText(row.numeroFactura)),
           DataCell(ConstrainedBox(
             constraints: BoxConstraints(maxWidth: geometry.sellerWidth),
-            child: Text(row.vendedor, overflow: TextOverflow.ellipsis),
+            child: Text(row.vendedorVisible, overflow: TextOverflow.ellipsis),
           )),
-          DataCell(_fitText('${row.esmalte}')),
+          DataCell(_fitText(row.esmalteVisible)),
           DataCell(_fitText(
               row.anulada ? 'ANULADA' : '\$${row.venta.toStringAsFixed(2)}')),
           DataCell(_paymentButton(invoice, 0, scale)),
@@ -327,7 +331,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
     final row = invoice.row;
     final semanticStatus =
         invoiceStatus(row, scheduledDate: invoice.paymentDate);
-    final status = invoiceStatusLabel(semanticStatus).toUpperCase();
+    final status = invoiceDisplayStatus(row, semanticStatus).toUpperCase();
     final statusColor = invoiceStatusForeground(context, semanticStatus);
     final brightness = Theme.of(context).brightness;
     final cardColor = semanticStatus == InvoiceStatus.pending
@@ -373,8 +377,8 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
               invoice, 'Nombre comercial', row.nombreComercial),
           _detail('Fecha', row.fecha),
           _detail('Nro. factura', row.numeroFactura),
-          _detail('Vendedor', row.vendedor),
-          _detail('Esmaltes', '${row.esmalte}'),
+          _detail('Vendedor', row.vendedorVisible),
+          _detail('Esmaltes', row.esmalteVisible),
           _detail('Venta',
               row.anulada ? 'ANULADA' : '\$${row.venta.toStringAsFixed(2)}'),
           const SizedBox(height: 4),

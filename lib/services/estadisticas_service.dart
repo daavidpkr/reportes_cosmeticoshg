@@ -54,10 +54,12 @@ class RegistroEstadistico {
     required this.esmaltes,
     required this.venta,
     required this.cobrado,
+    this.cancelled = false,
   });
   final int anio, mes, esmaltes;
   final String referencia, cliente, fecha, vendedor;
   final double venta, cobrado;
+  final bool cancelled;
   double get porCobrar => venta - cobrado;
   DateTime? get fechaDate => parsearFechaFactura(fecha);
 }
@@ -119,9 +121,10 @@ class EstadisticasData {
   List<RegistroEstadistico> filtrar(PeriodoEstadisticas periodo) => registros
       .where(
         (r) =>
-            periodo.esTodo ||
-            (r.anio == periodo.anio &&
-                (periodo.mes == null || r.mes == periodo.mes)),
+            !r.cancelled &&
+            (periodo.esTodo ||
+                (r.anio == periodo.anio &&
+                    (periodo.mes == null || r.mes == periodo.mes))),
       )
       .toList();
 
@@ -315,7 +318,7 @@ class EstadisticasService {
       _paginar(
         (d, h) => _client
             .from('facturas_maestras')
-            .select('ref_fact, cliente, fecha, venta')
+            .select('ref_fact, cliente, fecha, venta, operational_status')
             .range(d, h),
       ),
     ]);
@@ -363,6 +366,7 @@ EstadisticasData construirEstadisticas({
     final p = porNombre[fila['mes_reporte']?.toString() ?? ''];
     if (p == null) continue;
     final ref = fila['ref_fact']?.toString().trim() ?? '', f = fm[ref];
+    if (f?['operational_status']?.toString() == 'cancelled') continue;
     final ab = fila['abonos'];
     final double cobrado = ab is List
         ? ab.fold<double>(0, (s, v) => s + ((v as num?)?.toDouble() ?? 0))
@@ -378,6 +382,7 @@ EstadisticasData construirEstadisticas({
         esmaltes: (fila['esmaltes'] as num?)?.toInt() ?? 0,
         venta: (f?['venta'] as num?)?.toDouble() ?? 0,
         cobrado: cobrado,
+        cancelled: f?['operational_status']?.toString() == 'cancelled',
       ),
     );
   }
