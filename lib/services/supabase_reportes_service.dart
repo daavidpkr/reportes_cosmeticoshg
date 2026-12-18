@@ -80,6 +80,7 @@ Map<String, dynamic> construirParametrosImportarFacturas({
             .map((item) => _facturaJson(item.factura,
                 vendedor: item.vendedor.trim(),
                 paymentTermDays: item.paymentTermDays,
+                esmaltes: item.esmaltes,
                 payment: item.pago,
                 cancellation: item.cancellation))
             .toList()
@@ -152,6 +153,7 @@ void validarFacturasAsignadasParaImportacion(
 
 Map<String, dynamic> _facturaJson(Factura factura,
         {String? vendedor,
+        int? esmaltes,
         int? paymentTermDays,
         Abono? payment,
         InvoiceCancellation? cancellation}) =>
@@ -163,6 +165,7 @@ Map<String, dynamic> _facturaJson(Factura factura,
       'fecha':
           parseInvoiceDate(factura.fecha)?.toIso8601String().substring(0, 10),
       'venta': factura.total,
+      if (esmaltes != null) 'esmaltes': esmaltes,
       'identificacion_comprador': factura.identificacionComprador.trim(),
       'tipo_identificacion_comprador':
           factura.tipoIdentificacionComprador.trim(),

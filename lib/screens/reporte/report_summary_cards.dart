@@ -133,7 +133,7 @@ class _ReportDesktopKpi extends StatelessWidget {
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: layout.compact ? 12 : 13,
+                  fontSize: layout.compact ? 16 : 18,
                   height: 1.15,
                   fontWeight: FontWeight.w600,
                   color: context.hg.mutedText,

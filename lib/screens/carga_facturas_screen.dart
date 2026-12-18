@@ -110,16 +110,13 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
   bool _esSinVendedor(ReviewableInvoice item) =>
       item.cancellation == null && (item.vendedor?.trim().isEmpty ?? true);
 
-  bool _esContado(ReviewableInvoice item) =>
-      item.vendedor != null && item.paymentTermDays == 0;
+  bool _esContado(ReviewableInvoice item) => item.paymentTermDays == 0;
 
-  bool _esCredito(ReviewableInvoice item) =>
-      item.vendedor != null && (item.paymentTermDays ?? 1) > 0;
+  bool _esCredito(ReviewableInvoice item) => (item.paymentTermDays ?? 0) > 0;
 
   List<ReviewableInvoice> _facturasDeTab(int tab) => widget.review.invoices
       .where((item) => switch (tab) {
-            0 => _esSinVendedor(item) ||
-                (item.cancellation != null && item.vendedor == null),
+            0 => item.paymentTermDays == null,
             1 => _esContado(item),
             _ => _esCredito(item),
           })
@@ -501,17 +498,56 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                       children: List.generate(3, (index) {
-                    const labels = ['Sin vendedor', 'Al contado', 'A crédito'];
+                    const labels = [
+                      'Sin plazo de días',
+                      'Al contado',
+                      'A crédito'
+                    ];
                     final enabled = tabCounts[index] > 0;
+                    final colors = Theme.of(context).colorScheme;
                     return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: InkWell(
                         key: ValueKey('invoice-tab-$index'),
-                        label: Text('${labels[index]} (${tabCounts[index]})'),
-                        selected: activeTab == index,
-                        onSelected: enabled
-                            ? (_) => setState(() => _selectedTab = index)
+                        onTap: enabled
+                            ? () => setState(() => _selectedTab = index)
                             : null,
+                        borderRadius: BorderRadius.circular(12),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: activeTab == index
+                                ? colors.primaryContainer
+                                : colors.surface,
+                            border: Border.all(
+                                color: activeTab == index
+                                    ? colors.primary
+                                    : colors.outlineVariant,
+                                width: activeTab == index ? 2 : 1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            Text(labels[index],
+                                style: TextStyle(
+                                    fontWeight: activeTab == index
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    color: enabled
+                                        ? null
+                                        : colors.onSurface
+                                            .withValues(alpha: .45))),
+                            const SizedBox(width: 8),
+                            CircleAvatar(
+                                radius: 10,
+                                backgroundColor: enabled
+                                    ? colors.secondaryContainer
+                                    : colors.surfaceContainerHighest,
+                                child: Text('${tabCounts[index]}',
+                                    style: const TextStyle(fontSize: 11))),
+                          ]),
+                        ),
                       ),
                     );
                   })),
@@ -583,7 +619,9 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                                     !item.termEstablished)) {
                               sameCustomer.paymentTermDays = days;
                             }
-                          }));
+                          }),
+                      onEsmalteChanged: (value) =>
+                          setState(() => invoice.esmaltes = value));
                 },
               )),
               if (widget.review.fileIssues.isNotEmpty ||
@@ -693,7 +731,8 @@ class _InvoiceReviewCard extends StatelessWidget {
       required this.onSellerChanged,
       required this.onEditPayment,
       required this.onRemovePayment,
-      required this.onTermChanged});
+      required this.onTermChanged,
+      required this.onEsmalteChanged});
   final ReviewableInvoice invoice;
   final bool showTermEditor;
   final List<Vendedor> vendedores;
@@ -701,6 +740,7 @@ class _InvoiceReviewCard extends StatelessWidget {
   final Future<void> Function() onEditPayment;
   final Future<void> Function() onRemovePayment;
   final ValueChanged<int?> onTermChanged;
+  final ValueChanged<int> onEsmalteChanged;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -784,6 +824,16 @@ class _InvoiceReviewCard extends StatelessWidget {
                                     : null);
                               },
                             );
+              final esmaltes = TextFormField(
+                key: ValueKey('esmaltes-${invoice.factura.secuencial}'),
+                initialValue: invoice.esmaltes.toString(),
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                    labelText: 'Esmaltes', border: OutlineInputBorder()),
+                onChanged: (value) =>
+                    onEsmalteChanged(int.tryParse(value) ?? 0),
+              );
               final payment = invoice.pago;
               final paymentControls = payment == null
                   ? OutlinedButton.icon(
@@ -845,13 +895,15 @@ class _InvoiceReviewCard extends StatelessWidget {
                         ],
                       ),
                     );
-              return constraints.maxWidth >= 700
+              return constraints.maxWidth >= 850
                   ? Row(children: [
                       Expanded(child: info),
                       const SizedBox(width: 16),
                       SizedBox(width: 220, child: selector),
                       const SizedBox(width: 10),
                       SizedBox(width: 170, child: plazo),
+                      const SizedBox(width: 10),
+                      SizedBox(width: 120, child: esmaltes),
                       const SizedBox(width: 10),
                       SizedBox(width: 190, child: paymentControls),
                     ])
@@ -863,6 +915,8 @@ class _InvoiceReviewCard extends StatelessWidget {
                           selector,
                           const SizedBox(height: 10),
                           plazo,
+                          const SizedBox(height: 10),
+                          esmaltes,
                           const SizedBox(height: 10),
                           paymentControls,
                         ]);

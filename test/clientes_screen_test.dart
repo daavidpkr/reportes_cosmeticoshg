@@ -499,7 +499,7 @@ void main() {
     expect(find.text('Factura 000000608'), findsOneWidget);
   });
 
-  testWidgets('autoriza expresamente la excepciÃ³n 608 de 32 dÃ­as',
+  testWidgets('autoriza expresamente la excepción 608 de 32 días',
       (tester) async {
     final bulk = FakeBulkReview();
     await tester.pumpWidget(MaterialApp(

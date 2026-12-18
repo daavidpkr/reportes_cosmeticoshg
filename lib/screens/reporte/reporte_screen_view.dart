@@ -298,7 +298,7 @@ extension _ReporteScreenView on _ReporteScreenState {
           children: [
             if (!isPrimaryReportDestination(_destination)) ...[
               IconButton(
-                tooltip: 'AtrÃ¡s',
+                tooltip: 'Atrás',
                 onPressed: _goBack,
                 icon: const Icon(Icons.arrow_back, color: Colors.white),
               ),
@@ -319,12 +319,12 @@ extension _ReporteScreenView on _ReporteScreenState {
         navigation: [
           _pestana('Reporte de ventas', _destination == ReportDestination.sales,
               _mostrarReporteVentas),
-          _pestana('BÃºsqueda general', _vistaBusquedaGeneral,
+          _pestana('Búsqueda general', _vistaBusquedaGeneral,
               () => _navigate(ReportDestination.globalSearch)),
           _pestana('Reporte de Cobros Mensuales', _vistaCobrosMensuales,
               () => _navigate(ReportDestination.monthlyCollections)),
           _pestana('Clientes', _vistaClientes, _mostrarClientes),
-          _pestana('CatÃ¡logos', _vistaCatalogos,
+          _pestana('Catálogos', _vistaCatalogos,
               () => _navigate(ReportDestination.catalogs)),
         ],
         onCalendar: _abrirRecordatorios,

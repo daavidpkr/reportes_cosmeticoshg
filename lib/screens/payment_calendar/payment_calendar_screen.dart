@@ -425,6 +425,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   }
 
   Future<void> _edit(PaymentCalendarEntry entry) async {
+    final originalDay = controller.selectedDay ?? dateOnly(entry.reminderDate);
     final edit = await showRescheduleReminderDialog(context, entry);
     if (edit == null || !mounted) return;
     final saved = await controller.update(entry, edit.date, edit.comment);
@@ -434,14 +435,15 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
             ? 'Recordatorio actualizado.'
             : 'No fue posible actualizar el recordatorio. No se guardaron los cambios.')));
     if (saved) {
-      final dayEntries = controller.grouped[dateOnly(edit.date)] ??
-          const <PaymentCalendarEntry>[];
-      if (edit.date.year == controller.visibleMonth.year &&
-          edit.date.month == controller.visibleMonth.month) {
-        await showDayInvoicesDialog(context, edit.date, dayEntries, _edit,
-            _payment, _paid, (entry) => _history(entry, edit.date),
-            onAdd: _canSchedule(edit.date)
-                ? () => _addInvoiceToDay(edit.date)
+      controller.select(originalDay);
+      final dayEntries =
+          controller.grouped[originalDay] ?? const <PaymentCalendarEntry>[];
+      if (originalDay.year == controller.visibleMonth.year &&
+          originalDay.month == controller.visibleMonth.month) {
+        await showDayInvoicesDialog(context, originalDay, dayEntries, _edit,
+            _payment, _paid, (entry) => _history(entry, originalDay),
+            onAdd: _canSchedule(originalDay)
+                ? () => _addInvoiceToDay(originalDay)
                 : null);
       }
     }

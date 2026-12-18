@@ -26,6 +26,7 @@ class ReviewableInvoice {
   final PreparedInvoiceXml file;
   String? vendedor;
   int? paymentTermDays;
+  int esmaltes = 0;
   bool termEstablished = false;
   String customerKey;
   String? customerId;

@@ -133,7 +133,7 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                                       'Ref. ${visibleTableReference(data.reference)}',
                                     if (data.invoiceNumber.isNotEmpty)
                                       data.invoiceNumber,
-                                  ].join(' Â· '),
+                                  ].join(' · '),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(

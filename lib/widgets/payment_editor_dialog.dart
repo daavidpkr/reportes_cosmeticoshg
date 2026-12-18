@@ -41,7 +41,6 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   );
   final formKey = GlobalKey<FormState>();
   var fullPayment = initialFullPayment || lockFullPayment;
-  var manualValue = amountController.text;
   if (fullPayment && availableBalance > .005) {
     amountController.text = availableBalance.toStringAsFixed(2);
   }
@@ -109,6 +108,15 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                       decimal: true,
                     ),
                     readOnly: fullPayment,
+                    onChanged: (value) {
+                      final amount =
+                          double.tryParse(value.replaceAll(',', '.'));
+                      if (fullPayment &&
+                          (amount == null ||
+                              (amount - availableBalance).abs() > .005)) {
+                        update(() => fullPayment = false);
+                      }
+                    },
                     decoration: const InputDecoration(
                       labelText: 'Valor del abono',
                       prefixText: '\$ ',
@@ -134,36 +142,21 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                               !lockFullPayment &&
                               availableBalance > .005
                           ? () => update(() {
-                                manualValue = amountController.text;
-                                fullPayment = true;
-                                amountController.text =
-                                    availableBalance.toStringAsFixed(2);
+                                if (fullPayment) {
+                                  fullPayment = false;
+                                  amountController.clear();
+                                } else {
+                                  fullPayment = true;
+                                  amountController.text =
+                                      availableBalance.toStringAsFixed(2);
+                                }
                               })
                           : null,
                       icon: const Icon(Icons.check_circle_outline),
-                      label: const Text('Usar saldo completo'),
+                      label: Text(fullPayment
+                          ? 'Quitar saldo completo'
+                          : 'Usar saldo completo'),
                     ),
-                  ),
-                  CheckboxListTile(
-                    key: const ValueKey('full-payment-checkbox'),
-                    contentPadding: EdgeInsets.zero,
-                    title:
-                        const Text('Este abono completa el pago de la factura'),
-                    value: fullPayment,
-                    onChanged: lockFullPayment ||
-                            !fullPaymentEnabled ||
-                            availableBalance <= .005
-                        ? null
-                        : (value) => update(() {
-                              fullPayment = value ?? false;
-                              if (fullPayment) {
-                                manualValue = amountController.text;
-                                amountController.text =
-                                    availableBalance.toStringAsFixed(2);
-                              } else {
-                                amountController.text = manualValue;
-                              }
-                            }),
                   ),
                   const SizedBox(height: 16),
                   TextFormField(

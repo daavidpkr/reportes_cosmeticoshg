@@ -80,6 +80,7 @@ class FacturaAsignada {
     required this.factura,
     required this.vendedor,
     this.paymentTermDays,
+    this.esmaltes = 0,
     this.pago,
     this.cancellation,
   });
@@ -89,6 +90,7 @@ class FacturaAsignada {
 
   /// Only supplied for a customer whose canonical term is missing.
   final int? paymentTermDays;
+  final int esmaltes;
 
   /// Canonical full payment registered together with the initial import.
   final Abono? pago;
