@@ -93,11 +93,15 @@ class FilaVenta {
 
   double get totalAbonos => abonos.fold(0, (suma, abono) => suma + abono.valor);
   double get saldo => venta - totalAbonos;
-  bool get anulada =>
-      operationalStatus == 'cancelled' || esVendedorAnulado(vendedor);
+  bool get anulada => operationalStatus == 'cancelled';
   bool get pendienteVerificacion =>
       !anulada && operationalStatus == 'pending_verification';
-  String get vendedorVisible => anulada ? 'No aplica' : vendedor;
+  String get vendedorVisible {
+    if (!anulada) return vendedor;
+    final value = vendedor.trim();
+    return value.isEmpty || esVendedorAnulado(value) ? 'No aplica' : value;
+  }
+
   String get esmalteVisible => anulada ? '—' : '$esmalte';
   bool get pagada => !anulada && venta > 0 && saldo <= 0.005;
   bool get abonoParcial => !anulada && totalAbonos > 0 && saldo > 0;

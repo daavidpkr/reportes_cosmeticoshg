@@ -341,6 +341,13 @@ class ReportesMensualesResumen {
   final List<VentaMensual> meses;
   final int facturasImplicadas;
 
+  VentaMensual? paraPeriodo(int anio, int mes) {
+    for (final mensual in meses) {
+      if (mensual.anio == anio && mensual.mes == mes) return mensual;
+    }
+    return null;
+  }
+
   factory ReportesMensualesResumen.fromJson(Map<String, dynamic> json) {
     final rawMonths = json['months'] as List? ?? const [];
     return ReportesMensualesResumen(
@@ -488,8 +495,7 @@ List<CobroMensual> calcularCobrosMensuales({
     if (cancelledReferences.contains(referencia)) continue;
     final key = '$nombreReporte::$referencia';
     final anterior = filasUnicas[key];
-    if (anterior == null ||
-        esVendedorAnulado(dato['vendedor']?.toString() ?? '')) {
+    if (anterior == null) {
       filasUnicas[key] = dato;
     }
   }
@@ -497,9 +503,6 @@ List<CobroMensual> calcularCobrosMensuales({
   for (final dato in filasUnicas.values) {
     final nombreReporte = dato['mes_reporte']?.toString() ?? '';
     final referencia = dato['ref_fact']?.toString().trim() ?? '';
-    if (esVendedorAnulado(dato['vendedor']?.toString() ?? '')) {
-      continue;
-    }
     final abonos = dato['abonos'];
     final fila = FilaVenta(
       numero: 0,

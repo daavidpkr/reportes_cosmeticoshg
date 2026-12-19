@@ -211,6 +211,28 @@ class FakeReportesService extends SupabaseReportesService {
       );
 
   @override
+  Future<ReportesMensualesResumen> obtenerReportesMensualesResumen() async =>
+      const ReportesMensualesResumen(
+        totalVentas: 100,
+        totalPorCobrar: 40,
+        meses: [
+          VentaMensual(
+            anio: 2026,
+            mes: 1,
+            valorVentas: 100,
+            valorPorCobrar: 40,
+          ),
+          VentaMensual(
+            anio: 2026,
+            mes: 2,
+            valorVentas: 100,
+            valorPorCobrar: 40,
+          ),
+        ],
+        facturasImplicadas: 1,
+      );
+
+  @override
   Future<List<Map<String, dynamic>>> obtenerFilasReporte(String month) async {
     fetchCalls++;
     observedMonths.add(month);

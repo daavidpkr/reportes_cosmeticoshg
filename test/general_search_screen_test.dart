@@ -16,6 +16,7 @@ GlobalInvoiceRow invoice({
   List<Abono>? payments,
   String seller = '01 - Ana',
   double sale = 100,
+  String operationalStatus = 'normal',
 }) =>
     GlobalInvoiceRow(
       reportMonth: month,
@@ -27,6 +28,7 @@ GlobalInvoiceRow invoice({
         fecha: '2026-07-15',
         numeroFactura: 'FAC-2',
         vendedor: seller,
+        operationalStatus: operationalStatus,
         esmalte: 3,
         venta: sale,
         abonos: payments ?? [Abono(valor: 20), Abono()],
@@ -295,7 +297,7 @@ void main() {
     var attempts = 0;
     await tester.pumpWidget(app(
       search: (_, {required offset, required limit}) async => [
-        invoice(seller: 'ANULADA'),
+        invoice(operationalStatus: 'cancelled'),
       ],
       edit: (item, index, {required isNew}) async {
         attempts++;

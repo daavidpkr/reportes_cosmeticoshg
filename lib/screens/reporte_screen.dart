@@ -43,7 +43,6 @@ import 'reporte/report_mobile_list.dart';
 import 'reporte/report_mobile_invoice_card.dart';
 import 'reporte/report_mobile_scaffold.dart';
 import 'reporte/report_filter_engine.dart';
-import 'reporte/report_summary_calculator.dart';
 import 'reporte/report_navigation_controller.dart';
 import 'reporte/report_filters_controller.dart';
 import 'reporte/report_sync_controller.dart';
@@ -285,7 +284,6 @@ class _ReporteScreenState extends State<ReporteScreen>
   final _reportes = ReportesStore();
   late final ReportFiltersController _filtersController;
   static const _filterEngine = ReportFilterEngine();
-  static const _summaryCalculator = ReportSummaryCalculator();
   late final ReportNavigationController _navigationController;
   late final SupabaseReportesService _supabaseReportes;
   late final ReportSyncController _syncController;
@@ -659,6 +657,7 @@ class _ReporteScreenState extends State<ReporteScreen>
       ..sort((a, b) => a.numero.compareTo(b.numero));
     _normalizarFilas();
     setState(() {});
+    unawaited(_actualizarConsumidoresDeAbonos());
   }
 
   void _mostrarErrorRealtime(Object error) {
@@ -1792,12 +1791,22 @@ class _ReporteScreenState extends State<ReporteScreen>
 
   Widget _encabezadoSinFiltro(String titulo) => Text(titulo);
 
-  ReportSummary get _summary => _summaryCalculator.calculate(
-        _filasVisibles.map((item) => item.value),
-      );
-  double get _totalVentas => _summary.totalSales;
-  double get _totalCobros => _summary.totalCollections;
-  double get _totalPorCobrar => _summary.totalReceivable;
+  VentaMensual? get _monthlySummaryForActive {
+    if (_reportes.reportes.isEmpty) return null;
+    return _syncController.monthlySummary.paraPeriodo(
+      _reportes.activo.anio,
+      _reportes.activo.mes,
+    );
+  }
+
+  double get _totalVentas => _monthlySummaryForActive?.valorVentas ?? 0;
+
+  double get _totalPorCobrar => _monthlySummaryForActive?.valorPorCobrar ?? 0;
+
+  double get _totalCobros =>
+      (((_totalVentas - _totalPorCobrar).clamp(0, double.infinity) * 100)
+              .roundToDouble() /
+          100);
 
   // ignore: unused_element
   String get _descripcionFiltro {

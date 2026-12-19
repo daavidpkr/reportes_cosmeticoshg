@@ -3,19 +3,27 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('estados de factura', () {
-    test('ANUL y ANULADA se consideran anuladas', () {
-      for (final seller in ['ANUL', ' anul ', 'ANULADA']) {
-        final row = FilaVenta(
-          numero: 1,
-          vendedor: seller,
-          venta: 100,
-          abonos: [Abono(valor: 20)],
-        );
+    test('cancelled estructurado determina la anulación', () {
+      final row = FilaVenta(
+        numero: 1,
+        vendedor: 'ANULADA',
+        operationalStatus: 'cancelled',
+        venta: 100,
+        abonos: [Abono(valor: 20)],
+      );
 
-        expect(row.anulada, isTrue);
-        expect(row.pagada, isFalse);
-        expect(row.abonoParcial, isFalse);
-      }
+      expect(row.anulada, isTrue);
+      expect(row.pagada, isFalse);
+      expect(row.abonoParcial, isFalse);
+      expect(row.vendedorVisible, 'No aplica');
+      expect(row.toJson()['vendedor'], 'ANULADA');
+    });
+
+    test('texto de vendedor no convierte una fila normal en anulada', () {
+      final row = FilaVenta(numero: 1, vendedor: 'ANULADA', venta: 100);
+
+      expect(row.anulada, isFalse);
+      expect(row.vendedorVisible, 'ANULADA');
     });
 
     test('solo el abono mayor que cero con saldo pendiente es parcial', () {

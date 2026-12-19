@@ -147,5 +147,16 @@ void main() {
       expect(summary.consideredRows, [same(rows.single)]);
       expect(identical(summary.consideredRows, rows), isFalse);
     });
+
+    test('solo operational_status cancelled excluye una factura', () {
+      final summary = calculator.calculate([
+        row(1, sale: 100, seller: 'ANULADA'),
+        row(2, sale: 200, status: 'cancelled', seller: '01 - Ana'),
+      ]);
+
+      expect(summary.totalSales, 100);
+      expect(summary.totalCollections, 0);
+      expect(summary.totalReceivable, 100);
+    });
   });
 }

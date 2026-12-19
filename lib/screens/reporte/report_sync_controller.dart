@@ -10,6 +10,8 @@ abstract class ReportSyncService {
 
   Future<ReportAggregates> fetchAggregates();
 
+  Future<ReportesMensualesResumen> fetchMonthlySummary();
+
   Future<void> saveMonthlyReport(int year, int month);
 }
 
@@ -25,6 +27,10 @@ class SupabaseReportSyncService implements ReportSyncService {
   @override
   Future<ReportAggregates> fetchAggregates() =>
       _service.obtenerAgregadosReportes();
+
+  @override
+  Future<ReportesMensualesResumen> fetchMonthlySummary() =>
+      _service.obtenerReportesMensualesResumen();
 
   @override
   Future<void> saveMonthlyReport(int year, int month) =>
@@ -89,6 +95,8 @@ class ReportSyncController extends ChangeNotifier {
   bool _refreshing = false;
   int _generation = 0;
   ReportAggregates _aggregates = const ReportAggregates.empty();
+  ReportesMensualesResumen _monthlySummary =
+      const ReportesMensualesResumen.empty();
   Object? _error;
   bool _disposed = false;
 
@@ -98,6 +106,7 @@ class ReportSyncController extends ChangeNotifier {
   ReporteMensual get activeReport => _reports.active;
   List<Vendedor> get sellers => _vendors.sellers;
   ReportAggregates get aggregates => _aggregates;
+  ReportesMensualesResumen get monthlySummary => _monthlySummary;
   Object? get error => _error;
 
   Future<bool> loadInitial() => _load(initial: true);
@@ -107,9 +116,13 @@ class ReportSyncController extends ChangeNotifier {
   Future<bool> refreshAggregates() async {
     final generation = ++_generation;
     try {
-      final aggregates = await _service.fetchAggregates();
+      final results = await Future.wait<dynamic>([
+        _service.fetchAggregates(),
+        _service.fetchMonthlySummary(),
+      ]);
       if (_disposed || generation != _generation) return false;
-      _aggregates = aggregates;
+      _aggregates = results[0] as ReportAggregates;
+      _monthlySummary = results[1] as ReportesMensualesResumen;
       _error = null;
       notifyListeners();
       return true;
@@ -138,11 +151,13 @@ class ReportSyncController extends ChangeNotifier {
       final results = await Future.wait<dynamic>([
         _service.fetchReports(),
         _service.fetchAggregates(),
+        _service.fetchMonthlySummary(),
         _vendors.load(),
       ]);
       if (_disposed || generation != _generation) return false;
       final reportData = List<Map<String, dynamic>>.from(results[0] as List);
       final aggregates = results[1] as ReportAggregates;
+      final monthlySummary = results[2] as ReportesMensualesResumen;
       await _reports.load(reportData);
       if (_disposed || generation != _generation) return false;
       if (reportData.isEmpty) {
@@ -153,6 +168,7 @@ class ReportSyncController extends ChangeNotifier {
       }
       if (_disposed || generation != _generation) return false;
       _aggregates = aggregates;
+      _monthlySummary = monthlySummary;
       _error = null;
       notifyListeners();
       return true;

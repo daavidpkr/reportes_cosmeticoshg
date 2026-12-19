@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 class FakeSyncService implements ReportSyncService {
   List<Map<String, dynamic>> reportsData = const [];
   ReportAggregates aggregates = const ReportAggregates.empty();
+  ReportesMensualesResumen monthlySummary =
+      const ReportesMensualesResumen.empty();
   final List<Completer<List<Map<String, dynamic>>>> reportRequests = [];
   int aggregateRequests = 0;
   int savedReports = 0;
@@ -26,6 +28,10 @@ class FakeSyncService implements ReportSyncService {
     aggregateRequests++;
     return aggregates;
   }
+
+  @override
+  Future<ReportesMensualesResumen> fetchMonthlySummary() async =>
+      monthlySummary;
 
   @override
   Future<void> saveMonthlyReport(int year, int month) async {
@@ -104,6 +110,19 @@ void main() {
     test('carga inicial y recarga exponen datos, vendedores y agregados',
         () async {
       final service = FakeSyncService();
+      service.monthlySummary = const ReportesMensualesResumen(
+        totalVentas: 100,
+        totalPorCobrar: 40,
+        meses: [
+          VentaMensual(
+            anio: 2026,
+            mes: 1,
+            valorVentas: 100,
+            valorPorCobrar: 40,
+          ),
+        ],
+        facturasImplicadas: 1,
+      );
       final controller = makeSyncController(service);
       addTearDown(controller.dispose);
 
@@ -115,6 +134,7 @@ void main() {
       expect(await initial, isTrue);
       expect(controller.reports.single.id, '2026-01');
       expect(controller.sellers.single.nombre, 'Ana');
+      expect(controller.monthlySummary.paraPeriodo(2026, 1)?.valorVentas, 100);
       expect(controller.loading, isFalse);
 
       service.reportsData = [

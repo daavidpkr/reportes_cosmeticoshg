@@ -11,6 +11,7 @@ import 'package:cosmeticos_hg_reportes/services/customer_terms_repository.dart';
 FilaVenta invoice({
   double sale = 100,
   String seller = 'Vendedor',
+  String operationalStatus = 'normal',
   List<Abono>? payments,
 }) =>
     FilaVenta(
@@ -20,6 +21,7 @@ FilaVenta invoice({
       cliente: 'Cliente',
       vendedor: seller,
       venta: sale,
+      operationalStatus: operationalStatus,
       abonos: payments,
     );
 
@@ -181,7 +183,7 @@ void main() {
       );
       expect(result.status, ReportPaymentStatus.rejected);
       expect(service.saves, 0);
-      row = invoice(seller: 'ANULADA');
+      row = invoice(operationalStatus: 'cancelled');
       result = await controller.addPayment(
         row: row,
         reportName: 'Enero 2026',

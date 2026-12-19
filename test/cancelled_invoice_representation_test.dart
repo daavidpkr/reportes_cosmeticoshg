@@ -57,6 +57,7 @@ void main() {
     ));
     expect(find.text('No aplica'), findsOneWidget);
     expect(find.text('—'), findsOneWidget);
+    expect(find.byType(InputDecorator), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
     expect(find.byType(TextFormField), findsNothing);
     expect(find.byType(OutlinedButton), findsNWidgets(2));

@@ -158,10 +158,26 @@ class ReportEditableInvoiceRow {
       ? SizedBox(
           width: data.geometry.sellerWidth,
           child: Semantics(
-            label: 'Vendedor: No aplica. Factura anulada',
-            child: const Align(
-              alignment: Alignment.centerLeft,
-              child: Text('No aplica'),
+            label: data.seller.trim().isEmpty
+                ? 'Vendedor: No aplica. Las facturas anuladas no requieren vendedor'
+                : 'Vendedor: ${data.seller}. Factura anulada; solo lectura',
+            child: Tooltip(
+              message: data.seller.trim().isEmpty
+                  ? 'Las facturas anuladas no requieren vendedor'
+                  : 'Vendedor histórico; las facturas anuladas no permiten editarlo',
+              child: InputDecorator(
+                isEmpty: data.seller.trim().isEmpty,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                  border: OutlineInputBorder(),
+                ),
+                child: Text(
+                  data.seller.trim().isEmpty ? 'No aplica' : data.seller,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ),
           ),
         )

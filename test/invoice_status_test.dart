@@ -7,10 +7,12 @@ void main() {
     String seller = 'VENDEDOR',
     double sale = 100,
     double paid = 0,
+    String operationalStatus = 'normal',
   }) =>
       FilaVenta(
         numero: 1,
         vendedor: seller,
+        operationalStatus: operationalStatus,
         venta: sale,
         fecha: '2026-01-01',
         paymentTermDays: 30,
@@ -19,7 +21,9 @@ void main() {
 
   test('prioridad: anulada, pagada, atrasada y abonada', () {
     final now = DateTime(2026, 3, 1);
-    expect(invoiceStatus(invoice(seller: 'ANUL', paid: 100), now: now),
+    expect(
+        invoiceStatus(invoice(operationalStatus: 'cancelled', paid: 100),
+            now: now),
         InvoiceStatus.cancelled);
     expect(invoiceStatus(invoice(paid: 100), now: now), InvoiceStatus.paid);
     expect(invoiceStatus(invoice(paid: 20), now: now), InvoiceStatus.overdue);
@@ -52,7 +56,7 @@ void main() {
       InvoiceStatus.overdue,
     );
     expect(invoiceStatus(invoice(paid: 100), now: today), InvoiceStatus.paid);
-    expect(invoiceStatus(invoice(seller: 'ANULADA'), now: today),
+    expect(invoiceStatus(invoice(operationalStatus: 'cancelled'), now: today),
         InvoiceStatus.cancelled);
   });
 

@@ -124,8 +124,8 @@ class DiagnosticLogEntry {
 class DiagnosticLogger {
   DiagnosticLogger._();
   static final instance = DiagnosticLogger._();
-  static const appVersion = '2.6.1';
-  static const build = 35;
+  static const appVersion = '2.6.2';
+  static const build = 36;
   static const maxEntries = 500;
   static const retention = Duration(days: 30);
 

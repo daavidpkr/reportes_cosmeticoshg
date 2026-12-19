@@ -84,7 +84,11 @@ void main() {
       ],
       facturas: const [
         {'ref_fact': '0010', 'venta': 100},
-        {'ref_fact': '0011', 'venta': 500},
+        {
+          'ref_fact': '0011',
+          'venta': 500,
+          'operational_status': 'cancelled',
+        },
       ],
     );
 
@@ -101,6 +105,25 @@ void main() {
     expect(aggregates.historicalNailPolish, 42);
     expect(aggregates.historicalSales, 1234.5);
     expect(aggregates.totalReceivable, 321.25);
+  });
+
+  test('selecciona el mes canónico por año y mes y calcula cobros', () {
+    final resumen = ReportesMensualesResumen.fromJson(const {
+      'total_sales': 19333.21,
+      'total_receivable': 5272.85,
+      'invoice_count': 32,
+      'months': [
+        {'year': 2025, 'month': 12, 'sales': 100, 'receivable': 40},
+        {'year': 2026, 'month': 12, 'sales': 1919.78, 'receivable': 1493.01},
+      ],
+    });
+
+    final december = resumen.paraPeriodo(2026, 12)!;
+    expect(december.valorVentas, 1919.78);
+    expect(december.valorPorCobrar, 1493.01);
+    expect((december.valorVentas - december.valorPorCobrar).toStringAsFixed(2),
+        '426.77');
+    expect(resumen.paraPeriodo(2026, 11), isNull);
   });
   test('excluye cancelled por operational_status aunque vendedor sea nulo', () {
     final cobros = calcularCobrosMensuales(
