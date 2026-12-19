@@ -288,6 +288,7 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
       availableBalance: invoice.factura.total,
       initialFullPayment: true,
       lockFullPayment: true,
+      defaultDateToToday: invoice.pago == null,
     );
     if (!mounted || payment?.payment == null) return;
     setState(() => invoice.pago = payment!.payment);

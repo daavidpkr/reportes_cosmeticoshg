@@ -17,7 +17,6 @@ enum _InvoiceDetailActionType {
   payInFull,
   reschedule,
   viewCustomer,
-  shareReceipt,
 }
 
 class _InvoiceDetailAction {
@@ -70,6 +69,7 @@ Future<void> showInvoiceDetailDialog(
       canReschedule: onReschedule != null,
       canViewCustomer: onViewCustomerProfile != null,
       canShareReceipt: onShareReceipt != null,
+      onShareReceipt: onShareReceipt,
     ),
   );
   switch (action?.type) {
@@ -94,8 +94,6 @@ Future<void> showInvoiceDetailDialog(
           ),
         );
       }
-    case _InvoiceDetailActionType.shareReceipt:
-      await onShareReceipt?.call(invoice);
     case null:
       break;
   }
@@ -113,6 +111,7 @@ class _InvoiceDetailDialog extends StatefulWidget {
     required this.canReschedule,
     required this.canViewCustomer,
     required this.canShareReceipt,
+    this.onShareReceipt,
   });
 
   final String canonicalReference;
@@ -124,6 +123,7 @@ class _InvoiceDetailDialog extends StatefulWidget {
   final bool canReschedule;
   final bool canViewCustomer;
   final bool canShareReceipt;
+  final Future<void> Function(FilaVenta invoice)? onShareReceipt;
 
   @override
   State<_InvoiceDetailDialog> createState() => _InvoiceDetailDialogState();
@@ -132,6 +132,7 @@ class _InvoiceDetailDialog extends StatefulWidget {
 class _InvoiceDetailDialogState extends State<_InvoiceDetailDialog> {
   late InvoiceDetailSnapshot _detail = widget.fallback;
   bool _loading = true;
+  bool _sharingReceipt = false;
   String? _error;
   int _requestGeneration = 0;
 
@@ -176,6 +177,28 @@ class _InvoiceDetailDialogState extends State<_InvoiceDetailDialog> {
 
   void _finish(_InvoiceDetailActionType type, [int? index]) {
     Navigator.pop(context, _InvoiceDetailAction(type, index));
+  }
+
+  Future<void> _shareReceipt() async {
+    if (_sharingReceipt || widget.onShareReceipt == null) return;
+    setState(() => _sharingReceipt = true);
+    try {
+      await widget.onShareReceipt!(_detail.invoice);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Comprobante preparado para compartir.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo compartir el comprobante.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sharingReceipt = false);
+    }
   }
 
   String _date(DateTime value) =>
@@ -827,11 +850,20 @@ class _InvoiceDetailDialogState extends State<_InvoiceDetailDialog> {
               child: OutlinedButton.icon(
                 key: const ValueKey('share-payment-receipt'),
                 onPressed: widget.canShareReceipt &&
+                        !_sharingReceipt &&
                         PaymentReceiptEligibility.canShare(_detail.invoice)
-                    ? () => _finish(_InvoiceDetailActionType.shareReceipt)
+                    ? _shareReceipt
                     : null,
-                icon: const Icon(Icons.ios_share_outlined),
-                label: const Text('Compartir comprobante'),
+                icon: _sharingReceipt
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.ios_share_outlined),
+                label: Text(_sharingReceipt
+                    ? 'Generando comprobante...'
+                    : 'Compartir comprobante'),
               )),
           const SizedBox(height: 10),
           SizedBox(

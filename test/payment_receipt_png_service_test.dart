@@ -177,8 +177,7 @@ void main() {
     ));
     expect(find.text('19/12/2026'), findsOneWidget);
     expect(find.textContaining('1 abono'), findsOneWidget);
-    expect(find.text('Fecha de pago total'), findsOneWidget);
-    expect(find.text('Fecha de cancelación'), findsNothing);
+    expect(find.text('Fecha de cancelación'), findsOneWidget);
   });
 
   testWidgets('muestra No disponible cuando falta la fecha semántica del abono',
@@ -195,5 +194,21 @@ void main() {
       ),
     ));
     expect(find.text('Fecha: No disponible'), findsOneWidget);
+  });
+  testWidgets('usa la fecha del abono canonico que completa el total',
+      (tester) async {
+    final invoice = _invoice(total: 25.67, payments: [
+      Abono(valor: 5, numeroRecibo: 1)..fecha = DateTime(2026, 12, 19),
+      Abono(valor: 5, numeroRecibo: 2)..fecha = DateTime(2026, 12, 1),
+      Abono(valor: 15.67, numeroRecibo: 3)..fecha = DateTime(2026, 12, 2),
+    ]);
+    await tester.pumpWidget(MaterialApp(
+      home: SingleChildScrollView(
+        child: PaymentReceiptWidget(data: PaymentReceiptData(invoice: invoice)),
+      ),
+    ));
+
+    expect(find.text('Fecha de cancelación'), findsOneWidget);
+    expect(find.text('02/12/2026'), findsWidgets);
   });
 }

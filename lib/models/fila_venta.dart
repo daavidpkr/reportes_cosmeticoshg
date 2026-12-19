@@ -47,6 +47,13 @@ String? validarValorAbono(String valor) {
   return null;
 }
 
+/// Ecuador has no daylight-saving changes; payment dates are calendar dates,
+/// so keep the application default independent from the device time zone.
+DateTime fechaActualEcuador() {
+  final ecuador = DateTime.now().toUtc().subtract(const Duration(hours: 5));
+  return DateTime(ecuador.year, ecuador.month, ecuador.day);
+}
+
 class Abono {
   Abono({
     this.valor = 0,

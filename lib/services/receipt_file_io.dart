@@ -6,7 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'diagnostic_logger.dart';
 
-Future<void> shareReceiptWithTemporaryFile(
+Future<ShareResultStatus> shareReceiptWithTemporaryFile(
   Uint8List bytes,
   String fileName,
   String reference,
@@ -15,10 +15,11 @@ Future<void> shareReceiptWithTemporaryFile(
   final file = File('${directory.path}${Platform.pathSeparator}$fileName');
   await file.writeAsBytes(bytes, flush: true);
   try {
-    await SharePlus.instance.share(ShareParams(
+    final result = await SharePlus.instance.share(ShareParams(
       files: [XFile(file.path, name: fileName, mimeType: 'image/png')],
       subject: 'Comprobante de pago $reference',
     ));
+    return result.status;
   } finally {
     try {
       if (await file.exists()) await file.delete();

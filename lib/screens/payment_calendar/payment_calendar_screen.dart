@@ -457,6 +457,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
       availableBalance: entry.balance,
       initialPayment: Abono(),
       fullPaymentEnabled: true,
+      defaultDateToToday: true,
       invoiceLabel:
           'Factura ${entry.invoiceNumber.isEmpty ? entry.facturaId : entry.invoiceNumber}\n'
           '${entry.cliente}\nSaldo pendiente: \$${entry.balance.toStringAsFixed(2)}',
@@ -465,6 +466,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     await _savePayment(entry, result.payment!.valor,
         comment: result.payment!.comentario,
         receipt: result.payment!.numeroRecibo,
+        paymentDate: result.payment!.fecha,
         payInFull: (result.payment!.valor - entry.balance).abs() <= .005);
   }
 
@@ -506,9 +508,15 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   }
 
   Future<void> _savePayment(PaymentCalendarEntry entry, double amount,
-      {String comment = '', int? receipt, bool payInFull = false}) async {
+      {String comment = '',
+      int? receipt,
+      bool payInFull = false,
+      DateTime? paymentDate}) async {
     final saved = await controller.recordPayment(entry, amount,
-        comment: comment, receiptNumber: receipt, payInFull: payInFull);
+        comment: comment,
+        receiptNumber: receipt,
+        payInFull: payInFull,
+        paymentDate: paymentDate);
     if (!mounted) return;
     var refreshed = saved;
     if (saved) {

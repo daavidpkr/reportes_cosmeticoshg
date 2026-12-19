@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../models/payment_calendar_entry.dart';
 import '../../models/payment_calendar_rules.dart';
+import '../../models/fila_venta.dart';
 import '../../services/payment_calendar_repository.dart';
 
 class PaymentCalendarController extends ChangeNotifier {
@@ -97,7 +98,10 @@ class PaymentCalendarController extends ChangeNotifier {
   }
 
   Future<bool> recordPayment(PaymentCalendarEntry entry, double amount,
-      {String comment = '', int? receiptNumber, bool payInFull = false}) async {
+      {String comment = '',
+      int? receiptNumber,
+      bool payInFull = false,
+      DateTime? paymentDate}) async {
     if (repository is! CalendarPaymentDataSource) return false;
     final paymentRepository = repository as CalendarPaymentDataSource;
     try {
@@ -107,6 +111,13 @@ class PaymentCalendarController extends ChangeNotifier {
           comment: comment,
           receiptNumber: receiptNumber,
           payInFull: payInFull);
+      if (paymentRepository is CalendarPaymentDateDataSource) {
+        await (paymentRepository as CalendarPaymentDateDataSource)
+            .persistLatestPaymentDate(
+          entry,
+          paymentDate ?? fechaActualEcuador(),
+        );
+      }
       _cache.clear();
       await load(refresh: true);
       return true;

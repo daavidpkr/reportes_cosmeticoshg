@@ -920,6 +920,7 @@ class _ReporteScreenState extends State<ReporteScreen>
       allowDelete: !nuevo,
       invoiceLabel: factura,
       deleteSemanticLabel: 'Eliminar abono ${indice + 1}',
+      defaultDateToToday: nuevo,
     );
     if (!mounted) return false;
     if (resultado?.action == PaymentEditorAction.delete) {
@@ -1027,8 +1028,9 @@ class _ReporteScreenState extends State<ReporteScreen>
         onReschedule: () => _reprogramarDesdeDetalle(fila),
         onViewCustomerProfile:
             desdePerfilCliente ? null : () => _openCustomerProfile(fila),
-        onShareReceipt: (invoice) =>
-            PaymentReceiptPngService().share(invoice, context),
+        onShareReceipt: (invoice) async {
+          await PaymentReceiptPngService().share(invoice, context);
+        },
         onClosed: () async {
           if (mesReporte != null) await _cargarReportes();
           paymentCalendarRefresh.refresh();

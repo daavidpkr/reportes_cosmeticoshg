@@ -76,6 +76,73 @@ void main() {
         isNotNull);
   });
 
+  testWidgets('comparte sin cerrar el detalle y muestra progreso',
+      (tester) async {
+    final sharing = Completer<void>();
+    late BuildContext context;
+    final paid = _invoice()..abonos.first.valor = 62.50;
+    await tester.pumpWidget(_app(home: Builder(builder: (value) {
+      context = value;
+      return FilledButton(
+        onPressed: () => showInvoiceDetailDialog(
+          context,
+          invoice: paid,
+          loadDetail: (_) async => _snapshot(paid),
+          onShareReceipt: (_) => sharing.future,
+        ),
+        child: const Text('Abrir'),
+      );
+    })));
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('share-payment-receipt')));
+    await tester.tap(find.byKey(const ValueKey('share-payment-receipt')));
+    await tester.pump();
+
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('Generando comprobante...'), findsOneWidget);
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.byKey(const ValueKey('share-payment-receipt')),
+          )
+          .onPressed,
+      isNull,
+    );
+
+    sharing.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+  });
+
+  testWidgets('un error al compartir conserva abierta la factura',
+      (tester) async {
+    late BuildContext context;
+    final paid = _invoice()..abonos.first.valor = 62.50;
+    await tester.pumpWidget(_app(home: Builder(builder: (value) {
+      context = value;
+      return FilledButton(
+        onPressed: () => showInvoiceDetailDialog(
+          context,
+          invoice: paid,
+          loadDetail: (_) async => _snapshot(paid),
+          onShareReceipt: (_) async => throw StateError('temporary failure'),
+        ),
+        child: const Text('Abrir'),
+      );
+    })));
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('share-payment-receipt')));
+    await tester.tap(find.byKey(const ValueKey('share-payment-receipt')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('No se pudo compartir el comprobante.'), findsOneWidget);
+  });
+
   testWidgets('es modal también en Android y conserva margen exterior',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 720));

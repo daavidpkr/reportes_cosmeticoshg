@@ -167,25 +167,48 @@ class PaymentReceiptPngService {
     }
   }
 
-  Future<void> share(FilaVenta invoice, BuildContext context) async {
+  Future<ShareResultStatus?> share(
+      FilaVenta invoice, BuildContext context) async {
     final fallback = PaymentReceiptData(invoice: invoice);
     try {
       final data = await hydrate(invoice);
       final bytes = await render(data.invoice, context, data: data);
       if (kIsWeb) {
         try {
-          await SharePlus.instance.share(ShareParams(
+          final result = await SharePlus.instance.share(ShareParams(
             files: [
               XFile.fromData(bytes, name: data.fileName, mimeType: 'image/png')
             ],
             subject: 'Comprobante de pago ${data.reference}',
           ));
+          if (result.status == ShareResultStatus.dismissed) {
+            await DiagnosticLogger.instance.warning(
+              'Comprobante PNG',
+              'El selector de compartir fue cancelado',
+              code: 'receipt_share_cancelled',
+              context: {'reference': data.reference},
+            );
+          }
+          return result.status;
         } on Object {
           _webDownload(bytes, data.fileName);
+          return null;
         }
-        return;
       }
-      await shareReceiptWithTemporaryFile(bytes, data.fileName, data.reference);
+      final status = await shareReceiptWithTemporaryFile(
+        bytes,
+        data.fileName,
+        data.reference,
+      );
+      if (status == ShareResultStatus.dismissed) {
+        await DiagnosticLogger.instance.warning(
+          'Comprobante PNG',
+          'El selector de compartir fue cancelado',
+          code: 'receipt_share_cancelled',
+          context: {'reference': data.reference},
+        );
+      }
+      return status;
     } catch (error, stackTrace) {
       await DiagnosticLogger.instance.error(
         'Comprobante PNG',
@@ -328,7 +351,7 @@ class PaymentReceiptWidget extends StatelessWidget {
                                     : invoice.numeroFactura),
                             _Field('Fecha de emisión',
                                 _invoiceDate(invoice.fecha)),
-                            _Field('Fecha de pago total',
+                            _Field('Fecha de cancelación',
                                 _fullPaymentDate(invoice, payments)),
                             _Field('Moneda', 'USD — Dólar estadounidense'),
                           ])),

@@ -23,6 +23,11 @@ abstract interface class CalendarPaymentDataSource {
   });
 }
 
+abstract interface class CalendarPaymentDateDataSource {
+  Future<void> persistLatestPaymentDate(
+      PaymentCalendarEntry entry, DateTime paymentDate);
+}
+
 abstract interface class CalendarCustomerDataSource {
   Future<BillingCustomer?> resolveCustomer(String facturaId);
 }
@@ -40,6 +45,7 @@ class PaymentCalendarRepository
     implements
         PaymentCalendarDataSource,
         CalendarPaymentDataSource,
+        CalendarPaymentDateDataSource,
         CalendarCustomerDataSource,
         CalendarInvoiceSchedulingDataSource {
   PaymentCalendarRepository({SupabaseClient? client})
@@ -155,6 +161,36 @@ class PaymentCalendarRepository
     final remaining = (row['remaining_balance'] as num).toDouble();
     await _confirmCanonicalPayment(entry, remaining);
     return remaining;
+  }
+
+  @override
+  Future<void> persistLatestPaymentDate(
+      PaymentCalendarEntry entry, DateTime paymentDate) async {
+    final target = await _client
+        .from('reportes_ventas')
+        .select('nro_fila,mes_reporte,abonos,fechas_abonos')
+        .eq('ref_fact', entry.facturaId)
+        .order('mes_reporte', ascending: true)
+        .order('nro_fila', ascending: true)
+        .limit(1)
+        .maybeSingle();
+    final amounts = target?['abonos'] as List? ?? const [];
+    if (target == null || amounts.isEmpty) {
+      throw StateError('canonical payment row was not found');
+    }
+    final dates = List<Object?>.from(
+      target['fechas_abonos'] as List? ?? const [],
+    );
+    while (dates.length < amounts.length) {
+      dates.add(null);
+    }
+    dates[amounts.length - 1] = paymentDate.toIso8601String().substring(0, 10);
+    await _client.rpc('enterprise_set_report_payment_dates', params: {
+      'p_request_id': newRequestId(),
+      'p_report_name': target['mes_reporte'].toString(),
+      'p_row_number': target['nro_fila'],
+      'p_payment_dates': dates,
+    });
   }
 
   Future<void> _confirmCanonicalPayment(

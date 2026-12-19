@@ -7,6 +7,11 @@ import 'request_id.dart';
 import 'invoice_batch_importer.dart';
 import 'invoice_sequence_checker.dart';
 
+bool _esAbonoCanonico(Abono payment) =>
+    payment.valor != 0 ||
+    payment.numeroRecibo != null ||
+    payment.comentario.trim().isNotEmpty;
+
 Map<String, dynamic> construirParametrosGuardarFila({
   required FilaVenta fila,
   required String mesReporte,
@@ -563,8 +568,11 @@ List<FilaVenta> construirFilasConsolidadas({
     final comentarios = dato['comentarios_abonos'] is List
         ? dato['comentarios_abonos'] as List
         : const [];
+    final fechas = dato['fechas_abonos'] is List
+        ? dato['fechas_abonos'] as List
+        : const [];
     final pagos = List<Abono>.generate(abonos.length, (indice) {
-      return Abono(
+      final pago = Abono(
         valor: (abonos[indice] as num?)?.toDouble() ?? 0,
         numeroRecibo: indice < recibos.length && recibos[indice] != null
             ? int.tryParse(recibos[indice].toString())
@@ -573,6 +581,10 @@ List<FilaVenta> construirFilasConsolidadas({
             ? comentarios[indice]?.toString() ?? ''
             : '',
       );
+      if (indice < fechas.length && fechas[indice] != null) {
+        pago.fecha = DateTime.tryParse(fechas[indice].toString());
+      }
+      return pago;
     });
     while (pagos.length < 2) {
       pagos.add(Abono());
@@ -695,8 +707,13 @@ GlobalInvoiceRow globalInvoiceRowFromJson(Map<String, dynamic> data) {
   final comments = data['comentarios_abonos'] is List
       ? data['comentarios_abonos'] as List
       : const [];
+  final dates = data['fechas_abonos'] is List
+      ? data['fechas_abonos'] as List
+      : (data['payment_dates'] is List
+          ? data['payment_dates'] as List
+          : const []);
   final payments = List<Abono>.generate(amounts.length, (index) {
-    return Abono(
+    final payment = Abono(
       valor: (amounts[index] as num?)?.toDouble() ?? 0,
       numeroRecibo: index < receipts.length && receipts[index] != null
           ? int.tryParse(receipts[index].toString())
@@ -704,6 +721,10 @@ GlobalInvoiceRow globalInvoiceRowFromJson(Map<String, dynamic> data) {
       comentario:
           index < comments.length ? comments[index]?.toString() ?? '' : '',
     );
+    if (index < dates.length && dates[index] != null) {
+      payment.fecha = DateTime.tryParse(dates[index].toString());
+    }
+    return payment;
   });
   while (payments.length < 2) {
     payments.add(Abono());
@@ -781,7 +802,35 @@ class SupabaseReportesService {
     );
     final result = List<Map<String, dynamic>>.from(response as List)
         .map(globalInvoiceRowFromJson)
+        .toList();
+    final references = result
+        .map((item) => item.row.referencia.trim())
+        .where((value) => value.isNotEmpty)
+        .toSet()
         .toList(growable: false);
+    if (references.isNotEmpty) {
+      final dateRows = List<Map<String, dynamic>>.from(await _client
+          .from('reportes_ventas')
+          .select('mes_reporte,nro_fila,ref_fact,fechas_abonos')
+          .inFilter('ref_fact', references));
+      final datesByKey = <String, List?>{
+        for (final row in dateRows)
+          '${row['mes_reporte']}\u0000${row['nro_fila']}\u0000${row['ref_fact']}':
+              row['fechas_abonos'] as List?,
+      };
+      for (final item in result) {
+        final dates = datesByKey[
+            '${item.reportMonth}\u0000${item.row.numero}\u0000${item.row.referencia}'];
+        if (dates == null) continue;
+        for (var index = 0;
+            index < item.row.abonos.length && index < dates.length;
+            index++) {
+          item.row.abonos[index].fecha = dates[index] == null
+              ? null
+              : DateTime.tryParse(dates[index].toString());
+        }
+      }
+    }
     final missing = result
         .where((item) => item.row.customerId?.isNotEmpty != true)
         .map((item) => item.row.referencia.trim())
@@ -870,7 +919,7 @@ class SupabaseReportesService {
             .from('reportes_ventas')
             .select(
               'mes_reporte,nro_fila,ref_fact,vendedor,esmaltes,abonos,'
-              'numeros_recibo,comentarios_abonos',
+              'numeros_recibo,comentarios_abonos,fechas_abonos',
             )
             .order('mes_reporte', ascending: false)
             .order('nro_fila', ascending: false)
@@ -901,7 +950,7 @@ class SupabaseReportesService {
     final rows = List<Map<String, dynamic>>.from(await _client
         .from('reportes_ventas')
         .select('mes_reporte,nro_fila,ref_fact,vendedor,esmaltes,abonos,'
-            'numeros_recibo,comentarios_abonos')
+            'numeros_recibo,comentarios_abonos,fechas_abonos')
         .inFilter('mes_reporte', meses)
         .order('mes_reporte')
         .order('nro_fila'));
@@ -1082,7 +1131,7 @@ class SupabaseReportesService {
     final persisted = await _client
         .from('reportes_ventas')
         .select('ref_fact,vendedor,nro_fila,abonos,numeros_recibo,'
-            'comentarios_abonos')
+            'comentarios_abonos,fechas_abonos')
         .eq('mes_reporte', reportName)
         .inFilter('ref_fact', references)
         .order('nro_fila', ascending: true);
@@ -1092,6 +1141,21 @@ class SupabaseReportesService {
     return (result as num).toInt();
   }
 
+  Future<void> guardarFechasAbonos({
+    required String mesReporte,
+    required int numeroFila,
+    required List<DateTime?> fechas,
+  }) async {
+    await _client.rpc('enterprise_set_report_payment_dates', params: {
+      'p_request_id': newRequestId(),
+      'p_report_name': mesReporte,
+      'p_row_number': numeroFila,
+      'p_payment_dates': fechas
+          .map((date) => date?.toIso8601String().substring(0, 10))
+          .toList(growable: false),
+    });
+  }
+
   Future<FilaVenta> guardarFila(FilaVenta fila, String mesReporte) async {
     final referencia = fila.referencia.trim();
 
@@ -1099,6 +1163,13 @@ class SupabaseReportesService {
     if (referencia.isNotEmpty && date == null) {
       throw const FormatException('Fecha de factura inválida.');
     }
+    final anterior = await _client
+        .from('reportes_ventas')
+        .select('fechas_abonos')
+        .eq('nro_fila', fila.numero)
+        .eq('mes_reporte', mesReporte)
+        .maybeSingle();
+    final fechasAnteriores = anterior?['fechas_abonos'] as List? ?? const [];
     await _client.rpc(
       'enterprise_save_report_row',
       params: construirParametrosGuardarFila(
@@ -1108,21 +1179,46 @@ class SupabaseReportesService {
         invoiceDate: date,
       ),
     );
-    final persistida = await _client
+    var persistida = await _client
         .from('reportes_ventas')
-        .select('abonos,numeros_recibo,comentarios_abonos')
+        .select('abonos,numeros_recibo,comentarios_abonos,fechas_abonos')
         .eq('nro_fila', fila.numero)
         .eq('mes_reporte', mesReporte)
         .single();
     final abonos = persistida['abonos'] as List? ?? const [];
+    final proposedPayments =
+        fila.abonos.where(_esAbonoCanonico).toList(growable: false);
+    final fechasDeseadas = List<DateTime?>.generate(abonos.length, (index) {
+      if (index < proposedPayments.length &&
+          proposedPayments[index].fecha != null) {
+        return proposedPayments[index].fecha;
+      }
+      if (index < fechasAnteriores.length && fechasAnteriores[index] != null) {
+        return DateTime.tryParse(fechasAnteriores[index].toString());
+      }
+      return null;
+    });
+    await guardarFechasAbonos(
+      mesReporte: mesReporte,
+      numeroFila: fila.numero,
+      fechas: fechasDeseadas,
+    );
+    persistida = await _client
+        .from('reportes_ventas')
+        .select('abonos,numeros_recibo,comentarios_abonos,fechas_abonos')
+        .eq('nro_fila', fila.numero)
+        .eq('mes_reporte', mesReporte)
+        .single();
+    final persistedAmounts = persistida['abonos'] as List? ?? const [];
     final recibos = persistida['numeros_recibo'] as List? ?? const [];
     final comentarios = persistida['comentarios_abonos'] as List? ?? const [];
+    final fechas = persistida['fechas_abonos'] as List? ?? const [];
     final confirmada = FilaVenta.fromJson(fila.toJson());
     confirmada.abonos
       ..clear()
-      ..addAll(List<Abono>.generate(abonos.length, (indice) {
-        return Abono(
-          valor: (abonos[indice] as num).toDouble(),
+      ..addAll(List<Abono>.generate(persistedAmounts.length, (indice) {
+        final pago = Abono(
+          valor: (persistedAmounts[indice] as num).toDouble(),
           numeroRecibo: indice < recibos.length && recibos[indice] != null
               ? int.parse(recibos[indice].toString())
               : null,
@@ -1130,6 +1226,10 @@ class SupabaseReportesService {
               ? comentarios[indice]?.toString() ?? ''
               : '',
         );
+        if (indice < fechas.length && fechas[indice] != null) {
+          pago.fecha = DateTime.tryParse(fechas[indice].toString());
+        }
+        return pago;
       }));
     while (confirmada.abonos.length < 2) {
       confirmada.abonos.add(Abono());
@@ -1158,13 +1258,14 @@ class SupabaseReportesService {
         ));
     final persistida = await _client
         .from('reportes_ventas')
-        .select('abonos,numeros_recibo,comentarios_abonos')
+        .select('abonos,numeros_recibo,comentarios_abonos,fechas_abonos')
         .eq('nro_fila', fila.numero)
         .eq('mes_reporte', mesReporte)
         .single();
     final abonos = persistida['abonos'] as List? ?? const [];
     final recibos = persistida['numeros_recibo'] as List? ?? const [];
     final comentarios = persistida['comentarios_abonos'] as List? ?? const [];
+    final fechas = persistida['fechas_abonos'] as List? ?? const [];
     if (abonos.length != canonicalCount - 1 ||
         recibos.length != abonos.length ||
         comentarios.length != abonos.length) {
@@ -1174,7 +1275,7 @@ class SupabaseReportesService {
     confirmada.abonos
       ..clear()
       ..addAll(List<Abono>.generate(abonos.length, (index) {
-        return Abono(
+        final pago = Abono(
           valor: (abonos[index] as num).toDouble(),
           numeroRecibo: index < recibos.length && recibos[index] != null
               ? int.parse(recibos[index].toString())
@@ -1183,6 +1284,10 @@ class SupabaseReportesService {
               ? comentarios[index]?.toString() ?? ''
               : '',
         );
+        if (index < fechas.length && fechas[index] != null) {
+          pago.fecha = DateTime.tryParse(fechas[index].toString());
+        }
+        return pago;
       }));
     while (confirmada.abonos.length < 2) {
       confirmada.abonos.add(Abono());

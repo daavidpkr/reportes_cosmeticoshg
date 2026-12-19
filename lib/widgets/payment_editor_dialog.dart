@@ -27,6 +27,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   bool allowDelete = false,
   String invoiceLabel = '',
   String deleteSemanticLabel = 'Eliminar pago',
+  bool defaultDateToToday = false,
 }) async {
   final amountController = TextEditingController(
     text: initialPayment.valor == 0
@@ -40,6 +41,8 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
     text: initialPayment.comentario,
   );
   final formKey = GlobalKey<FormState>();
+  DateTime? paymentDate = initialPayment.fecha ??
+      (defaultDateToToday ? fechaActualEcuador() : null);
   var fullPayment = initialFullPayment || lockFullPayment;
   if (fullPayment && availableBalance > .005) {
     amountController.text = availableBalance.toStringAsFixed(2);
@@ -170,6 +173,32 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                     ),
                   ),
                   const SizedBox(height: 16),
+                  StatefulBuilder(
+                    builder: (context, updateDate) => SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('payment-date'),
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: paymentDate ?? fechaActualEcuador(),
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime(2100),
+                            helpText: 'Fecha del abono',
+                          );
+                          if (picked != null) {
+                            updateDate(() => paymentDate = DateTime(
+                                picked.year, picked.month, picked.day));
+                          }
+                        },
+                        icon: const Icon(Icons.calendar_month_outlined),
+                        label: Text(paymentDate == null
+                            ? 'Fecha del abono: No disponible'
+                            : 'Fecha del abono: ${_formatDate(paymentDate!)}'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   TextField(
                     key: const ValueKey('payment-comment'),
                     controller: commentController,
@@ -257,6 +286,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                         ? null
                         : int.parse(receiptController.text.trim()),
                     comentario: commentController.text.trim(),
+                    fecha: paymentDate,
                   ),
                 ),
               );
@@ -274,3 +304,6 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   commentController.dispose();
   return result;
 }
+
+String _formatDate(DateTime value) =>
+    '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';

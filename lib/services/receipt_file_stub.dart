@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
-Future<void> shareReceiptWithTemporaryFile(
+import 'package:share_plus/share_plus.dart';
+
+Future<ShareResultStatus> shareReceiptWithTemporaryFile(
   Uint8List bytes,
   String fileName,
   String reference,
