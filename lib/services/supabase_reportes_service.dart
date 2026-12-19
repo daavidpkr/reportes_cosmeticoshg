@@ -32,7 +32,7 @@ Map<String, dynamic> construirParametrosGuardarFila({
     'p_commercial_name': fila.nombreComercial,
     'p_invoice_date': invoiceDate?.toIso8601String().substring(0, 10),
     'p_sale': fila.venta,
-    'p_seller': fila.vendedor,
+    'p_seller': vendedorPersistible(fila.vendedor),
     'p_nail_polish': fila.esmalte,
     'p_payments': payments.map((item) => item.valor).toList(),
     'p_payment_receipts': payments.map((item) => item.numeroRecibo).toList(),

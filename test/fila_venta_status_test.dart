@@ -29,6 +29,8 @@ void main() {
     test('esAnulada normaliza espacios y mayúsculas sin perder prioridad', () {
       expect(esAnulada(vendedor: '  anul  '), isTrue);
       expect(esAnulada(vendedor: ' AnUlAdA '), isTrue);
+      expect(vendedorPersistible(' ANUL '), isEmpty);
+      expect(vendedorPersistible(' 01 '), '01');
       expect(
         esAnulada(operationalStatus: ' CANCELLED ', vendedor: '01 - Ana'),
         isTrue,

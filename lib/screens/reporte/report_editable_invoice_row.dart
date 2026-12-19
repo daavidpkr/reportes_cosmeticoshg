@@ -158,6 +158,52 @@ class ReportEditableInvoiceRow {
       ? SizedBox(
           width: data.geometry.sellerWidth,
           child: Semantics(
+            label: 'Vendedor de factura anulada; ANULADA no es un vendedor',
+            child: DropdownButtonFormField<String>(
+              initialValue: data.seller,
+              isExpanded: true,
+              icon: const SizedBox.shrink(),
+              decoration: const InputDecoration(
+                isDense: true,
+                contentPadding:
+                    EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                const DropdownMenuItem<String>(
+                  value: '',
+                  child: Text('ANULADA'),
+                ),
+                ...data.sellers.map((seller) => DropdownMenuItem<String>(
+                      value: seller.value,
+                      child:
+                          Text(seller.label, overflow: TextOverflow.ellipsis),
+                    )),
+              ],
+              selectedItemBuilder: (_) => [
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('ANULADA'),
+                ),
+                ...data.sellers.map((seller) => Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(seller.selectedLabel, maxLines: 1),
+                      ),
+                    )),
+              ],
+              onChanged: (value) => onSellerChanged(value ?? ''),
+            ),
+          ),
+        )
+      : _legacySellerField();
+
+  Widget _legacySellerField() => data.cancelled
+      ? SizedBox(
+          width: data.geometry.sellerWidth,
+          child: Semantics(
             label: data.seller.trim().isEmpty
                 ? 'Vendedor: No aplica. Las facturas anuladas no requieren vendedor'
                 : 'Vendedor: ${data.seller}. Factura anulada; solo lectura',

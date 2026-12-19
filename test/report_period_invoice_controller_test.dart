@@ -204,5 +204,43 @@ void main() {
       expect(row.cliente, 'Cliente');
       expect(row.venta, 25);
     });
+
+    test('edita vendedor de anulada sin tocar estado ni finanzas', () async {
+      final row = FilaVenta(
+        numero: 8,
+        referencia: '001',
+        vendedor: 'ANULADA',
+        operationalStatus: 'cancelled',
+        venta: 120,
+        esmalte: 4,
+        abonos: [Abono(valor: 20), Abono()],
+      );
+      rows
+        ..clear()
+        ..addAll([row, FilaVenta(numero: 9)]);
+
+      expect(
+        await controller.updateSeller(rows, row, '01', 'Enero 2026'),
+        isTrue,
+      );
+      expect(row.vendedor, '01');
+      expect(row.operationalStatus, 'cancelled');
+      expect(row.venta, 120);
+      expect(row.esmalte, 4);
+      expect(row.totalAbonos, 20);
+
+      expect(
+        await controller.updateSeller(rows, row, 'ANULADA', 'Enero 2026'),
+        isTrue,
+      );
+      expect(row.vendedor, isEmpty);
+      expect(row.operationalStatus, 'cancelled');
+      expect(row.totalAbonos, 20);
+      expect(service.saved, hasLength(2));
+      final reloaded = FilaVenta.fromJson(service.saved.last.toJson());
+      expect(reloaded.vendedor, isEmpty);
+      expect(reloaded.anulada, isTrue);
+      expect(reloaded.totalAbonos, 20);
+    });
   });
 }

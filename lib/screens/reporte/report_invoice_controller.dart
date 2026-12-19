@@ -87,8 +87,12 @@ class ReportInvoiceController {
     String seller,
     String reportName,
   ) {
-    if (row.anulada || esVendedorAnulado(seller)) return Future.value(false);
-    return _updateField(rows, row, reportName, () => row.vendedor = seller);
+    final cancelled = row.anulada;
+    final canonicalSeller = vendedorPersistible(seller);
+    return _updateField(rows, row, reportName, () {
+      row.vendedor = canonicalSeller;
+      if (cancelled) row.operationalStatus = 'cancelled';
+    });
   }
 
   Future<bool> updateNailPolish(

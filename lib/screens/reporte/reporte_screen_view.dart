@@ -466,8 +466,21 @@ extension _ReporteScreenView on _ReporteScreenState {
           cancelled: fila.anulada,
           paid: fila.pagada,
           partialPayment: fila.abonoParcial,
-          seller: fila.vendedorVisible,
+          seller: fila.anulada
+              ? (canonicalSellerCode(fila.vendedor, _vendedores.vendedores) ??
+                  '')
+              : fila.vendedorVisible,
           nailPolish: fila.esmalteVisible,
+          sellers: _vendedores.vendedores
+              .map((seller) => (
+                    value: seller.codigo,
+                    label: seller.etiqueta,
+                    selectedLabel: seller.etiqueta,
+                  ))
+              .toList(growable: false),
+          onSellerChanged: fila.anulada
+              ? (value) => unawaited(_actualizarVendedor(fila, value))
+              : null,
         ),
         onOpenDetail: fila.referencia.trim().isEmpty
             ? null

@@ -17,6 +17,8 @@ class ReportMobileInvoiceCardData {
     this.seller = '',
     this.nailPolish = '',
     this.statusLabel,
+    this.sellers = const [],
+    this.onSellerChanged,
   });
 
   final int number;
@@ -30,6 +32,8 @@ class ReportMobileInvoiceCardData {
   final String seller;
   final String nailPolish;
   final String? statusLabel;
+  final List<({String value, String label, String selectedLabel})> sellers;
+  final ValueChanged<String>? onSellerChanged;
 }
 
 class ReportMobileInvoiceCard extends StatelessWidget {
@@ -121,9 +125,30 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                         ),
                         if (data.cancelled) ...[
                           const SizedBox(height: 6),
-                          Text('Vendedor: ${data.seller}',
-                              style: TextStyle(
-                                  color: context.hg.mutedText, fontSize: 11)),
+                          if (data.onSellerChanged != null)
+                            DropdownButton<String>(
+                              value: data.seller,
+                              isDense: true,
+                              underline: const SizedBox.shrink(),
+                              items: [
+                                const DropdownMenuItem<String>(
+                                  value: '',
+                                  child: Text('Vendedor: ANULADA'),
+                                ),
+                                ...data.sellers
+                                    .map((seller) => DropdownMenuItem<String>(
+                                          value: seller.value,
+                                          child:
+                                              Text('Vendedor: ${seller.label}'),
+                                        )),
+                              ],
+                              onChanged: (value) =>
+                                  data.onSellerChanged!(value ?? ''),
+                            )
+                          else
+                            Text('Vendedor: ${data.seller}',
+                                style: TextStyle(
+                                    color: context.hg.mutedText, fontSize: 11)),
                           Text('Esmalte: ${data.nailPolish}',
                               style: TextStyle(
                                   color: context.hg.mutedText, fontSize: 11)),

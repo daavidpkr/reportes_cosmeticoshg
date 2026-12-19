@@ -9,11 +9,18 @@ bool esVendedorAnulado(String vendedor) {
 
 /// Canonical cancellation predicate for current and historical invoices.
 /// The structured operational status is authoritative when present; legacy
-/// seller markers remain accepted only as a read-only historical signal.
+/// seller markers remain accepted only as a historical cancellation signal.
 bool esAnulada({String? operationalStatus, String? vendedor}) {
   final status = operationalStatus?.trim().toLowerCase();
   if (status == 'cancelled') return true;
   return esVendedorAnulado(vendedor ?? '');
+}
+
+/// Converts the visual cancellation option into the only seller value that
+/// may be persisted. Cancellation itself belongs to operationalStatus.
+String vendedorPersistible(String value) {
+  final limpio = value.trim();
+  return esVendedorAnulado(limpio) ? '' : limpio;
 }
 
 String? validarNumeroRecibo(String valor) {

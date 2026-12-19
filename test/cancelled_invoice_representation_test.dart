@@ -27,7 +27,9 @@ void main() {
         (value: 0.0, receipt: null, comment: ''),
         (value: 0.0, receipt: null, comment: ''),
       ],
-      sellers: const [],
+      sellers: const [
+        (value: '01', label: '01 - Ana', selectedLabel: '01 - Ana'),
+      ],
       geometry: ReportResponsiveLayout.forWidth(1024).table,
       scale: .78,
     );
@@ -55,10 +57,9 @@ void main() {
         ),
       ),
     ));
-    expect(find.text('No aplica'), findsOneWidget);
+    expect(find.text('ANULADA'), findsWidgets);
     expect(find.text('—'), findsOneWidget);
-    expect(find.byType(InputDecorator), findsOneWidget);
-    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
     expect(find.byType(TextFormField), findsNothing);
     expect(find.byType(OutlinedButton), findsNWidgets(2));
     for (final button

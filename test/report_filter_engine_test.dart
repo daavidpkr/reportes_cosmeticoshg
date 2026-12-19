@@ -84,6 +84,16 @@ void main() {
         )),
         isEmpty,
       );
+      expect(
+        numbers(engine.filter(
+          rows: rows,
+          criteria: const ReportFilterCriteria(
+            seller: 'Ana',
+            status: 'anuladas',
+          ),
+        )),
+        [3],
+      );
     });
 
     test('combina vendedor, estado, plazo y filtros de columna', () {
