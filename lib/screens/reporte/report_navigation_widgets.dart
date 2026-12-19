@@ -5,6 +5,7 @@ class ReportDesktopTopBar extends StatelessWidget {
     required this.leading,
     required this.navigation,
     required this.onCalendar,
+    required this.onVerifyInvoices,
     required this.calendarActive,
     required this.onRefresh,
     required this.refreshing,
@@ -17,6 +18,7 @@ class ReportDesktopTopBar extends StatelessWidget {
   final Widget leading;
   final List<Widget> navigation;
   final VoidCallback onCalendar;
+  final VoidCallback onVerifyInvoices;
   final bool calendarActive;
   final VoidCallback? onRefresh;
   final bool refreshing;
@@ -52,6 +54,12 @@ class ReportDesktopTopBar extends StatelessWidget {
               ),
               icon: Icon(Icons.calendar_month_outlined,
                   color: calendarActive ? Colors.white : Colors.white70),
+            ),
+            IconButton(
+              tooltip: 'Verificar facturas',
+              onPressed: onVerifyInvoices,
+              icon:
+                  const Icon(Icons.fact_check_outlined, color: Colors.white70),
             ),
             IconButton(
               tooltip: 'Actualizar datos',

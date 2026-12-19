@@ -329,6 +329,7 @@ extension _ReporteScreenView on _ReporteScreenState {
               () => _navigate(ReportDestination.catalogs)),
         ],
         onCalendar: _abrirRecordatorios,
+        onVerifyInvoices: _verificarFacturas,
         calendarActive: _vistaCalendario,
         onRefresh: _actualizando ? null : _actualizarDesdeSupabase,
         refreshing: _actualizando,
@@ -587,6 +588,7 @@ extension _ReporteScreenView on _ReporteScreenState {
         logoMenu: ReportLogoMenu(
           compact: true,
           destination: _destination,
+          onVerifyInvoices: _verificarFacturas,
           onSelected: (destination) {
             if (destination == ReportDestination.sellers) {
               _gestionarVendedores();

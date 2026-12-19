@@ -5,6 +5,7 @@ import '../models/fila_venta.dart';
 import '../models/billing_customer.dart';
 import 'request_id.dart';
 import 'invoice_batch_importer.dart';
+import 'invoice_sequence_checker.dart';
 
 Map<String, dynamic> construirParametrosGuardarFila({
   required FilaVenta fila,
@@ -562,6 +563,15 @@ class SupabaseReportesService {
       : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
+
+  Future<InvoiceSequenceCheckResult> verificarSecuenciaFacturas() async {
+    final response = await _client.rpc('verify_invoice_sequence');
+    if (response is! Map) {
+      throw const FormatException(
+          'La verificación devolvió una respuesta inválida.');
+    }
+    return invoiceSequenceCheckFromJson(Map<String, dynamic>.from(response));
+  }
 
   Future<InvoiceDetailSnapshot?> obtenerDetalleFactura(
       String canonicalReference) async {

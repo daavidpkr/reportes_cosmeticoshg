@@ -30,6 +30,7 @@ import 'customer_history_screen.dart';
 import 'estadisticas_screen.dart';
 import 'general_search_screen.dart';
 import 'invoice_detail_dialog.dart';
+import 'invoice_sequence_verification_dialog.dart';
 import 'payment_calendar/payment_calendar_screen.dart';
 import 'payment_calendar/dialogs/reschedule_reminder_dialog.dart';
 import 'reporte/report_invoice_table.dart';
@@ -130,12 +131,14 @@ class ReportLogoMenu extends StatelessWidget {
   const ReportLogoMenu({
     required this.destination,
     required this.onSelected,
+    this.onVerifyInvoices,
     this.compact = false,
     super.key,
   });
 
   final ReportDestination destination;
   final ValueChanged<ReportDestination> onSelected;
+  final VoidCallback? onVerifyInvoices;
   final bool compact;
 
   @override
@@ -161,6 +164,16 @@ class ReportLogoMenu extends StatelessWidget {
               title: Text('Vendedores'),
             ),
           ),
+          if (onVerifyInvoices != null) const PopupMenuDivider(),
+          if (onVerifyInvoices != null)
+            PopupMenuItem(
+              onTap: onVerifyInvoices,
+              child: const ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.fact_check_outlined),
+                title: Text('Verificar facturas'),
+              ),
+            ),
           CheckedPopupMenuItem(
             value: ReportDestination.statistics,
             checked: destination == ReportDestination.statistics,
@@ -416,6 +429,24 @@ class _ReporteScreenState extends State<ReporteScreen>
   }
 
   void _abrirRecordatorios() => _navigate(ReportDestination.calendar);
+
+  Future<void> _verificarFacturas() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => InvoiceSequenceVerificationDialog(
+        loader: _supabaseReportes.verificarSecuenciaFacturas,
+        onOpenReport: _abrirReferenciaEnReporte,
+      ),
+    );
+  }
+
+  void _abrirReferenciaEnReporte(String reference) {
+    Navigator.of(context).pop();
+    _filtersController.setQuery(reference);
+    _navigate(ReportDestination.sales);
+    if (mounted) setState(() {});
+    unawaited(_guardarFiltros());
+  }
 
   void _mostrarReporteVentas() => _navigate(ReportDestination.sales);
 
