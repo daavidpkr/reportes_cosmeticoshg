@@ -19,11 +19,24 @@ void main() {
       expect(row.toJson()['vendedor'], 'ANULADA');
     });
 
-    test('texto de vendedor no convierte una fila normal en anulada', () {
+    test('marcador histórico de vendedor convierte la fila en anulada', () {
       final row = FilaVenta(numero: 1, vendedor: 'ANULADA', venta: 100);
 
-      expect(row.anulada, isFalse);
-      expect(row.vendedorVisible, 'ANULADA');
+      expect(row.anulada, isTrue);
+      expect(row.vendedorVisible, 'No aplica');
+    });
+
+    test('esAnulada normaliza espacios y mayúsculas sin perder prioridad', () {
+      expect(esAnulada(vendedor: '  anul  '), isTrue);
+      expect(esAnulada(vendedor: ' AnUlAdA '), isTrue);
+      expect(
+        esAnulada(operationalStatus: ' CANCELLED ', vendedor: '01 - Ana'),
+        isTrue,
+      );
+      expect(
+        esAnulada(operationalStatus: 'normal', vendedor: '01 - Ana'),
+        isFalse,
+      );
     });
 
     test('solo el abono mayor que cero con saldo pendiente es parcial', () {

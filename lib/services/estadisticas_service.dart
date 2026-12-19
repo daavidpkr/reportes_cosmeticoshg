@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/fila_venta.dart';
+
 const nombresMeses = <String>[
   'Enero',
   'Febrero',
@@ -366,7 +368,12 @@ EstadisticasData construirEstadisticas({
     final p = porNombre[fila['mes_reporte']?.toString() ?? ''];
     if (p == null) continue;
     final ref = fila['ref_fact']?.toString().trim() ?? '', f = fm[ref];
-    if (f?['operational_status']?.toString() == 'cancelled') continue;
+    if (esAnulada(
+      operationalStatus: f?['operational_status']?.toString(),
+      vendedor: fila['vendedor']?.toString(),
+    )) {
+      continue;
+    }
     final ab = fila['abonos'];
     final double cobrado = ab is List
         ? ab.fold<double>(0, (s, v) => s + ((v as num?)?.toDouble() ?? 0))

@@ -86,8 +86,10 @@ class ReportInvoiceController {
     FilaVenta row,
     String seller,
     String reportName,
-  ) =>
-      _updateField(rows, row, reportName, () => row.vendedor = seller);
+  ) {
+    if (row.anulada || esVendedorAnulado(seller)) return Future.value(false);
+    return _updateField(rows, row, reportName, () => row.vendedor = seller);
+  }
 
   Future<bool> updateNailPolish(
     List<FilaVenta> rows,

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../models/fila_venta.dart';
 import '../../services/report_filter_preferences.dart';
 import 'report_filter_engine.dart';
 
@@ -42,7 +43,7 @@ class ReportFiltersController extends ChangeNotifier {
   }
 
   void setSeller(String value) {
-    _seller = value;
+    _seller = esVendedorAnulado(value) ? '' : value;
     notifyListeners();
   }
 
@@ -84,9 +85,8 @@ class ReportFiltersController extends ChangeNotifier {
     );
     if (saved == null) return;
 
-    final validSeller = saved.seller.isEmpty ||
-        saved.seller == 'ANULADA' ||
-        validSellers.contains(saved.seller);
+    final validSeller =
+        saved.seller.isEmpty || validSellers.contains(saved.seller);
     _query = saved.query;
     _seller = validSeller ? saved.seller : '';
     _status = saved.status;

@@ -61,6 +61,31 @@ void main() {
       );
     });
 
+    test('anuladas incluye estados actuales e históricos, nunca como vendedor',
+        () {
+      final rows = [
+        row(1, seller: 'ANUL', sale: 100),
+        row(2, seller: 'ANULADA', sale: 200),
+        row(3, seller: 'Ana', status: 'cancelled', sale: 300),
+        row(4, seller: 'Ana', sale: 400),
+      ];
+
+      expect(
+        numbers(engine.filter(
+          rows: rows,
+          criteria: const ReportFilterCriteria(status: 'anuladas'),
+        )),
+        [1, 2, 3],
+      );
+      expect(
+        numbers(engine.filter(
+          rows: rows,
+          criteria: const ReportFilterCriteria(seller: 'ANULADA'),
+        )),
+        isEmpty,
+      );
+    });
+
     test('combina vendedor, estado, plazo y filtros de columna', () {
       final rows = [
         row(1,
@@ -148,15 +173,15 @@ void main() {
       expect(identical(summary.consideredRows, rows), isFalse);
     });
 
-    test('solo operational_status cancelled excluye una factura', () {
+    test('operational_status y marcador histórico excluyen anuladas', () {
       final summary = calculator.calculate([
         row(1, sale: 100, seller: 'ANULADA'),
         row(2, sale: 200, status: 'cancelled', seller: '01 - Ana'),
       ]);
 
-      expect(summary.totalSales, 100);
+      expect(summary.totalSales, 0);
       expect(summary.totalCollections, 0);
-      expect(summary.totalReceivable, 100);
+      expect(summary.totalReceivable, 0);
     });
   });
 }

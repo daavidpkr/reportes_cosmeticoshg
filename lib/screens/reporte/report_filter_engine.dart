@@ -49,9 +49,8 @@ class ReportFilterEngine {
       return terms.any(searchable.contains);
     }).where((item) {
       final row = item.value;
-      if (criteria.seller.isNotEmpty &&
-          !(criteria.seller == criteria.cancelledSellerOption && row.anulada) &&
-          row.vendedor != criteria.seller) {
+      if (esVendedorAnulado(criteria.seller)) return false;
+      if (criteria.seller.isNotEmpty && row.vendedor != criteria.seller) {
         return false;
       }
       if (criteria.paymentTerm == 'sin_establecer' &&

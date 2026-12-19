@@ -7,6 +7,15 @@ bool esVendedorAnulado(String vendedor) {
   return normalizado == 'ANUL' || normalizado == 'ANULADA';
 }
 
+/// Canonical cancellation predicate for current and historical invoices.
+/// The structured operational status is authoritative when present; legacy
+/// seller markers remain accepted only as a read-only historical signal.
+bool esAnulada({String? operationalStatus, String? vendedor}) {
+  final status = operationalStatus?.trim().toLowerCase();
+  if (status == 'cancelled') return true;
+  return esVendedorAnulado(vendedor ?? '');
+}
+
 String? validarNumeroRecibo(String valor) {
   final limpio = valor.trim();
   if (limpio.isEmpty) return null;
@@ -93,7 +102,10 @@ class FilaVenta {
 
   double get totalAbonos => abonos.fold(0, (suma, abono) => suma + abono.valor);
   double get saldo => venta - totalAbonos;
-  bool get anulada => operationalStatus == 'cancelled';
+  bool get anulada => esAnulada(
+        operationalStatus: operationalStatus,
+        vendedor: vendedor,
+      );
   bool get pendienteVerificacion =>
       !anulada && operationalStatus == 'pending_verification';
   String get vendedorVisible {

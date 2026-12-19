@@ -393,9 +393,15 @@ ReportesMensualesResumen calcularReportesMensuales({
   required List<Map<String, dynamic>> filas,
 }) {
   final rowsByReference = <String, Map<String, dynamic>>{};
+  final legacyCancelledReferences = <String>{};
   for (final row in filas) {
     final reference = row['ref_fact']?.toString().trim() ?? '';
-    if (reference.isEmpty) continue;
+    if (reference.isEmpty) {
+      continue;
+    }
+    if (esVendedorAnulado(row['vendedor']?.toString() ?? '')) {
+      legacyCancelledReferences.add(reference);
+    }
     final previous = rowsByReference[reference];
     if (previous == null ||
         _reportPeriodKey(row['mes_reporte']?.toString() ?? '') >
@@ -407,10 +413,16 @@ ReportesMensualesResumen calcularReportesMensuales({
   var totalSales = 0.0;
   var totalReceivable = 0.0;
   for (final invoice in facturas) {
-    if (invoice['operational_status']?.toString() == 'cancelled') continue;
+    final reference = invoice['ref_fact']?.toString().trim() ?? '';
+    if (esAnulada(
+      operationalStatus: invoice['operational_status']?.toString(),
+      vendedor:
+          legacyCancelledReferences.contains(reference) ? 'ANULADA' : null,
+    )) {
+      continue;
+    }
     final date = DateTime.tryParse(invoice['fecha']?.toString() ?? '');
     if (date == null) continue;
-    final reference = invoice['ref_fact']?.toString().trim() ?? '';
     final sale = _money(invoice['venta']);
     final payments = rowsByReference[reference]?['abonos'];
     final paid = payments is List
@@ -487,6 +499,12 @@ List<CobroMensual> calcularCobrosMensuales({
       .map((factura) => factura['ref_fact']?.toString().trim() ?? '')
       .where((reference) => reference.isNotEmpty)
       .toSet();
+  for (final fila in filas) {
+    if (esVendedorAnulado(fila['vendedor']?.toString() ?? '')) {
+      final reference = fila['ref_fact']?.toString().trim() ?? '';
+      if (reference.isNotEmpty) cancelledReferences.add(reference);
+    }
+  }
   final filasUnicas = <String, Map<String, dynamic>>{};
   for (final dato in filas) {
     final nombreReporte = dato['mes_reporte']?.toString() ?? '';

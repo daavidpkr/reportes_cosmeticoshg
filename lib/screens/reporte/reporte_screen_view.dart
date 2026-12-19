@@ -146,10 +146,6 @@ extension _ReporteScreenView on _ReporteScreenState {
           ),
           items: [
             const DropdownMenuItem(value: '', child: Text('Vendedor: Todos')),
-            const DropdownMenuItem(
-              value: _ReporteScreenState._opcionAnulada,
-              child: Text(_ReporteScreenState._opcionAnulada),
-            ),
             ..._vendedores.vendedores.map(
               (v) =>
                   DropdownMenuItem(value: v.etiqueta, child: Text(v.etiqueta)),
@@ -514,10 +510,6 @@ extension _ReporteScreenView on _ReporteScreenState {
         ),
         items: [
           const DropdownMenuItem(value: '', child: Text('Todos')),
-          const DropdownMenuItem(
-            value: _ReporteScreenState._opcionAnulada,
-            child: Text(_ReporteScreenState._opcionAnulada),
-          ),
           ..._vendedores.vendedores.map(
             (v) => DropdownMenuItem(value: v.etiqueta, child: Text(v.etiqueta)),
           ),

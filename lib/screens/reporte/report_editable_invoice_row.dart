@@ -198,14 +198,6 @@ class ReportEditableInvoiceRow {
                     value: seller.value,
                     child: Text(seller.label, overflow: TextOverflow.ellipsis),
                   )),
-              DropdownMenuItem<String>(
-                value: data.cancelledSellerOption,
-                child: Text(data.cancelledSellerOption),
-              ),
-              const DropdownMenuItem<String>(
-                value: 'ANULADA',
-                child: Text('ANULADA'),
-              ),
             ],
             selectedItemBuilder: (_) => [
               ...data.sellers.map((seller) => Align(
@@ -216,14 +208,6 @@ class ReportEditableInvoiceRow {
                       child: Text(seller.selectedLabel, maxLines: 1),
                     ),
                   )),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(data.cancelledSellerOption),
-              ),
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: Text('ANULADA'),
-              ),
             ],
             onChanged: (value) => onSellerChanged(value ?? ''),
           ),

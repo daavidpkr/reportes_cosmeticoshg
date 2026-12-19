@@ -277,7 +277,6 @@ class ReporteScreen extends StatefulWidget {
 class _ReporteScreenState extends State<ReporteScreen>
     with WidgetsBindingObserver {
   static const _opcionAnul = 'ANUL';
-  static const _opcionAnulada = 'ANULADA';
   final _facturas = FacturasStore.instance;
   final _exporter = ReporteExporter();
   late final VendedoresStore _vendedores;
@@ -1417,10 +1416,6 @@ class _ReporteScreenState extends State<ReporteScreen>
                     const DropdownMenuItem<String?>(
                       value: null,
                       child: Text('Todos los vendedores'),
-                    ),
-                    const DropdownMenuItem<String?>(
-                      value: _opcionAnulada,
-                      child: Text(_opcionAnulada),
                     ),
                     ..._vendedores.vendedores.map(
                       (v) => DropdownMenuItem<String?>(

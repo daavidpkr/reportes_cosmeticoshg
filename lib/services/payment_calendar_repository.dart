@@ -77,8 +77,10 @@ class PaymentCalendarRepository
         .from('reportes_ventas')
         .select('vendedor')
         .eq('ref_fact', facturaId.trim());
-    if (List<Map<String, dynamic>>.from(rows)
-        .any((row) => esVendedorAnulado(row['vendedor']?.toString() ?? ''))) {
+    if (List<Map<String, dynamic>>.from(rows).any((row) => esAnulada(
+          operationalStatus: master?['operational_status']?.toString(),
+          vendedor: row['vendedor']?.toString(),
+        ))) {
       throw StateError('Factura anulada: las acciones están bloqueadas');
     }
   }
@@ -186,7 +188,7 @@ class PaymentCalendarRepository
       throw StateError('Factura anulada: las acciones están bloqueadas');
     }
     final paid = reportRows
-        .where((row) => !esVendedorAnulado(row['vendedor']?.toString() ?? ''))
+        .where((row) => !esAnulada(vendedor: row['vendedor']?.toString()))
         .expand((row) => row['abonos'] as List? ?? const [])
         .fold<double>(0, (sum, value) => sum + (value as num).toDouble());
     final sale = (invoice['venta'] as num).toDouble();
