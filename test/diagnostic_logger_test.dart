@@ -16,6 +16,15 @@ void main() {
     await DiagnosticLogger.instance.clear();
   });
 
+  test('expone la versión y build actuales en cada diagnóstico', () async {
+    await DiagnosticLogger.instance.warning('Prueba', 'versión');
+    final entry = DiagnosticLogger.instance.entries.single;
+    expect(entry.appVersion, '2.6.1');
+    expect(entry.build, 35);
+    expect(DiagnosticLogger.instance.exportText(),
+        contains('Versión: 2.6.1 | Build: 35'));
+  });
+
   test('sanitiza secretos y datos personales en el registro exportado',
       () async {
     await DiagnosticLogger.instance.error(

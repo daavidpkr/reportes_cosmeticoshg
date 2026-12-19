@@ -130,13 +130,18 @@ void main() {
         {'anio': 2026, 'mes': 12},
       ],
       facturas: const [
-        {'ref_fact': '000000897', 'fecha': '2026-12-05', 'venta': 262.32},
+        {
+          'ref_fact': '000000897',
+          'fecha': '2026-12-05',
+          'venta': 262.32,
+          'operational_status': 'cancelled',
+        },
         {'ref_fact': '000000898', 'fecha': '2026-12-10', 'venta': 1904.42},
         {
           'ref_fact': '000000899',
-          'fecha': '2026-11-10',
-          'venta': 50,
-          'operational_status': 'cancelled'
+          'fecha': '2026-12-10',
+          'venta': 15.36,
+          'operational_status': 'pending_verification',
         },
       ],
       filas: const [
@@ -155,15 +160,15 @@ void main() {
       ],
     );
 
-    expect(resumen.totalVentas, 2166.74);
-    expect(resumen.totalPorCobrar, 1739.97);
+    expect(resumen.totalVentas, 1919.78);
+    expect(resumen.totalPorCobrar, 1493.01);
     expect(resumen.meses.map((month) => month.nombre), [
       'Noviembre 2026',
       'Diciembre 2026',
     ]);
     expect(resumen.meses[0].valorVentas, 0);
-    expect(resumen.meses[1].valorVentas, 2166.74);
-    expect(resumen.meses[1].valorPorCobrar, 1739.97);
+    expect(resumen.meses[1].valorVentas, 1919.78);
+    expect(resumen.meses[1].valorPorCobrar, 1493.01);
   });
 
   test('una referencia duplicada usa una sola fila de pagos y una sola venta',

@@ -8,9 +8,7 @@ bool androidRuns({
   bool androidRelease = true,
 }) =>
     androidRelease &&
-    (releaseType == 'minor' ||
-        releaseType == 'major' ||
-        mandatory);
+    (releaseType == 'minor' || releaseType == 'major' || mandatory);
 
 void main() {
   final workflow = File('.github/workflows/publish.yml').readAsStringSync();
@@ -28,7 +26,8 @@ void main() {
     expect(workflow, contains('RELEASE_CORRECTION'));
     expect(workflow, contains('Release-Correction'));
     expect(workflow, contains(r'[[ "$current" == "$previous" ]]'));
-    expect(File('pubspec.yaml').readAsStringSync(), contains('version: 2.2.2+27'));
+    expect(
+        File('pubspec.yaml').readAsStringSync(), contains('version: 2.6.1+35'));
   });
 
   test('minor publica Android aunque no sea obligatoria', () {
