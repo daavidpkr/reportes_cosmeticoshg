@@ -120,7 +120,7 @@ const mobileReportNavigationDestinations = <NavigationDestination>[
   ),
 ];
 const mobileReportMenuSectionLabels = <String>[
-  'Cobros mensuales',
+  'Reportes mensuales',
   'Catálogos',
 ];
 

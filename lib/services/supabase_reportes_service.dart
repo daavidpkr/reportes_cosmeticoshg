@@ -305,6 +305,165 @@ class ReportAggregates {
       );
 }
 
+class VentaMensual {
+  const VentaMensual({
+    required this.anio,
+    required this.mes,
+    required this.valorVentas,
+    required this.valorPorCobrar,
+  });
+
+  final int anio;
+  final int mes;
+  final double valorVentas;
+  final double valorPorCobrar;
+
+  String get id => '$anio-${mes.toString().padLeft(2, '0')}';
+  String get nombre => _nombreMes(mes, anio);
+}
+
+class ReportesMensualesResumen {
+  const ReportesMensualesResumen({
+    required this.totalVentas,
+    required this.totalPorCobrar,
+    required this.meses,
+    required this.facturasImplicadas,
+  });
+
+  const ReportesMensualesResumen.empty()
+      : totalVentas = 0,
+        totalPorCobrar = 0,
+        meses = const [],
+        facturasImplicadas = 0;
+
+  final double totalVentas;
+  final double totalPorCobrar;
+  final List<VentaMensual> meses;
+  final int facturasImplicadas;
+
+  factory ReportesMensualesResumen.fromJson(Map<String, dynamic> json) {
+    final rawMonths = json['months'] as List? ?? const [];
+    return ReportesMensualesResumen(
+      totalVentas: _money(json['total_sales']),
+      totalPorCobrar: _money(json['total_receivable']),
+      facturasImplicadas: (json['invoice_count'] as num?)?.toInt() ?? 0,
+      meses: rawMonths.whereType<Map>().map((month) {
+        final row = Map<String, dynamic>.from(month);
+        return VentaMensual(
+          anio: (row['year'] as num).toInt(),
+          mes: (row['month'] as num).toInt(),
+          valorVentas: _money(row['sales']),
+          valorPorCobrar: _money(row['receivable']),
+        );
+      }).toList(growable: false),
+    );
+  }
+}
+
+double _money(Object? value) {
+  final amount = (value as num?)?.toDouble() ?? 0;
+  return (amount * 100).roundToDouble() / 100;
+}
+
+String _nombreMes(int mes, int anio) => '${const [
+      'Enero',
+      'Febrero',
+      'Marzo',
+      'Abril',
+      'Mayo',
+      'Junio',
+      'Julio',
+      'Agosto',
+      'Septiembre',
+      'Octubre',
+      'Noviembre',
+      'Diciembre',
+    ][mes - 1]} $anio';
+
+ReportesMensualesResumen calcularReportesMensuales({
+  required List<Map<String, dynamic>> meses,
+  required List<Map<String, dynamic>> facturas,
+  required List<Map<String, dynamic>> filas,
+}) {
+  final rowsByReference = <String, Map<String, dynamic>>{};
+  for (final row in filas) {
+    final reference = row['ref_fact']?.toString().trim() ?? '';
+    if (reference.isEmpty) continue;
+    final previous = rowsByReference[reference];
+    if (previous == null ||
+        _reportPeriodKey(row['mes_reporte']?.toString() ?? '') >
+            _reportPeriodKey(previous['mes_reporte']?.toString() ?? '')) {
+      rowsByReference[reference] = row;
+    }
+  }
+  final grouped = <String, List<double>>{};
+  var totalSales = 0.0;
+  var totalReceivable = 0.0;
+  for (final invoice in facturas) {
+    if (invoice['operational_status']?.toString() == 'cancelled') continue;
+    final date = DateTime.tryParse(invoice['fecha']?.toString() ?? '');
+    if (date == null) continue;
+    final reference = invoice['ref_fact']?.toString().trim() ?? '';
+    final sale = _money(invoice['venta']);
+    final payments = rowsByReference[reference]?['abonos'];
+    final paid = payments is List
+        ? payments.fold<double>(0, (sum, item) => sum + _money(item))
+        : 0;
+    final balance = (sale - paid).clamp(0, double.infinity).toDouble();
+    final key = '${date.year}-${date.month.toString().padLeft(2, '0')}';
+    final values = grouped.putIfAbsent(key, () => [0, 0]);
+    values[0] += sale;
+    values[1] += balance;
+    totalSales += sale;
+    totalReceivable += balance;
+  }
+  final keys = <String>{
+    ...meses.map((m) =>
+        '${(m['anio'] as num).toInt()}-${(m['mes'] as num).toInt().toString().padLeft(2, '0')}'),
+    ...grouped.keys,
+  }.toList()
+    ..sort();
+  return ReportesMensualesResumen(
+    totalVentas: _money(totalSales),
+    totalPorCobrar: _money(totalReceivable),
+    facturasImplicadas: facturas.length,
+    meses: keys.map((key) {
+      final parts = key.split('-');
+      final year = int.parse(parts[0]);
+      final month = int.parse(parts[1]);
+      final values = grouped[key] ?? const [0.0, 0.0];
+      return VentaMensual(
+        anio: year,
+        mes: month,
+        valorVentas: _money(values[0]),
+        valorPorCobrar: _money(values[1]),
+      );
+    }).toList(growable: false),
+  );
+}
+
+int _reportPeriodKey(String value) {
+  final parts = value.trim().split(RegExp(r'\s+'));
+  if (parts.length != 2) return 0;
+  const months = <String, int>{
+    'enero': 1,
+    'febrero': 2,
+    'marzo': 3,
+    'abril': 4,
+    'mayo': 5,
+    'junio': 6,
+    'julio': 7,
+    'agosto': 8,
+    'septiembre': 9,
+    'octubre': 10,
+    'noviembre': 11,
+    'diciembre': 12,
+  };
+  final month = months[parts[0].toLowerCase()];
+  final year = int.tryParse(parts[1]);
+  return month == null || year == null ? 0 : year * 100 + month;
+}
+
 List<CobroMensual> calcularCobrosMensuales({
   required List<Map<String, dynamic>> reportes,
   required List<Map<String, dynamic>> filas,
@@ -639,6 +798,13 @@ class SupabaseReportesService {
   Future<ReportAggregates> obtenerAgregadosReportes() async {
     final response = await _client.rpc('enterprise_report_aggregates');
     return ReportAggregates.fromJson(
+      Map<String, dynamic>.from(response as Map),
+    );
+  }
+
+  Future<ReportesMensualesResumen> obtenerReportesMensualesResumen() async {
+    final response = await _client.rpc('enterprise_monthly_report_aggregates');
+    return ReportesMensualesResumen.fromJson(
       Map<String, dynamic>.from(response as Map),
     );
   }

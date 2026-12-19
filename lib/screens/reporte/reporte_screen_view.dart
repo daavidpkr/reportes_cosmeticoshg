@@ -322,7 +322,7 @@ extension _ReporteScreenView on _ReporteScreenState {
               _mostrarReporteVentas),
           _pestana('Búsqueda general', _vistaBusquedaGeneral,
               () => _navigate(ReportDestination.globalSearch)),
-          _pestana('Reporte de Cobros Mensuales', _vistaCobrosMensuales,
+          _pestana('Reportes mensuales', _vistaCobrosMensuales,
               () => _navigate(ReportDestination.monthlyCollections)),
           _pestana('Clientes', _vistaClientes, _mostrarClientes),
           _pestana('Catálogos', _vistaCatalogos,

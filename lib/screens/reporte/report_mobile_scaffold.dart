@@ -118,7 +118,7 @@ class ReportMobileScaffold extends StatelessWidget {
                     checked: collectionsActive,
                     child: const ListTile(
                       leading: Icon(Icons.payments_outlined),
-                      title: Text('Cobros mensuales'),
+                      title: Text('Reportes mensuales'),
                     ),
                   ),
                   CheckedPopupMenuItem(

@@ -77,7 +77,7 @@ void main() {
     await tester.tap(find.byTooltip('Abrir menú'));
     await tester.pumpAndSettle();
     expect(find.text('Updates'), findsOneWidget);
-    expect(find.text('Cobros mensuales'), findsOneWidget);
+    expect(find.text('Reportes mensuales'), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
   });
 
