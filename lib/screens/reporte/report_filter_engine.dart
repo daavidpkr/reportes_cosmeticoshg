@@ -50,7 +50,9 @@ class ReportFilterEngine {
     }).where((item) {
       final row = item.value;
       if (esVendedorAnulado(criteria.seller)) return false;
-      if (criteria.seller.isNotEmpty && row.vendedor != criteria.seller) {
+      if (criteria.seller.isNotEmpty &&
+          row.vendedor.trim().toUpperCase() !=
+              criteria.seller.trim().toUpperCase()) {
         return false;
       }
       if (criteria.paymentTerm == 'sin_establecer' &&

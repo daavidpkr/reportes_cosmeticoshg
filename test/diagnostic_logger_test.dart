@@ -19,10 +19,10 @@ void main() {
   test('expone la versión y build actuales en cada diagnóstico', () async {
     await DiagnosticLogger.instance.warning('Prueba', 'versión');
     final entry = DiagnosticLogger.instance.entries.single;
-    expect(entry.appVersion, '2.6.5');
-    expect(entry.build, 38);
+    expect(entry.appVersion, '2.6.6');
+    expect(entry.build, 40);
     expect(DiagnosticLogger.instance.exportText(),
-        contains('Versión: 2.6.5 | Build: 39'));
+        contains('Versión: 2.6.6 | Build: 40'));
   });
 
   test('sanitiza secretos y datos personales en el registro exportado',

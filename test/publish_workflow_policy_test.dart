@@ -27,7 +27,7 @@ void main() {
     expect(workflow, contains('Release-Correction'));
     expect(workflow, contains(r'[[ "$current" == "$previous" ]]'));
     expect(
-        File('pubspec.yaml').readAsStringSync(), contains('version: 2.6.5+39'));
+        File('pubspec.yaml').readAsStringSync(), contains('version: 2.6.6+40'));
   });
 
   test('minor publica Android aunque no sea obligatoria', () {

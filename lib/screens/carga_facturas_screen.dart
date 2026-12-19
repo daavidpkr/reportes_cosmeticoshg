@@ -256,7 +256,7 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
     if (value == _vendedorAnulacion && invoice.pago != null) {
       final remove = await _confirmarQuitarPagos(
         'La factura ${invoice.factura.secuencial} está marcada como pagada. '
-        'Para asignar ANUL se quitará el pago.',
+        'Para asignar ANULADA se quitará el pago.',
       );
       if (!remove || !mounted) return;
       invoice.pago = null;
@@ -588,7 +588,7 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                 const Padding(
                     padding: EdgeInsets.all(12),
                     child: Text(
-                        'No hay vendedores disponibles en el catálogo sincronizado; ANUL sigue disponible.')),
+                        'No hay vendedores disponibles en el catálogo sincronizado; ANULADA sigue disponible.')),
               if (widget.review.invoices.any((item) => item.customerAmbiguous))
                 Padding(
                     padding: const EdgeInsets.all(12),

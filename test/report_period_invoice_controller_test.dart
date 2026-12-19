@@ -102,8 +102,17 @@ class FakeInvoiceService implements ReportInvoiceService {
 }
 
 class FakeSellerSource implements ReportSellerSource {
+  FakeSellerSource([
+    this._sellers = const [
+      Vendedor(codigo: '01', nombre: 'Ana'),
+      Vendedor(codigo: '008', nombre: 'Esteban Tamayo'),
+    ],
+  ]);
+
+  final List<Vendedor> _sellers;
+
   @override
-  List<Vendedor> get sellers => const [];
+  List<Vendedor> get sellers => _sellers;
 }
 
 void main() {
@@ -230,13 +239,27 @@ void main() {
       expect(row.totalAbonos, 20);
 
       expect(
+        await controller.updateSeller(
+          rows,
+          row,
+          '008 - Esteban Tamayo',
+          'Enero 2026',
+        ),
+        isTrue,
+      );
+      expect(row.vendedor, '008');
+      expect(row.operationalStatus, 'cancelled');
+      expect(service.saved[1].vendedor, '008');
+
+      expect(
         await controller.updateSeller(rows, row, 'ANULADA', 'Enero 2026'),
         isTrue,
       );
       expect(row.vendedor, isEmpty);
       expect(row.operationalStatus, 'cancelled');
       expect(row.totalAbonos, 20);
-      expect(service.saved, hasLength(2));
+      expect(service.saved, hasLength(3));
+      expect(service.saved.last.vendedor, isEmpty);
       final reloaded = FilaVenta.fromJson(service.saved.last.toJson());
       expect(reloaded.vendedor, isEmpty);
       expect(reloaded.anulada, isTrue);

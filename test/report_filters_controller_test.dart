@@ -18,10 +18,10 @@ void main() {
     await saved.restore(
       userId: 'user-a',
       organizationId: 'org-a',
-      validSellers: const ['Ana'],
+      validSellers: const ['008'],
     );
     saved.setQuery('cliente');
-    saved.setSeller('Ana');
+    saved.setSeller('008');
     saved.setStatus('pendientes');
     saved.setPaymentTerm('30');
     saved.setColumnFilter('cliente', 'acme');
@@ -32,11 +32,11 @@ void main() {
     await restored.restore(
       userId: 'user-a',
       organizationId: 'org-a',
-      validSellers: const ['Ana'],
+      validSellers: const ['008'],
     );
 
     expect(restored.query, 'cliente');
-    expect(restored.seller, 'Ana');
+    expect(restored.seller, '008');
     expect(restored.status, 'pendientes');
     expect(restored.paymentTerm, '30');
     expect(restored.columnFilters, {'cliente': 'acme'});
@@ -49,7 +49,7 @@ void main() {
     await isolated.restore(
       userId: 'user-b',
       organizationId: 'org-a',
-      validSellers: const ['Ana'],
+      validSellers: const ['008'],
     );
     expect(isolated.query, isEmpty);
 

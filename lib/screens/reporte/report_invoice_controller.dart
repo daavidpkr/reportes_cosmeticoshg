@@ -88,7 +88,10 @@ class ReportInvoiceController {
     String reportName,
   ) {
     final cancelled = row.anulada;
-    final canonicalSeller = vendedorPersistible(seller);
+    final canonicalSeller = canonicalSellerCode(seller, sellers.sellers) ??
+        (seller.trim().isEmpty || sellers.sellers.isNotEmpty
+            ? ''
+            : vendedorPersistible(seller));
     return _updateField(rows, row, reportName, () {
       row.vendedor = canonicalSeller;
       if (cancelled) row.operationalStatus = 'cancelled';

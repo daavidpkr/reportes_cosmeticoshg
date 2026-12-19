@@ -565,6 +565,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   void _activarReporte(ReporteMensual reporte, {bool guardar = true}) {
     unawaited(_periodController.activate(reporte, persist: false));
     _filas = reporte.filas;
+    _normalizarVendedores();
     _normalizarFilas();
     _facturas
       ..mesPermitido = reporte.mes
@@ -613,8 +614,10 @@ class _ReporteScreenState extends State<ReporteScreen>
         () => FilaVenta(numero: numero),
       );
       final referenciaNube = dato['ref_fact']?.toString().trim() ?? '';
+      final rawSeller = dato['vendedor']?.toString() ?? '';
       fila
-        ..vendedor = dato['vendedor']?.toString() ?? ''
+        ..vendedor = canonicalSellerCode(rawSeller, _vendedores.vendedores) ??
+            vendedorPersistible(rawSeller)
         ..esmalte = (dato['esmaltes'] as num?)?.toInt() ?? 0;
       // Legacy rows can have an empty ref_fact even though the locally
       // imported report still has the reference (most visibly, row 1).
@@ -834,6 +837,15 @@ class _ReporteScreenState extends State<ReporteScreen>
   void _normalizarFilas() {
     _filas = _invoiceController.normalizeRows(_filas);
     _reportes.activo.filas = _filas;
+  }
+
+  void _normalizarVendedores() {
+    for (final fila in _filas) {
+      final raw = fila.vendedor.trim();
+      if (raw.isEmpty) continue;
+      fila.vendedor = canonicalSellerCode(raw, _vendedores.vendedores) ??
+          vendedorPersistible(raw);
+    }
   }
 
   void _asegurarFilaVacia() {

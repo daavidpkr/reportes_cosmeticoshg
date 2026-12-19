@@ -100,13 +100,13 @@ void main() {
       final rows = [
         row(1,
             reference: '100',
-            seller: 'Ana',
+            seller: '008',
             sale: 100,
             payments: [Abono(valor: 100)],
             paymentTerm: 30),
         row(2,
             reference: '200',
-            seller: 'Ana',
+            seller: '008',
             sale: 100,
             payments: [Abono(valor: 20)],
             paymentTerm: 30),
@@ -117,7 +117,7 @@ void main() {
         numbers(engine.filter(
           rows: rows,
           criteria: const ReportFilterCriteria(
-            seller: 'Ana',
+            seller: '008',
             status: 'pendientes',
             paymentTerm: '30',
             columnFilters: {'referencia': '200'},
@@ -125,6 +125,36 @@ void main() {
         )),
         [2],
       );
+    });
+
+    test('filtra por código aunque la fila tenga espacios y combina búsqueda',
+        () {
+      final rows = [
+        row(1,
+            reference: 'FAC-008-A',
+            seller: ' 008 ',
+            paymentTerm: 30,
+            sale: 100),
+        row(2,
+            reference: 'FAC-008-B', seller: '009', paymentTerm: 30, sale: 200),
+        row(3,
+            reference: 'FAC-008-C', seller: '008', paymentTerm: 15, sale: 300),
+      ];
+
+      expect(
+        numbers(engine.filter(
+          rows: rows,
+          criteria: const ReportFilterCriteria(
+            seller: '008',
+            query: '008-C',
+            paymentTerm: '15',
+          ),
+        )),
+        [3],
+      );
+      final summary = calculator.calculate(rows);
+      expect(summary.totalSales, 600);
+      expect(rows.map((item) => item.vendedor), [' 008 ', '009', '008']);
     });
 
     test('ordena referencias ascendente y descendente sin perder filas vacías',
