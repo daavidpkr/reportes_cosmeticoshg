@@ -10,6 +10,7 @@ enum ReportDestination {
   calendar,
   invoiceImport,
   catalogs,
+  diagnostics,
 }
 
 int? mobileNavigationIndex(ReportDestination destination) =>

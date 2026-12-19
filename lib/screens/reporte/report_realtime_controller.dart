@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../services/supabase_reportes_service.dart';
+import '../../services/diagnostic_logger.dart';
 
 abstract class ReportRealtimeService {
   Future<List<Map<String, dynamic>>> fetchRows(String reportName);
@@ -79,6 +80,8 @@ class ReportRealtimeController extends ChangeNotifier {
       _acceptRows(generation, target, rows);
       await listen(target);
     } catch (error) {
+      await DiagnosticLogger.instance
+          .error('Realtime', 'No se pudo reconectar el reporte', error: error);
       if (_valid(generation, target)) _acceptError(generation, target, error);
     }
   }
@@ -125,6 +128,9 @@ class ReportRealtimeController extends ChangeNotifier {
     Object error,
   ) {
     if (!_valid(generation, target)) return;
+    if (error.toString().contains('1000')) return;
+    unawaited(DiagnosticLogger.instance
+        .error('Realtime', 'Conexión Realtime interrumpida', error: error));
     _error = error;
     onError?.call(error);
     notifyListeners();

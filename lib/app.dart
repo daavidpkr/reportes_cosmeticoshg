@@ -13,6 +13,7 @@ import 'services/firebase_messaging_service.dart';
 import 'services/notification_open_request.dart';
 import 'theme/hg_theme.dart';
 import 'widgets/android_update_gate.dart';
+import 'services/diagnostic_logger.dart';
 
 class CosmeticosHGApp extends StatefulWidget {
   const CosmeticosHGApp({super.key});
@@ -45,6 +46,7 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
     super.initState();
     // Supabase restaura automáticamente la sesión guardada al inicializarse.
     _sesionIniciada = _auth.currentSession != null;
+    unawaited(_updateDiagnosticScope(_auth.currentUser));
     _deviceCoordinator =
         FcmDeviceCoordinator(repository: FcmDeviceRepository());
     FirebaseMessagingService.instance.initialize(
@@ -57,6 +59,7 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
     }
     _authSubscription = _auth.onAuthStateChange.listen((estado) {
       if (estado.session != null) {
+        unawaited(_updateDiagnosticScope(estado.session?.user));
         unawaited(_deviceCoordinator.onSignedIn());
         unawaited(FirebaseMessagingService.instance.refreshToken());
       }
@@ -65,6 +68,15 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
       }
     });
     _cargarTema();
+  }
+
+  Future<void> _updateDiagnosticScope(User? user) async {
+    await DiagnosticLogger.instance.setScope(
+      userId: user?.id,
+      organizationId: user?.userMetadata?['organization_id']?.toString() ??
+          user?.appMetadata['organization_id']?.toString(),
+    );
+    unawaited(DiagnosticLogger.instance.info('Inicio', 'Aplicación iniciada'));
   }
 
   @override

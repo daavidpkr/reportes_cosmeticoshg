@@ -56,12 +56,14 @@ import 'reporte/report_additional_payments_dialog.dart';
 import 'reporte/report_editable_invoice_row.dart';
 import 'payment_reminders_screen.dart';
 import 'updates_screen.dart';
+import 'diagnostic_logs_screen.dart';
 
 export 'reporte/report_navigation_controller.dart';
 import 'reporte/report_responsive_layout.dart';
 import 'reporte/report_summary_cards.dart';
 import 'reporte/report_table_section.dart';
 import 'vendedores_screen.dart';
+import '../services/diagnostic_logger.dart';
 
 export 'reporte/report_responsive_layout.dart';
 
@@ -125,6 +127,7 @@ const mobileReportMenuSectionLabels = <String>[
 const logoReportMenuLabels = <String>[
   'Vendedores',
   'Estadísticas',
+  'Logs y diagnóstico',
 ];
 
 class ReportLogoMenu extends StatelessWidget {
@@ -181,6 +184,15 @@ class ReportLogoMenu extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.insights_outlined),
               title: Text('Estadísticas'),
+            ),
+          ),
+          CheckedPopupMenuItem(
+            value: ReportDestination.diagnostics,
+            checked: destination == ReportDestination.diagnostics,
+            child: const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.bug_report_outlined),
+              title: Text('Logs y diagnóstico'),
             ),
           ),
         ],
@@ -317,6 +329,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   bool get _vistaBusquedaGeneral =>
       _destination == ReportDestination.globalSearch;
   bool get _vistaCatalogos => _destination == ReportDestination.catalogs;
+  bool get _vistaDiagnostico => _destination == ReportDestination.diagnostics;
   bool get _esAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -581,7 +594,11 @@ class _ReporteScreenState extends State<ReporteScreen>
     _aplicarFilasRealtime(datos, _reportes.activo);
   }
 
-  void _onRealtimeError(Object error) => _mostrarErrorRealtime(error);
+  void _onRealtimeError(Object error) {
+    unawaited(DiagnosticLogger.instance
+        .error('Realtime', 'Error de suscripción', error: error));
+    _mostrarErrorRealtime(error);
+  }
 
   void _aplicarFilasRealtime(
     List<Map<String, dynamic>> datos,
@@ -1825,91 +1842,95 @@ class _ReporteScreenState extends State<ReporteScreen>
         children: [
           _barraSuperior(),
           Expanded(
-            child: _vistaCatalogos
-                ? const CatalogsScreen()
-                : _vistaCalendario
-                    ? PaymentCalendarView(
-                        key: ValueKey(widget.calendarRequestId),
-                        initialMonth: widget.initialCalendarDate,
-                        initialDate: widget.initialCalendarDate,
-                        onPaymentPersisted: _actualizarConsumidoresDeAbonos,
-                        onOpenInvoiceDetail: _abrirDetalleDesdePerfil)
-                    : _vistaCargaFacturas
-                        ? CargaFacturasView(
-                            key: ValueKey(_reportes.activo.id),
-                            mes: _reportes.activo.mes,
-                            anio: _reportes.activo.anio,
-                            onVolver: _goBack,
-                            onFacturasGuardadas: _actualizarDesdeSupabase,
-                            vendedores: _vendedores.vendedores,
-                          )
-                        : _vistaClientes
-                            ? ClientesScreen(
-                                onToggleTheme: widget.onCambiarTema,
-                                onOpenInvoiceDetail: _abrirDetalleDesdePerfil)
-                            : _vistaBusquedaGeneral
-                                ? _busquedaGeneral()
-                                : _vistaVendedores
-                                    ? VendedoresContent(store: _vendedores)
-                                    : _vistaEstadisticas
-                                        ? const EstadisticasScreen()
-                                        : _vistaCobrosMensuales
-                                            ? CobrosMensualesView(
-                                                key: ValueKey(
-                                                    _versionCobrosMensuales),
-                                              )
-                                            : ReportDesktopContent(
-                                                header: _encabezadoPagina,
-                                                summary: (layout) =>
-                                                    _mostrarResumen
-                                                        ? _tarjetasResumen(
-                                                            layout)
-                                                        : const SizedBox
-                                                            .shrink(),
-                                                filters: (layout) =>
-                                                    ReportDesktopFilters(
-                                                  layout: layout,
-                                                  search:
-                                                      _campoBusquedaRedisenado(),
-                                                  seller:
-                                                      _filtroVendedorRedisenado(),
-                                                  status:
-                                                      _filtroEstadoRedisenado(),
-                                                  paymentTerm:
-                                                      _filtroPlazoWidget(
-                                                          compact: true),
-                                                  clear: _botonBarra(
-                                                      Icons
-                                                          .filter_alt_off_outlined,
-                                                      'Limpiar filtros',
-                                                      _limpiarFiltros),
-                                                  deleteCustomer: _botonBarra(
-                                                      Icons
-                                                          .person_remove_outlined,
-                                                      'Eliminar cliente',
-                                                      _eliminarReporteCliente),
-                                                  download: FilledButton.icon(
-                                                    onPressed: _guardar,
-                                                    icon: const Icon(
-                                                        Icons.download,
-                                                        size: 18),
-                                                    label: const Text(
-                                                        'Descargar PDF'),
+            child: _vistaDiagnostico
+                ? const DiagnosticLogsScreen()
+                : _vistaCatalogos
+                    ? const CatalogsScreen()
+                    : _vistaCalendario
+                        ? PaymentCalendarView(
+                            key: ValueKey(widget.calendarRequestId),
+                            initialMonth: widget.initialCalendarDate,
+                            initialDate: widget.initialCalendarDate,
+                            onPaymentPersisted: _actualizarConsumidoresDeAbonos,
+                            onOpenInvoiceDetail: _abrirDetalleDesdePerfil)
+                        : _vistaCargaFacturas
+                            ? CargaFacturasView(
+                                key: ValueKey(_reportes.activo.id),
+                                mes: _reportes.activo.mes,
+                                anio: _reportes.activo.anio,
+                                onVolver: _goBack,
+                                onFacturasGuardadas: _actualizarDesdeSupabase,
+                                vendedores: _vendedores.vendedores,
+                              )
+                            : _vistaClientes
+                                ? ClientesScreen(
+                                    onToggleTheme: widget.onCambiarTema,
+                                    onOpenInvoiceDetail:
+                                        _abrirDetalleDesdePerfil)
+                                : _vistaBusquedaGeneral
+                                    ? _busquedaGeneral()
+                                    : _vistaVendedores
+                                        ? VendedoresContent(store: _vendedores)
+                                        : _vistaEstadisticas
+                                            ? const EstadisticasScreen()
+                                            : _vistaCobrosMensuales
+                                                ? CobrosMensualesView(
+                                                    key: ValueKey(
+                                                        _versionCobrosMensuales),
+                                                  )
+                                                : ReportDesktopContent(
+                                                    header: _encabezadoPagina,
+                                                    summary: (layout) =>
+                                                        _mostrarResumen
+                                                            ? _tarjetasResumen(
+                                                                layout)
+                                                            : const SizedBox
+                                                                .shrink(),
+                                                    filters: (layout) =>
+                                                        ReportDesktopFilters(
+                                                      layout: layout,
+                                                      search:
+                                                          _campoBusquedaRedisenado(),
+                                                      seller:
+                                                          _filtroVendedorRedisenado(),
+                                                      status:
+                                                          _filtroEstadoRedisenado(),
+                                                      paymentTerm:
+                                                          _filtroPlazoWidget(
+                                                              compact: true),
+                                                      clear: _botonBarra(
+                                                          Icons
+                                                              .filter_alt_off_outlined,
+                                                          'Limpiar filtros',
+                                                          _limpiarFiltros),
+                                                      deleteCustomer: _botonBarra(
+                                                          Icons
+                                                              .person_remove_outlined,
+                                                          'Eliminar cliente',
+                                                          _eliminarReporteCliente),
+                                                      download:
+                                                          FilledButton.icon(
+                                                        onPressed: _guardar,
+                                                        icon: const Icon(
+                                                            Icons.download,
+                                                            size: 18),
+                                                        label: const Text(
+                                                            'Descargar PDF'),
+                                                      ),
+                                                      monthlyReport:
+                                                          FilledButton.icon(
+                                                        onPressed:
+                                                            _guardarResumenMensual,
+                                                        icon: const Icon(
+                                                            Icons
+                                                                .analytics_outlined,
+                                                            size: 18),
+                                                        label: const Text(
+                                                            'Generar reporte mensual'),
+                                                      ),
+                                                    ),
+                                                    table: _tarjetaTabla(),
                                                   ),
-                                                  monthlyReport:
-                                                      FilledButton.icon(
-                                                    onPressed:
-                                                        _guardarResumenMensual,
-                                                    icon: const Icon(
-                                                        Icons
-                                                            .analytics_outlined,
-                                                        size: 18),
-                                                    label: const Text(
-                                                        'Generar reporte mensual'),
-                                                  ),
-                                                ),
-                                                table: _tarjetaTabla(),
-                                              ),
           ),
         ],
       ),

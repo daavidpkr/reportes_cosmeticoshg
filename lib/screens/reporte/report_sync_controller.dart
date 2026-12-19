@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../services/reportes_store.dart';
 import '../../services/supabase_reportes_service.dart';
 import '../../services/vendedores_store.dart';
+import '../../services/diagnostic_logger.dart';
 
 abstract class ReportSyncService {
   Future<List<Map<String, dynamic>>> fetchReports();
@@ -113,6 +114,9 @@ class ReportSyncController extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (error) {
+      await DiagnosticLogger.instance.error(
+          'Sincronización', 'No se pudieron actualizar los agregados',
+          error: error);
       if (!_disposed && generation == _generation) {
         _error = error;
         notifyListeners();
@@ -153,6 +157,9 @@ class ReportSyncController extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (error) {
+      await DiagnosticLogger.instance.error(
+          'Sincronización', 'No se pudieron cargar los reportes',
+          error: error);
       if (!_disposed && generation == _generation) {
         _error = error;
         notifyListeners();

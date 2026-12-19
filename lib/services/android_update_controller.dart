@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../models/android_update.dart';
 import 'android_update_service.dart';
+import 'diagnostic_logger.dart';
 
 enum AndroidUpdateStatus {
   idle,
@@ -67,6 +68,9 @@ class AndroidUpdateController extends ChangeNotifier
       manifest = await _service.checkLatest();
       _applyManifest();
     } catch (error) {
+      unawaited(DiagnosticLogger.instance.error(
+          'Actualización Android', 'No se pudo consultar la actualización',
+          error: error));
       final cached = await _service.cachedManifest();
       if (cached != null && installed != null) {
         manifest = cached;
@@ -117,6 +121,9 @@ class AndroidUpdateController extends ChangeNotifier
       await install();
       return;
     } catch (error) {
+      unawaited(DiagnosticLogger.instance.error(
+          'Actualización Android', 'Falló la descarga o validación del APK',
+          error: error));
       if (status == AndroidUpdateStatus.cancelled) return;
       status = AndroidUpdateStatus.error;
       message = _friendlyError(error);
@@ -154,6 +161,9 @@ class AndroidUpdateController extends ChangeNotifier
       notifyListeners();
       await _service.install(path);
     } catch (error) {
+      unawaited(DiagnosticLogger.instance.error(
+          'Actualización Android', 'Falló la instalación del APK',
+          error: error));
       status = AndroidUpdateStatus.error;
       message = _friendlyError(error);
       notifyListeners();

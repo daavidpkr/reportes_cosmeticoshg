@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'web_download_stub.dart'
     if (dart.library.js_interop) 'web_download.dart';
+import 'diagnostic_logger.dart';
 
 class SavedDocument {
   const SavedDocument({required this.name, required this.location});
@@ -43,6 +44,28 @@ class DocumentDownloadService {
   TargetPlatform get _platform => _platformOverride ?? defaultTargetPlatform;
 
   Future<SavedDocument> save({
+    required Uint8List bytes,
+    required String fileName,
+    required String mimeType,
+  }) async {
+    try {
+      return await _save(
+        bytes: bytes,
+        fileName: fileName,
+        mimeType: mimeType,
+      );
+    } catch (error, stackTrace) {
+      await DiagnosticLogger.instance.error(
+        'Exportación',
+        'No se pudo guardar un documento',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  Future<SavedDocument> _save({
     required Uint8List bytes,
     required String fileName,
     required String mimeType,

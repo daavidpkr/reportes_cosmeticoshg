@@ -624,7 +624,8 @@ extension _ReporteScreenView on _ReporteScreenState {
                 _vistaBusquedaGeneral ||
                 _vistaCalendario ||
                 _vistaCargaFacturas ||
-                _vistaCatalogos
+                _vistaCatalogos ||
+                _vistaDiagnostico
             ? null
             : FloatingActionButton.extended(
                 onPressed: _guardar,
@@ -645,178 +646,189 @@ extension _ReporteScreenView on _ReporteScreenState {
         darkMode: widget.modoOscuro,
       );
 
-  Widget _vistaMovilBody() => _vistaCatalogos
-      ? const SafeArea(child: CatalogsScreen())
-      : _vistaCalendario
-          ? PaymentCalendarView(
-              key: ValueKey(widget.calendarRequestId),
-              initialMonth: widget.initialCalendarDate,
-              initialDate: widget.initialCalendarDate,
-              onPaymentPersisted: _actualizarConsumidoresDeAbonos,
-              onOpenInvoiceDetail: _abrirDetalleDesdePerfil)
-          : _vistaCargaFacturas
-              ? CargaFacturasView(
-                  key: ValueKey(_reportes.activo.id),
-                  mes: _reportes.activo.mes,
-                  anio: _reportes.activo.anio,
-                  onVolver: _goBack,
-                  onFacturasGuardadas: _actualizarDesdeSupabase,
-                  vendedores: _vendedores.vendedores,
-                )
-              : _vistaVendedores
-                  ? SafeArea(child: VendedoresContent(store: _vendedores))
-                  : _vistaClientes
-                      ? SafeArea(
-                          child: ClientesScreen(
-                            onOpenInvoiceDetail: _abrirDetalleDesdePerfil,
-                          ),
-                        )
-                      : _vistaBusquedaGeneral
-                          ? SafeArea(child: _busquedaGeneral())
-                          : _vistaEstadisticas
-                              ? const SafeArea(child: EstadisticasScreen())
-                              : _vistaCobrosMensuales
-                                  ? SafeArea(
-                                      child: CobrosMensualesView(
-                                          key: ValueKey(
-                                              _versionCobrosMensuales)),
-                                    )
-                                  : SafeArea(
-                                      child: CustomScrollView(
-                                        keyboardDismissBehavior:
-                                            ScrollViewKeyboardDismissBehavior
-                                                .onDrag,
-                                        slivers: [
-                                          SliverPadding(
-                                            padding: const EdgeInsets.fromLTRB(
-                                                14, 16, 14, 8),
-                                            sliver: SliverList.list(
-                                              children: [
-                                                _encabezadoMovil(),
-                                                const SizedBox(height: 14),
-                                                if (_mostrarResumen) ...[
-                                                  _resumenMovil(),
-                                                  const SizedBox(height: 14),
-                                                ],
-                                                ReportMobileFilterControls(
-                                                  search: _campoBusquedaMovil(),
-                                                  seller:
-                                                      _filtroVendedorMovil(),
-                                                  status: _filtroEstadoMovil(),
-                                                  paymentTerm:
-                                                      _filtroPlazoWidget(),
-                                                  monthlyReportAction: Row(
-                                                    children: [
-                                                      Expanded(
-                                                        child: FilledButton
-                                                            .tonalIcon(
+  Widget _vistaMovilBody() => _vistaDiagnostico
+      ? const SafeArea(child: DiagnosticLogsScreen())
+      : _vistaCatalogos
+          ? const SafeArea(child: CatalogsScreen())
+          : _vistaCalendario
+              ? PaymentCalendarView(
+                  key: ValueKey(widget.calendarRequestId),
+                  initialMonth: widget.initialCalendarDate,
+                  initialDate: widget.initialCalendarDate,
+                  onPaymentPersisted: _actualizarConsumidoresDeAbonos,
+                  onOpenInvoiceDetail: _abrirDetalleDesdePerfil)
+              : _vistaCargaFacturas
+                  ? CargaFacturasView(
+                      key: ValueKey(_reportes.activo.id),
+                      mes: _reportes.activo.mes,
+                      anio: _reportes.activo.anio,
+                      onVolver: _goBack,
+                      onFacturasGuardadas: _actualizarDesdeSupabase,
+                      vendedores: _vendedores.vendedores,
+                    )
+                  : _vistaVendedores
+                      ? SafeArea(child: VendedoresContent(store: _vendedores))
+                      : _vistaClientes
+                          ? SafeArea(
+                              child: ClientesScreen(
+                                onOpenInvoiceDetail: _abrirDetalleDesdePerfil,
+                              ),
+                            )
+                          : _vistaBusquedaGeneral
+                              ? SafeArea(child: _busquedaGeneral())
+                              : _vistaEstadisticas
+                                  ? const SafeArea(child: EstadisticasScreen())
+                                  : _vistaCobrosMensuales
+                                      ? SafeArea(
+                                          child: CobrosMensualesView(
+                                              key: ValueKey(
+                                                  _versionCobrosMensuales)),
+                                        )
+                                      : SafeArea(
+                                          child: CustomScrollView(
+                                            keyboardDismissBehavior:
+                                                ScrollViewKeyboardDismissBehavior
+                                                    .onDrag,
+                                            slivers: [
+                                              SliverPadding(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                        14, 16, 14, 8),
+                                                sliver: SliverList.list(
+                                                  children: [
+                                                    _encabezadoMovil(),
+                                                    const SizedBox(height: 14),
+                                                    if (_mostrarResumen) ...[
+                                                      _resumenMovil(),
+                                                      const SizedBox(
+                                                          height: 14),
+                                                    ],
+                                                    ReportMobileFilterControls(
+                                                      search:
+                                                          _campoBusquedaMovil(),
+                                                      seller:
+                                                          _filtroVendedorMovil(),
+                                                      status:
+                                                          _filtroEstadoMovil(),
+                                                      paymentTerm:
+                                                          _filtroPlazoWidget(),
+                                                      monthlyReportAction: Row(
+                                                        children: [
+                                                          Expanded(
+                                                            child: FilledButton
+                                                                .tonalIcon(
+                                                              onPressed:
+                                                                  _guardarResumenMensual,
+                                                              style:
+                                                                  _estiloAccionMovil,
+                                                              icon: const Icon(
+                                                                  Icons
+                                                                      .analytics_outlined,
+                                                                  size: 17),
+                                                              label: const Text(
+                                                                  'Reporte mensual'),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                      clearAction: SizedBox(
+                                                        width: double.infinity,
+                                                        child:
+                                                            OutlinedButton.icon(
                                                           onPressed:
-                                                              _guardarResumenMensual,
-                                                          style:
-                                                              _estiloAccionMovil,
-                                                          icon: const Icon(
-                                                              Icons
-                                                                  .analytics_outlined,
-                                                              size: 17),
+                                                              _limpiarFiltros,
+                                                          icon: const Icon(Icons
+                                                              .filter_alt_off_outlined),
                                                           label: const Text(
-                                                              'Reporte mensual'),
+                                                              'Limpiar filtros y orden'),
+                                                        ),
+                                                      ),
+                                                      deleteCustomerAction:
+                                                          SizedBox(
+                                                        width: double.infinity,
+                                                        child:
+                                                            OutlinedButton.icon(
+                                                          onPressed:
+                                                              _eliminarReporteCliente,
+                                                          style: OutlinedButton
+                                                              .styleFrom(
+                                                            foregroundColor:
+                                                                context.hg.plum,
+                                                            backgroundColor:
+                                                                context
+                                                                    .hg.panel,
+                                                            side: BorderSide(
+                                                              color: Theme.of(
+                                                                      context)
+                                                                  .colorScheme
+                                                                  .outlineVariant,
+                                                            ),
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .symmetric(
+                                                              vertical: 11,
+                                                            ),
+                                                            shape:
+                                                                RoundedRectangleBorder(
+                                                              borderRadius:
+                                                                  BorderRadius
+                                                                      .circular(
+                                                                          999),
+                                                            ),
+                                                          ),
+                                                          icon: const Icon(Icons
+                                                              .person_remove_outlined),
+                                                          label: const Text(
+                                                              'Eliminar cliente'),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 16),
+                                                    Row(
+                                                      children: [
+                                                        Text(
+                                                          'Clientes',
+                                                          style: TextStyle(
+                                                            color:
+                                                                context.hg.plum,
+                                                            fontSize: 13,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                          ),
+                                                        ),
+                                                        const Spacer(),
+                                                        Text(
+                                                          '${_filasVisibles.length} registros',
+                                                          style: TextStyle(
+                                                            color: context
+                                                                .hg.mutedText,
+                                                            fontSize: 11,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    if (_descripcionFiltro
+                                                        .isNotEmpty) ...[
+                                                      const SizedBox(height: 4),
+                                                      Text(
+                                                        _descripcionFiltro,
+                                                        style: TextStyle(
+                                                          color: context
+                                                              .hg.mutedText,
+                                                          fontSize: 12,
                                                         ),
                                                       ),
                                                     ],
-                                                  ),
-                                                  clearAction: SizedBox(
-                                                    width: double.infinity,
-                                                    child: OutlinedButton.icon(
-                                                      onPressed:
-                                                          _limpiarFiltros,
-                                                      icon: const Icon(Icons
-                                                          .filter_alt_off_outlined),
-                                                      label: const Text(
-                                                          'Limpiar filtros y orden'),
-                                                    ),
-                                                  ),
-                                                  deleteCustomerAction:
-                                                      SizedBox(
-                                                    width: double.infinity,
-                                                    child: OutlinedButton.icon(
-                                                      onPressed:
-                                                          _eliminarReporteCliente,
-                                                      style: OutlinedButton
-                                                          .styleFrom(
-                                                        foregroundColor:
-                                                            context.hg.plum,
-                                                        backgroundColor:
-                                                            context.hg.panel,
-                                                        side: BorderSide(
-                                                          color: Theme.of(
-                                                                  context)
-                                                              .colorScheme
-                                                              .outlineVariant,
-                                                        ),
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .symmetric(
-                                                          vertical: 11,
-                                                        ),
-                                                        shape:
-                                                            RoundedRectangleBorder(
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(
-                                                                      999),
-                                                        ),
-                                                      ),
-                                                      icon: const Icon(Icons
-                                                          .person_remove_outlined),
-                                                      label: const Text(
-                                                          'Eliminar cliente'),
-                                                    ),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 16),
-                                                Row(
-                                                  children: [
-                                                    Text(
-                                                      'Clientes',
-                                                      style: TextStyle(
-                                                        color: context.hg.plum,
-                                                        fontSize: 13,
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                      ),
-                                                    ),
-                                                    const Spacer(),
-                                                    Text(
-                                                      '${_filasVisibles.length} registros',
-                                                      style: TextStyle(
-                                                        color: context
-                                                            .hg.mutedText,
-                                                        fontSize: 11,
-                                                      ),
-                                                    ),
                                                   ],
                                                 ),
-                                                if (_descripcionFiltro
-                                                    .isNotEmpty) ...[
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    _descripcionFiltro,
-                                                    style: TextStyle(
-                                                      color:
-                                                          context.hg.mutedText,
-                                                      fontSize: 12,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ],
-                                            ),
+                                              ),
+                                              _listaMovil(),
+                                              ReportMobileDeleteFooter(
+                                                onDelete: _reiniciar,
+                                                backgroundColor:
+                                                    context.hg.danger,
+                                              ),
+                                            ],
                                           ),
-                                          _listaMovil(),
-                                          ReportMobileDeleteFooter(
-                                            onDelete: _reiniciar,
-                                            backgroundColor: context.hg.danger,
-                                          ),
-                                        ],
-                                      ),
-                                    );
+                                        );
 }

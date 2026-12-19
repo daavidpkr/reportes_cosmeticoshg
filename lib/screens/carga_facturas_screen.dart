@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -11,6 +12,7 @@ import '../models/factura.dart';
 import '../models/fila_venta.dart';
 import '../services/invoice_batch_importer.dart';
 import '../services/invoice_file_preparer.dart';
+import '../services/diagnostic_logger.dart';
 import '../services/payment_calendar_refresh.dart';
 import '../services/supabase_reportes_service.dart';
 import '../services/vendedores_store.dart';
@@ -1227,6 +1229,11 @@ class _CargaFacturasViewState extends State<CargaFacturasView> {
         importacionConfirmada = true;
       }
     } catch (error) {
+      unawaited(DiagnosticLogger.instance.error(
+        'Importación XML/ZIP',
+        'No se pudieron guardar las facturas importadas',
+        error: error,
+      ));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content:
