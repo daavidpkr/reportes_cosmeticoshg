@@ -613,6 +613,7 @@ class _ReporteScreenState extends State<ReporteScreen>
         numero,
         () => FilaVenta(numero: numero),
       );
+      final filaNueva = fila.referencia.isEmpty && fila.cliente.isEmpty;
       final referenciaNube = dato['ref_fact']?.toString().trim() ?? '';
       final rawSeller = dato['vendedor']?.toString() ?? '';
       fila
@@ -651,7 +652,7 @@ class _ReporteScreenState extends State<ReporteScreen>
           fila.abonos.add(Abono());
         }
       }
-      if (fila.referencia.isNotEmpty) {
+      if (fila.referencia.isNotEmpty && filaNueva) {
         _completarFacturaNube(fila, fila.referencia);
       }
     }

@@ -64,8 +64,8 @@ void main() {
     test('anuladas incluye estados actuales e históricos, nunca como vendedor',
         () {
       final rows = [
-        row(1, seller: 'ANUL', sale: 100),
-        row(2, seller: 'ANULADA', sale: 200),
+        row(1, seller: 'ANUL', sale: 100, status: ''),
+        row(2, seller: 'ANULADA', sale: 200, status: ''),
         row(3, seller: 'Ana', status: 'cancelled', sale: 300),
         row(4, seller: 'Ana', sale: 400),
       ];
@@ -215,7 +215,7 @@ void main() {
 
     test('operational_status y marcador histórico excluyen anuladas', () {
       final summary = calculator.calculate([
-        row(1, sale: 100, seller: 'ANULADA'),
+        row(1, sale: 100, seller: 'ANULADA', status: ''),
         row(2, sale: 200, status: 'cancelled', seller: '01 - Ana'),
       ]);
 

@@ -393,14 +393,10 @@ ReportesMensualesResumen calcularReportesMensuales({
   required List<Map<String, dynamic>> filas,
 }) {
   final rowsByReference = <String, Map<String, dynamic>>{};
-  final legacyCancelledReferences = <String>{};
   for (final row in filas) {
     final reference = row['ref_fact']?.toString().trim() ?? '';
     if (reference.isEmpty) {
       continue;
-    }
-    if (esVendedorAnulado(row['vendedor']?.toString() ?? '')) {
-      legacyCancelledReferences.add(reference);
     }
     final previous = rowsByReference[reference];
     if (previous == null ||
@@ -416,8 +412,6 @@ ReportesMensualesResumen calcularReportesMensuales({
     final reference = invoice['ref_fact']?.toString().trim() ?? '';
     if (esAnulada(
       operationalStatus: invoice['operational_status']?.toString(),
-      vendedor:
-          legacyCancelledReferences.contains(reference) ? 'ANULADA' : null,
     )) {
       continue;
     }
@@ -499,12 +493,6 @@ List<CobroMensual> calcularCobrosMensuales({
       .map((factura) => factura['ref_fact']?.toString().trim() ?? '')
       .where((reference) => reference.isNotEmpty)
       .toSet();
-  for (final fila in filas) {
-    if (esVendedorAnulado(fila['vendedor']?.toString() ?? '')) {
-      final reference = fila['ref_fact']?.toString().trim() ?? '';
-      if (reference.isNotEmpty) cancelledReferences.add(reference);
-    }
-  }
   final filasUnicas = <String, Map<String, dynamic>>{};
   for (final dato in filas) {
     final nombreReporte = dato['mes_reporte']?.toString() ?? '';
@@ -995,6 +983,8 @@ class SupabaseReportesService {
       direccionComprador: respuesta['direccion_comprador']?.toString() ?? '',
       telefonoComprador: respuesta['telefono_comprador']?.toString() ?? '',
       correoComprador: respuesta['correo_comprador']?.toString() ?? '',
+      operationalStatus:
+          respuesta['operational_status']?.toString() ?? 'normal',
     );
   }
 

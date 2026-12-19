@@ -31,6 +31,7 @@ class Factura {
     this.direccionComprador = '',
     this.telefonoComprador = '',
     this.correoComprador = '',
+    this.operationalStatus = 'normal',
   });
 
   final String cliente;
@@ -45,6 +46,7 @@ class Factura {
   final String direccionComprador;
   final String telefonoComprador;
   final String correoComprador;
+  final String operationalStatus;
 
   Map<String, dynamic> toJson() => {
         'cliente': cliente,
@@ -72,6 +74,7 @@ class Factura {
         direccionComprador: json['direccionComprador'] as String? ?? '',
         telefonoComprador: json['telefonoComprador'] as String? ?? '',
         correoComprador: json['correoComprador'] as String? ?? '',
+        operationalStatus: json['operationalStatus']?.toString() ?? 'normal',
       );
 }
 

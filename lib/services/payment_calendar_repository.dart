@@ -2,7 +2,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/payment_calendar_entry.dart';
 import '../models/billing_customer.dart';
-import '../models/fila_venta.dart';
 import 'request_id.dart';
 
 abstract interface class PaymentCalendarDataSource {
@@ -71,16 +70,6 @@ class PaymentCalendarRepository
         .eq('ref_fact', facturaId.trim())
         .maybeSingle();
     if (master?['operational_status']?.toString() == 'cancelled') {
-      throw StateError('Factura anulada: las acciones están bloqueadas');
-    }
-    final rows = await _client
-        .from('reportes_ventas')
-        .select('vendedor')
-        .eq('ref_fact', facturaId.trim());
-    if (List<Map<String, dynamic>>.from(rows).any((row) => esAnulada(
-          operationalStatus: master?['operational_status']?.toString(),
-          vendedor: row['vendedor']?.toString(),
-        ))) {
       throw StateError('Factura anulada: las acciones están bloqueadas');
     }
   }
@@ -188,7 +177,6 @@ class PaymentCalendarRepository
       throw StateError('Factura anulada: las acciones están bloqueadas');
     }
     final paid = reportRows
-        .where((row) => !esAnulada(vendedor: row['vendedor']?.toString()))
         .expand((row) => row['abonos'] as List? ?? const [])
         .fold<double>(0, (sum, value) => sum + (value as num).toDouble());
     final sale = (invoice['venta'] as num).toDouble();

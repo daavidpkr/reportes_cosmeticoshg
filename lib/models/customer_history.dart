@@ -78,8 +78,7 @@ class CustomerHistoryInvoice {
 
   factory CustomerHistoryInvoice.fromJson(Map<String, dynamic> json) {
     final seller = json['seller']?.toString() ?? '';
-    final operationalStatus =
-        json['operational_status']?.toString() ?? 'normal';
+    final operationalStatus = json['operational_status']?.toString() ?? '';
     return CustomerHistoryInvoice(
       reference: json['reference']?.toString() ?? '',
       invoiceNumber: json['invoice_number']?.toString() ?? '',

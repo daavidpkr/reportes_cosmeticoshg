@@ -12,7 +12,7 @@ bool esVendedorAnulado(String vendedor) {
 /// seller markers remain accepted only as a historical cancellation signal.
 bool esAnulada({String? operationalStatus, String? vendedor}) {
   final status = operationalStatus?.trim().toLowerCase();
-  if (status == 'cancelled') return true;
+  if (status != null && status.isNotEmpty) return status == 'cancelled';
   return esVendedorAnulado(vendedor ?? '');
 }
 
@@ -168,7 +168,7 @@ class FilaVenta {
         venta: (json['venta'] as num?)?.toDouble() ?? 0,
         paymentTermDays: (json['paymentTermDays'] as num?)?.toInt(),
         customerId: json['customerId']?.toString(),
-        operationalStatus: json['operationalStatus']?.toString() ?? 'normal',
+        operationalStatus: json['operationalStatus']?.toString() ?? '',
         abonos: (json['abonos'] as List<dynamic>? ?? const [])
             .map((item) => Abono.fromJson(item as Map<String, dynamic>))
             .toList(),

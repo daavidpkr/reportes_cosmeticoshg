@@ -128,16 +128,21 @@ class ReportInvoiceController {
   }
 
   Future<bool> completeFromCanonical(FilaVenta row, String reference) async {
-    if (row.cliente.isNotEmpty && row.venta > 0) return false;
     final factura = await service.findCanonical(reference);
     if (factura == null || row.referencia != reference) return false;
-    row
-      ..cliente = factura.cliente
-      ..nombreComercial = factura.nombreComercial
-      ..fecha = factura.fecha
-      ..numeroFactura = factura.secuencial
-      ..venta = factura.total;
-    return true;
+    final changed = row.operationalStatus != factura.operationalStatus ||
+        row.cliente.isEmpty ||
+        row.venta <= 0;
+    row.operationalStatus = factura.operationalStatus;
+    if (row.cliente.isEmpty || row.venta <= 0) {
+      row
+        ..cliente = factura.cliente
+        ..nombreComercial = factura.nombreComercial
+        ..fecha = factura.fecha
+        ..numeroFactura = factura.secuencial
+        ..venta = factura.total;
+    }
+    return changed;
   }
 
   Future<bool> deleteInvoice(

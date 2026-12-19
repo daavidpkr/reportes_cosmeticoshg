@@ -78,4 +78,18 @@ void main() {
     expect(sql, contains('set vendedor = null'));
     expect(sql, contains('operational_status'));
   });
+
+  test('reparación legacy conserva pagos y bloquea cambios financieros', () {
+    final sql = File(
+            'supabase/migrations/20261219120000_restore_legacy_cancellations.sql')
+        .readAsStringSync();
+    expect(sql, contains("'000000625'"));
+    expect(sql, contains("'000000754'"));
+    expect(sql, contains("'000000898'"));
+    expect(sql, contains("source, details"));
+    expect(sql, contains('financial history is immutable'));
+    expect(sql, contains('cannot be reactivated'));
+    expect(sql, isNot(contains('set abonos')));
+    expect(sql, isNot(contains('set esmaltes')));
+  });
 }

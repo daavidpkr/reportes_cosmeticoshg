@@ -19,11 +19,39 @@ void main() {
       expect(row.toJson()['vendedor'], 'ANULADA');
     });
 
-    test('marcador histórico de vendedor convierte la fila en anulada', () {
-      final row = FilaVenta(numero: 1, vendedor: 'ANULADA', venta: 100);
+    test('marcador histórico solo aplica cuando no existe estado estructurado',
+        () {
+      final row = FilaVenta(
+        numero: 1,
+        vendedor: 'ANULADA',
+        operationalStatus: '',
+        venta: 100,
+      );
 
       expect(row.anulada, isTrue);
       expect(row.vendedorVisible, 'No aplica');
+    });
+
+    test('un estado normal no se vuelve anulado por un marcador residual', () {
+      expect(
+        esAnulada(operationalStatus: 'normal', vendedor: 'ANULADA'),
+        isFalse,
+      );
+    });
+
+    test('cancelled conserva abonos históricos sin habilitar finanzas', () {
+      final row = FilaVenta(
+        numero: 1,
+        operationalStatus: 'cancelled',
+        vendedor: '008',
+        venta: 100,
+        abonos: [Abono(valor: 20)],
+      );
+
+      expect(row.totalAbonos, 20);
+      expect(row.anulada, isTrue);
+      expect(row.pagada, isFalse);
+      expect(row.abonoParcial, isFalse);
     });
 
     test('esAnulada normaliza espacios y mayúsculas sin perder prioridad', () {
