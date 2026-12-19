@@ -63,6 +63,7 @@ import 'reporte/report_summary_cards.dart';
 import 'reporte/report_table_section.dart';
 import 'vendedores_screen.dart';
 import '../services/diagnostic_logger.dart';
+import '../services/payment_receipt_png_service.dart';
 
 export 'reporte/report_responsive_layout.dart';
 
@@ -1026,6 +1027,8 @@ class _ReporteScreenState extends State<ReporteScreen>
         onReschedule: () => _reprogramarDesdeDetalle(fila),
         onViewCustomerProfile:
             desdePerfilCliente ? null : () => _openCustomerProfile(fila),
+        onShareReceipt: (invoice) =>
+            PaymentReceiptPngService().share(invoice, context),
         onClosed: () async {
           if (mesReporte != null) await _cargarReportes();
           paymentCalendarRefresh.refresh();

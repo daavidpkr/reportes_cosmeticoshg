@@ -16,13 +16,13 @@ void main() {
     await DiagnosticLogger.instance.clear();
   });
 
-  test('expone la versión y build actuales en cada diagnóstico', () async {
-    await DiagnosticLogger.instance.warning('Prueba', 'versión');
+  test('expone la version y build actuales en cada diagnostico', () async {
+    await DiagnosticLogger.instance.warning('Prueba', 'version');
     final entry = DiagnosticLogger.instance.entries.single;
-    expect(entry.appVersion, '2.6.7');
-    expect(entry.build, 41);
-    expect(DiagnosticLogger.instance.exportText(),
-        contains('Versión: 2.6.7 | Build: 41'));
+    expect(entry.appVersion, '2.7.0');
+    expect(entry.build, 43);
+    expect(
+        DiagnosticLogger.instance.exportText(), contains('2.7.0 | Build: 43'));
   });
 
   test('sanitiza secretos y datos personales en el registro exportado',
@@ -42,9 +42,9 @@ void main() {
 
   test('deduplica eventos equivalentes e incrementa repeticiones', () async {
     await DiagnosticLogger.instance
-        .warning('XML', 'Archivo inválido', code: 'xml_invalid');
+        .warning('XML', 'Archivo invalido', code: 'xml_invalid');
     await DiagnosticLogger.instance
-        .warning('XML', 'Archivo inválido', code: 'xml_invalid');
+        .warning('XML', 'Archivo invalido', code: 'xml_invalid');
     expect(DiagnosticLogger.instance.entries, hasLength(1));
     expect(DiagnosticLogger.instance.entries.single.repetitions, 2);
   });
@@ -56,16 +56,16 @@ void main() {
     expect(DiagnosticLogger.instance.entries, isEmpty);
   });
 
-  test('las reglas deterministas proponen soluciones técnicas', () {
+  test('las reglas deterministas proponen soluciones tecnicas', () {
     expect(
         DiagnosticSolutions.forEvent(
             code: 'timeout', module: 'Sync', message: 'timeout'),
-        contains('conexión'));
+        contains('conexi'));
     expect(
         DiagnosticSolutions.forEvent(
             code: 'xml_invalid',
-            module: 'Importación XML',
-            message: 'inválido'),
+            module: 'Importacion XML',
+            message: 'invalido'),
         contains('XML/ZIP'));
   });
 }

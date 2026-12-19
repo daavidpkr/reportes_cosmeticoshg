@@ -45,6 +45,37 @@ Widget _app({required Widget home}) => MaterialApp(
     );
 
 void main() {
+  testWidgets(
+      'muestra compartir comprobante solo para factura totalmente pagada',
+      (tester) async {
+    late BuildContext context;
+    final paid = _invoice()
+      ..abonos.first.valor = 20
+      ..abonos.add(Abono(valor: 42.5));
+    await tester.pumpWidget(_app(home: Builder(builder: (value) {
+      context = value;
+      return FilledButton(
+        onPressed: () => showInvoiceDetailDialog(
+          context,
+          invoice: paid,
+          loadDetail: (_) async => _snapshot(paid),
+          onShareReceipt: (_) async {},
+        ),
+        child: const Text('Abrir'),
+      );
+    })));
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('share-payment-receipt')), findsOneWidget);
+    expect(
+        tester
+            .widget<OutlinedButton>(
+              find.byKey(const ValueKey('share-payment-receipt')),
+            )
+            .onPressed,
+        isNotNull);
+  });
+
   testWidgets('es modal también en Android y conserva margen exterior',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 720));

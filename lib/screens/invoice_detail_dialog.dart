@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/fila_venta.dart';
 import '../models/invoice_status.dart';
 import '../services/supabase_reportes_service.dart';
+import '../services/payment_receipt_png_service.dart';
 import '../theme/hg_theme.dart';
 import 'reporte/report_invoice_table.dart';
 
@@ -16,6 +17,7 @@ enum _InvoiceDetailActionType {
   payInFull,
   reschedule,
   viewCustomer,
+  shareReceipt,
 }
 
 class _InvoiceDetailAction {
@@ -35,6 +37,7 @@ Future<void> showInvoiceDetailDialog(
   Future<void> Function()? onPayInFull,
   Future<void> Function()? onReschedule,
   Future<bool> Function()? onViewCustomerProfile,
+  Future<void> Function(FilaVenta invoice)? onShareReceipt,
   Future<void> Function()? onClosed,
 }) async {
   final fallback = InvoiceDetailSnapshot(
@@ -66,6 +69,7 @@ Future<void> showInvoiceDetailDialog(
       canPayInFull: onPayInFull != null,
       canReschedule: onReschedule != null,
       canViewCustomer: onViewCustomerProfile != null,
+      canShareReceipt: onShareReceipt != null,
     ),
   );
   switch (action?.type) {
@@ -90,6 +94,8 @@ Future<void> showInvoiceDetailDialog(
           ),
         );
       }
+    case _InvoiceDetailActionType.shareReceipt:
+      await onShareReceipt?.call(invoice);
     case null:
       break;
   }
@@ -106,6 +112,7 @@ class _InvoiceDetailDialog extends StatefulWidget {
     required this.canPayInFull,
     required this.canReschedule,
     required this.canViewCustomer,
+    required this.canShareReceipt,
   });
 
   final String canonicalReference;
@@ -116,6 +123,7 @@ class _InvoiceDetailDialog extends StatefulWidget {
   final bool canPayInFull;
   final bool canReschedule;
   final bool canViewCustomer;
+  final bool canShareReceipt;
 
   @override
   State<_InvoiceDetailDialog> createState() => _InvoiceDetailDialogState();
@@ -812,6 +820,18 @@ class _InvoiceDetailDialogState extends State<_InvoiceDetailDialog> {
                     : null,
                 icon: const Icon(Icons.add),
                 label: const Text('Registrar abono'),
+              )),
+          const SizedBox(height: 10),
+          SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const ValueKey('share-payment-receipt'),
+                onPressed: widget.canShareReceipt &&
+                        PaymentReceiptEligibility.canShare(_detail.invoice)
+                    ? () => _finish(_InvoiceDetailActionType.shareReceipt)
+                    : null,
+                icon: const Icon(Icons.ios_share_outlined),
+                label: const Text('Compartir comprobante'),
               )),
           const SizedBox(height: 10),
           SizedBox(
