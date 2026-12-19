@@ -439,7 +439,10 @@ ReportesMensualesResumen calcularReportesMensuales({
   return ReportesMensualesResumen(
     totalVentas: _money(totalSales),
     totalPorCobrar: _money(totalReceivable),
-    facturasImplicadas: facturas.length,
+    facturasImplicadas: facturas
+        .where((invoice) => !esAnulada(
+            operationalStatus: invoice['operational_status']?.toString()))
+        .length,
     meses: keys.map((key) {
       final parts = key.split('-');
       final year = int.parse(parts[0]);

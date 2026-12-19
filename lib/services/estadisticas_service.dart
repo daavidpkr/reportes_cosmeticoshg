@@ -306,26 +306,23 @@ class EstadisticasService {
       : _client = client ?? Supabase.instance.client;
   final SupabaseClient _client;
   Future<EstadisticasData> cargar() async {
-    final datos = await Future.wait([
-      _paginar(
-        (d, h) =>
-            _client.from('reportes_mensuales').select('anio, mes').range(d, h),
-      ),
+    final datos = await Future.wait<dynamic>([
+      _client.rpc('enterprise_invoice_financial_snapshot'),
       _paginar(
         (d, h) => _client
             .from('reportes_ventas')
-            .select('mes_reporte, ref_fact, vendedor, esmaltes, abonos')
+            .select('mes_reporte, ref_fact, vendedor, nro_fila, id')
             .range(d, h),
       ),
       _paginar(
         (d, h) => _client
             .from('facturas_maestras')
-            .select('ref_fact, cliente, fecha, venta, operational_status')
+            .select('ref_fact, cliente')
             .range(d, h),
       ),
     ]);
-    return construirEstadisticas(
-      reportes: datos[0],
+    return construirEstadisticasDesdeSnapshot(
+      snapshot: List<Map<String, dynamic>>.from(datos[0] as List),
       filas: datos[1],
       facturas: datos[2],
     );
@@ -342,6 +339,88 @@ class EstadisticasService {
       if (p.length < n) return todos;
     }
   }
+}
+
+/// Builds the statistics view from the same invoice snapshot used by the
+/// report aggregates.  Operational rows only provide display metadata; all
+/// financial values come from [snapshot].
+EstadisticasData construirEstadisticasDesdeSnapshot({
+  required List<Map<String, dynamic>> snapshot,
+  required List<Map<String, dynamic>> filas,
+  required List<Map<String, dynamic>> facturas,
+}) {
+  final clientes = <String, String>{
+    for (final factura in facturas)
+      factura['ref_fact']?.toString().trim() ?? '':
+          factura['cliente']?.toString() ?? '',
+  };
+  final vendedores = <String, String>{};
+  final filasOrdenadas = [...filas]
+    ..sort((a, b) => _compararFilaOperativa(a, b));
+  for (final fila in filasOrdenadas) {
+    final ref = fila['ref_fact']?.toString().trim() ?? '';
+    if (ref.isNotEmpty) vendedores[ref] = fila['vendedor']?.toString() ?? '';
+  }
+
+  final periodos = <String, PeriodoEstadisticas>{};
+  final registros = <RegistroEstadistico>[];
+  for (final item in snapshot) {
+    final ref = item['ref_fact']?.toString().trim() ?? '';
+    final fecha = item['invoice_date']?.toString() ?? '';
+    final date = DateTime.tryParse(fecha);
+    if (ref.isEmpty || date == null) continue;
+    final periodo = PeriodoEstadisticas.mes(date.year, date.month);
+    periodos[periodo.id] = periodo;
+    registros.add(
+      RegistroEstadistico(
+        anio: date.year,
+        mes: date.month,
+        referencia: ref,
+        cliente: clientes[ref] ?? '',
+        fecha: fecha,
+        vendedor: vendedores[ref] ?? '',
+        esmaltes: (item['nail_polish'] as num?)?.toInt() ?? 0,
+        venta: (item['sale'] as num?)?.toDouble() ?? 0,
+        cobrado: (item['paid'] as num?)?.toDouble() ?? 0,
+        cancelled: item['cancelled'] == true,
+      ),
+    );
+  }
+  final lista = periodos.values.toList()..sort((a, b) => a.id.compareTo(b.id));
+  return EstadisticasData(lista, registros);
+}
+
+int _compararFilaOperativa(Map<String, dynamic> a, Map<String, dynamic> b) {
+  final byPeriod = _periodKey(b['mes_reporte']?.toString() ?? '')
+      .compareTo(_periodKey(a['mes_reporte']?.toString() ?? ''));
+  if (byPeriod != 0) return byPeriod;
+  final byRow = ((b['nro_fila'] as num?)?.toInt() ?? 0)
+      .compareTo((a['nro_fila'] as num?)?.toInt() ?? 0);
+  if (byRow != 0) return byRow;
+  return ((b['id'] as num?)?.toInt() ?? 0)
+      .compareTo((a['id'] as num?)?.toInt() ?? 0);
+}
+
+int _periodKey(String value) {
+  final parts = value.trim().split(RegExp(r'\s+'));
+  if (parts.length != 2) return 0;
+  const months = <String, int>{
+    'enero': 1,
+    'febrero': 2,
+    'marzo': 3,
+    'abril': 4,
+    'mayo': 5,
+    'junio': 6,
+    'julio': 7,
+    'agosto': 8,
+    'septiembre': 9,
+    'octubre': 10,
+    'noviembre': 11,
+    'diciembre': 12,
+  };
+  final month = months[parts[0].toLowerCase()];
+  final year = int.tryParse(parts[1]);
+  return month == null || year == null ? 0 : year * 100 + month;
 }
 
 EstadisticasData construirEstadisticas({
