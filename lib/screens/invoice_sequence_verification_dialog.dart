@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/diagnostic_logger.dart';
 import '../services/document_download_service.dart';
 import '../services/invoice_sequence_checker.dart';
 import '../theme/hg_theme.dart';
@@ -27,6 +30,7 @@ class _InvoiceSequenceVerificationDialogState
   InvoiceSequenceCheckResult? _result;
   Object? _error;
   bool _loading = true;
+  int _loadToken = 0;
   String _query = '';
   final Set<int> _expanded = <int>{};
 
@@ -37,17 +41,37 @@ class _InvoiceSequenceVerificationDialogState
   }
 
   Future<void> _load() async {
+    final token = ++_loadToken;
+    if (!mounted) return;
     setState(() {
       _loading = true;
+      _result = null;
       _error = null;
     });
     try {
-      final result = await widget.loader();
-      if (mounted) setState(() => _result = result);
+      final result = await widget.loader().timeout(
+            const Duration(seconds: 30),
+            onTimeout: () => throw TimeoutException(
+              'La verificación no respondió dentro del tiempo esperado.',
+            ),
+          );
+      if (!mounted || token != _loadToken) return;
+      setState(() => _result = result);
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      final stackTrace = StackTrace.current;
+      unawaited(DiagnosticLogger.instance.error(
+        'Verificación de facturas',
+        'No se pudo completar la verificación.',
+        code: error is TimeoutException
+            ? 'invoice_verification_timeout'
+            : 'invoice_verification_failed',
+        error: error,
+        stackTrace: stackTrace,
+      ));
+      if (!mounted || token != _loadToken) return;
+      setState(() => _error = error);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && token == _loadToken) setState(() => _loading = false);
     }
   }
 
@@ -106,7 +130,8 @@ class _InvoiceSequenceVerificationDialogState
     }
   }
 
-  Widget _metric(String label, String value) => Expanded(
+  Widget _metric(String label, String value) => SizedBox(
+        width: 140,
         child: Padding(
           padding: const EdgeInsets.all(6),
           child:
@@ -187,7 +212,21 @@ class _InvoiceSequenceVerificationDialogState
                           label: const Text('Reintentar')),
                     ]))
                   : result == null
-                      ? const SizedBox.shrink()
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                  'La verificación no devolvió resultados.'),
+                              const SizedBox(height: 10),
+                              FilledButton.icon(
+                                onPressed: _load,
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Reintentar'),
+                              ),
+                            ],
+                          ),
+                        )
                       : _content(result),
         ),
       ),

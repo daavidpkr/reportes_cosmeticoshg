@@ -12,7 +12,26 @@ class Vendedor {
 
   String get etiqueta => codigo.isEmpty ? nombre : '$codigo - $nombre';
 
+  /// Compact visual label. Persistence and payloads continue to use only the
+  /// seller code; the full label remains available through [etiqueta].
+  String get etiquetaCompacta => codigo.isEmpty
+      ? inicialesVendedor(nombre)
+      : '$codigo - ${inicialesVendedor(nombre)}';
+
   Map<String, String> toJson() => {'codigo': codigo, 'nombre': nombre};
+}
+
+String inicialesVendedor(String nombre) {
+  final partes = nombre
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((parte) => parte.isNotEmpty)
+      .toList(growable: false);
+  if (partes.isEmpty) return '';
+  String inicial(String parte) =>
+      String.fromCharCode(parte.runes.first).toUpperCase();
+  if (partes.length == 1) return inicial(partes.first);
+  return '${inicial(partes.first)}${inicial(partes.last)}';
 }
 
 /// Resolves canonical codes and exact legacy labels. Operational cancellation

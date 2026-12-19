@@ -190,7 +190,10 @@ class ReportEditableInvoiceRow {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text(seller.selectedLabel, maxLines: 1),
+                        child: Tooltip(
+                          message: seller.label,
+                          child: Text(seller.selectedLabel, maxLines: 1),
+                        ),
                       ),
                     )),
               ],
@@ -251,7 +254,10 @@ class ReportEditableInvoiceRow {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: Text(seller.selectedLabel, maxLines: 1),
+                      child: Tooltip(
+                        message: seller.label,
+                        child: Text(seller.selectedLabel, maxLines: 1),
+                      ),
                     ),
                   )),
             ],

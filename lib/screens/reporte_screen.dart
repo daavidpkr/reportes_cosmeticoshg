@@ -276,7 +276,7 @@ class ReporteScreen extends StatefulWidget {
 
 class _ReporteScreenState extends State<ReporteScreen>
     with WidgetsBindingObserver {
-  static const _opcionAnul = 'ANUL';
+  static const _opcionAnul = 'ANULADA';
   final _facturas = FacturasStore.instance;
   final _exporter = ReporteExporter();
   late final VendedoresStore _vendedores;
@@ -496,7 +496,7 @@ class _ReporteScreenState extends State<ReporteScreen>
       await _filtersController.restore(
         userId: userId,
         organizationId: organizationId,
-        validSellers: _vendedores.vendedores.map((seller) => seller.etiqueta),
+        validSellers: _vendedores.vendedores.map((seller) => seller.codigo),
       );
       if (mounted) {
         setState(() => _busquedaController.text = _filtro);
@@ -1419,7 +1419,7 @@ class _ReporteScreenState extends State<ReporteScreen>
                     ),
                     ..._vendedores.vendedores.map(
                       (v) => DropdownMenuItem<String?>(
-                        value: v.etiqueta,
+                        value: v.codigo,
                         child: Text(v.etiqueta),
                       ),
                     ),
@@ -1497,7 +1497,7 @@ class _ReporteScreenState extends State<ReporteScreen>
         periodo: '${reportes.first.nombre} a ${reportes.last.nombre}',
         nombresVendedores: {
           for (final vendedor in _vendedores.vendedores)
-            vendedor.etiqueta: vendedor.nombre,
+            vendedor.codigo: vendedor.nombre,
         },
       );
       if (!mounted) return;

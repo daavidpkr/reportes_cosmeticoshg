@@ -15,6 +15,8 @@ class ReportMobileInvoiceCardData {
     required this.paid,
     required this.partialPayment,
     this.seller = '',
+    this.sellerDisplay,
+    this.sellerTooltip,
     this.nailPolish = '',
     this.statusLabel,
     this.sellers = const [],
@@ -30,6 +32,8 @@ class ReportMobileInvoiceCardData {
   final bool paid;
   final bool partialPayment;
   final String seller;
+  final String? sellerDisplay;
+  final String? sellerTooltip;
   final String nailPolish;
   final String? statusLabel;
   final List<({String value, String label, String selectedLabel})> sellers;
@@ -130,6 +134,23 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                               value: data.seller,
                               isDense: true,
                               underline: const SizedBox.shrink(),
+                              selectedItemBuilder: (_) => [
+                                const DropdownMenuItem<String>(
+                                  value: '',
+                                  child: Text('Vendedor: ANULADA'),
+                                ),
+                                ...data.sellers.map(
+                                  (seller) => DropdownMenuItem<String>(
+                                    value: seller.value,
+                                    child: Tooltip(
+                                      message: 'Vendedor: ${seller.label}',
+                                      child: Text(
+                                        'Vendedor: ${seller.selectedLabel}',
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                               items: [
                                 const DropdownMenuItem<String>(
                                   value: '',
@@ -146,9 +167,16 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                                   data.onSellerChanged!(value ?? ''),
                             )
                           else
-                            Text('Vendedor: ${data.seller}',
+                            Tooltip(
+                              message: data.sellerTooltip ??
+                                  data.sellerDisplay ??
+                                  data.seller,
+                              child: Text(
+                                'Vendedor: ${data.sellerDisplay ?? data.seller}',
                                 style: TextStyle(
-                                    color: context.hg.mutedText, fontSize: 11)),
+                                    color: context.hg.mutedText, fontSize: 11),
+                              ),
+                            ),
                           Text('Esmalte: ${data.nailPolish}',
                               style: TextStyle(
                                   color: context.hg.mutedText, fontSize: 11)),

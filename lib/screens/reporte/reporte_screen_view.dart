@@ -45,8 +45,7 @@ extension _ReporteScreenView on _ReporteScreenState {
               .map((seller) => (
                     value: seller.codigo,
                     label: seller.etiqueta,
-                    selectedLabel:
-                        seller.codigo.isEmpty ? seller.nombre : seller.codigo,
+                    selectedLabel: seller.etiquetaCompacta,
                   ))
               .toList(growable: false),
           geometry: geometry,
@@ -147,8 +146,13 @@ extension _ReporteScreenView on _ReporteScreenState {
           items: [
             const DropdownMenuItem(value: '', child: Text('Vendedor: Todos')),
             ..._vendedores.vendedores.map(
-              (v) =>
-                  DropdownMenuItem(value: v.etiqueta, child: Text(v.etiqueta)),
+              (v) => DropdownMenuItem(
+                value: v.codigo,
+                child: Tooltip(
+                  message: v.etiqueta,
+                  child: Text(v.etiquetaCompacta),
+                ),
+              ),
             ),
           ],
           onChanged: (v) => _actualizarFiltros(() => _filtroVendedor = v ?? ''),
@@ -456,36 +460,50 @@ extension _ReporteScreenView on _ReporteScreenState {
     );
   }
 
-  Widget _tarjetaFilaMovil(FilaVenta fila) => ReportMobileInvoiceCard(
-        data: ReportMobileInvoiceCardData(
-          number: fila.numero,
-          customerName: fila.cliente,
-          reference: fila.referencia,
-          invoiceNumber: fila.numeroFactura,
-          balance: fila.saldo,
-          cancelled: fila.anulada,
-          paid: fila.pagada,
-          partialPayment: fila.abonoParcial,
-          seller: fila.anulada
-              ? (canonicalSellerCode(fila.vendedor, _vendedores.vendedores) ??
-                  '')
-              : fila.vendedorVisible,
-          nailPolish: fila.esmalteVisible,
-          sellers: _vendedores.vendedores
-              .map((seller) => (
-                    value: seller.codigo,
-                    label: seller.etiqueta,
-                    selectedLabel: seller.etiqueta,
-                  ))
-              .toList(growable: false),
-          onSellerChanged: fila.anulada
-              ? (value) => unawaited(_actualizarVendedor(fila, value))
-              : null,
-        ),
-        onOpenDetail: fila.referencia.trim().isEmpty
-            ? null
-            : () => _abrirDetalleFactura(fila),
-      );
+  Widget _tarjetaFilaMovil(FilaVenta fila) {
+    final sellerCode = canonicalSellerCode(
+      fila.vendedor,
+      _vendedores.vendedores,
+    );
+    Vendedor? seller;
+    for (final candidate in _vendedores.vendedores) {
+      if (candidate.codigo == sellerCode) {
+        seller = candidate;
+        break;
+      }
+    }
+    return ReportMobileInvoiceCard(
+      data: ReportMobileInvoiceCardData(
+        number: fila.numero,
+        customerName: fila.cliente,
+        reference: fila.referencia,
+        invoiceNumber: fila.numeroFactura,
+        balance: fila.saldo,
+        cancelled: fila.anulada,
+        paid: fila.pagada,
+        partialPayment: fila.abonoParcial,
+        seller: sellerCode ?? '',
+        sellerDisplay: fila.anulada
+            ? (seller?.etiquetaCompacta ?? 'No aplica')
+            : (seller?.etiquetaCompacta ?? fila.vendedorVisible),
+        sellerTooltip: seller?.etiqueta ?? fila.vendedorVisible,
+        nailPolish: fila.esmalteVisible,
+        sellers: _vendedores.vendedores
+            .map((seller) => (
+                  value: seller.codigo,
+                  label: seller.etiqueta,
+                  selectedLabel: seller.etiquetaCompacta,
+                ))
+            .toList(growable: false),
+        onSellerChanged: fila.anulada
+            ? (value) => unawaited(_actualizarVendedor(fila, value))
+            : null,
+      ),
+      onOpenDetail: fila.referencia.trim().isEmpty
+          ? null
+          : () => _abrirDetalleFactura(fila),
+    );
+  }
 
   Widget _listaMovil() {
     final filas = _filasVisibles.map((item) => item.value).toList();
@@ -524,7 +542,13 @@ extension _ReporteScreenView on _ReporteScreenState {
         items: [
           const DropdownMenuItem(value: '', child: Text('Todos')),
           ..._vendedores.vendedores.map(
-            (v) => DropdownMenuItem(value: v.etiqueta, child: Text(v.etiqueta)),
+            (v) => DropdownMenuItem(
+              value: v.codigo,
+              child: Tooltip(
+                message: v.etiqueta,
+                child: Text(v.etiquetaCompacta),
+              ),
+            ),
           ),
         ],
         onChanged: (v) => _actualizarFiltros(() => _filtroVendedor = v ?? ''),
