@@ -10,6 +10,7 @@ class BillingCustomer {
     this.address,
     this.phone,
     this.email,
+    this.buyerIdentification,
     this.contactInvoiceDate,
     this.contactInvoiceReference,
     this.configurationActive = true,
@@ -24,6 +25,7 @@ class BillingCustomer {
   final int? paymentTermDays;
   final String? businessHours;
   final String? address, phone, email;
+  final String? buyerIdentification;
   final DateTime? contactInvoiceDate;
   final String? contactInvoiceReference;
   final bool configurationActive;
@@ -49,6 +51,7 @@ class BillingCustomer {
         address: address ?? this.address,
         phone: phone ?? this.phone,
         email: email ?? this.email,
+        buyerIdentification: buyerIdentification,
         contactInvoiceDate: contactInvoiceDate,
         contactInvoiceReference: contactInvoiceReference,
         configurationActive: configurationActive,
@@ -68,6 +71,7 @@ class BillingCustomer {
         address: _optionalText(json['address']),
         phone: _optionalText(json['phone']),
         email: _optionalText(json['email']),
+        buyerIdentification: _optionalText(json['buyer_identification']),
         contactInvoiceDate:
             DateTime.tryParse(json['contact_invoice_date']?.toString() ?? ''),
         contactInvoiceReference: _optionalText(json['contact_invoice_ref']),

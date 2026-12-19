@@ -1,4 +1,4 @@
-// ignore_for_file: prefer_const_constructors
+// ignore_for_file: prefer_const_constructors, use_build_context_synchronously
 
 import 'dart:async';
 import 'dart:ui' as ui;
@@ -7,9 +7,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config/organization_identity.dart';
+import '../models/billing_customer.dart';
 import '../models/fila_venta.dart';
 import 'diagnostic_logger.dart';
+import 'customer_terms_repository.dart';
+import 'supabase_reportes_service.dart';
 import 'web_download_stub.dart'
     if (dart.library.js_interop) 'web_download.dart';
 import 'receipt_file_stub.dart' if (dart.library.io) 'receipt_file_io.dart';
@@ -30,26 +35,89 @@ class PaymentReceiptEligibility {
   }
 }
 
+typedef PaymentReceiptInvoiceLoader = Future<InvoiceDetailSnapshot?> Function(
+    String reference);
+typedef PaymentReceiptCustomerLoader = Future<BillingCustomer?> Function(
+    String customerId);
+
 class PaymentReceiptData {
-  const PaymentReceiptData({required this.invoice});
+  const PaymentReceiptData({
+    required this.invoice,
+    this.organization = const OrganizationIdentity(
+      organizationId: '',
+      displayName: OrganizationIdentity.noDisponible,
+      legalName: OrganizationIdentity.noDisponible,
+      taxId: OrganizationIdentity.noDisponible,
+      address: OrganizationIdentity.noDisponible,
+    ),
+    this.customer,
+  });
 
   final FilaVenta invoice;
+  final OrganizationIdentity organization;
+  final BillingCustomer? customer;
 
   String get reference => _available(invoice.numeroFactura, invoice.referencia);
   String get receiptNumber => 'REC-$reference';
   String get fileName => 'comprobante_pago_$reference.png';
 
   String value(String value) => _available(value);
+
+  String get customerIdentification =>
+      _available(customer?.buyerIdentification ?? '');
+  String get customerAddress => _available(customer?.address ?? '');
+  String get customerPhone => _available(customer?.phone ?? '');
 }
 
 class PaymentReceiptPngService {
   PaymentReceiptPngService({
     void Function(Uint8List bytes, String fileName)? webDownload,
-  }) : _webDownload = webDownload ?? descargarArchivoWeb;
+    PaymentReceiptInvoiceLoader? invoiceLoader,
+    PaymentReceiptCustomerLoader? customerLoader,
+    String? organizationId,
+  })  : _webDownload = webDownload ?? descargarArchivoWeb,
+        _invoiceLoader = invoiceLoader ?? _loadCanonicalInvoice,
+        _customerLoader = customerLoader ?? _loadCanonicalCustomer,
+        _organizationId = organizationId ?? _currentOrganizationId();
 
   final void Function(Uint8List bytes, String fileName) _webDownload;
+  final PaymentReceiptInvoiceLoader _invoiceLoader;
+  final PaymentReceiptCustomerLoader _customerLoader;
+  final String? _organizationId;
 
-  Future<Uint8List> render(FilaVenta invoice, BuildContext context) async {
+  static Future<InvoiceDetailSnapshot?> _loadCanonicalInvoice(
+          String reference) =>
+      SupabaseReportesService().obtenerDetalleFactura(reference);
+
+  static Future<BillingCustomer?> _loadCanonicalCustomer(String customerId) =>
+      CustomerTermsRepository().findCustomerById(customerId);
+
+  static String? _currentOrganizationId() {
+    final user = Supabase.instance.client.auth.currentUser;
+    return user?.userMetadata?['organization_id']?.toString() ??
+        user?.appMetadata['organization_id']?.toString();
+  }
+
+  Future<PaymentReceiptData> hydrate(FilaVenta invoice) async {
+    final reference = invoice.referencia.trim().isEmpty
+        ? invoice.numeroFactura.trim()
+        : invoice.referencia.trim();
+    final snapshot = reference.isEmpty ? null : await _invoiceLoader(reference);
+    final canonicalInvoice = snapshot?.invoice ?? invoice;
+    BillingCustomer? customer;
+    final customerId = canonicalInvoice.customerId?.trim() ?? '';
+    if (customerId.isNotEmpty) {
+      customer = await _customerLoader(customerId);
+    }
+    return PaymentReceiptData(
+      invoice: canonicalInvoice,
+      organization: OrganizationIdentity.forOrganization(_organizationId),
+      customer: customer,
+    );
+  }
+
+  Future<Uint8List> render(FilaVenta invoice, BuildContext context,
+      {PaymentReceiptData? data}) async {
     if (!PaymentReceiptEligibility.canShare(invoice)) {
       throw StateError('La factura no cumple las condiciones del comprobante.');
     }
@@ -65,7 +133,7 @@ class PaymentReceiptPngService {
             child: RepaintBoundary(
               key: boundaryKey,
               child: PaymentReceiptWidget(
-                  data: PaymentReceiptData(invoice: invoice)),
+                  data: data ?? PaymentReceiptData(invoice: invoice)),
             ),
           ),
         ),
@@ -100,9 +168,10 @@ class PaymentReceiptPngService {
   }
 
   Future<void> share(FilaVenta invoice, BuildContext context) async {
-    final data = PaymentReceiptData(invoice: invoice);
+    final fallback = PaymentReceiptData(invoice: invoice);
     try {
-      final bytes = await render(invoice, context);
+      final data = await hydrate(invoice);
+      final bytes = await render(data.invoice, context, data: data);
       if (kIsWeb) {
         try {
           await SharePlus.instance.share(ShareParams(
@@ -122,7 +191,7 @@ class PaymentReceiptPngService {
         'Comprobante PNG',
         'No se pudo generar o compartir el comprobante',
         code: 'receipt_share_failed',
-        context: {'reference': data.reference},
+        context: {'reference': fallback.reference},
         error: error,
         stackTrace: stackTrace,
       );
@@ -174,26 +243,34 @@ class PaymentReceiptWidget extends StatelessWidget {
                       child: Image.asset(paymentReceiptLogoAsset,
                           width: 78, height: 78, fit: BoxFit.cover)),
                   const SizedBox(width: 16),
-                  const Expanded(
+                  Expanded(
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                        Text('Cosméticos HG',
+                        Text(data.organization.displayName,
                             style: TextStyle(
                                 fontSize: 26,
                                 fontWeight: FontWeight.w800,
                                 color: _wineDark)),
                         SizedBox(height: 5),
-                        Text('PERFECT NAILS',
+                        Text(data.organization.commercialName,
                             style: TextStyle(
                                 fontSize: 12,
                                 letterSpacing: 3,
                                 fontWeight: FontWeight.w800,
                                 color: _gold)),
                         SizedBox(height: 10),
-                        Text('No disponible',
+                        Text(data.organization.legalName,
                             style: TextStyle(
                                 color: Color(0xFF6F636A), fontSize: 13)),
+                        SizedBox(height: 3),
+                        Text('RUC: ${data.organization.taxId}',
+                            style: TextStyle(
+                                color: Color(0xFF6F636A), fontSize: 12)),
+                        SizedBox(height: 3),
+                        Text(data.organization.address,
+                            style: TextStyle(
+                                color: Color(0xFF6F636A), fontSize: 12)),
                       ])),
                 ])),
                 SizedBox(
@@ -236,9 +313,10 @@ class PaymentReceiptWidget extends StatelessWidget {
                           Expanded(
                               child: _Card('Datos del cliente', [
                             _Field('Cliente', invoice.cliente),
-                            const _Field('Identificación', ''),
-                            const _Field('Dirección', ''),
-                            const _Field('Teléfono', ''),
+                            _Field(
+                                'Identificación', data.customerIdentification),
+                            _Field('Dirección', data.customerAddress),
+                            _Field('Teléfono', data.customerPhone),
                           ])),
                           const SizedBox(width: 16),
                           Expanded(
@@ -248,9 +326,10 @@ class PaymentReceiptWidget extends StatelessWidget {
                                 invoice.numeroFactura.isEmpty
                                     ? invoice.referencia
                                     : invoice.numeroFactura),
-                            _Field('Fecha de emisión', invoice.fecha),
-                            _Field('Fecha de cancelación',
-                                _lastPaymentDate(payments)),
+                            _Field('Fecha de emisión',
+                                _invoiceDate(invoice.fecha)),
+                            _Field('Fecha de pago total',
+                                _fullPaymentDate(invoice, payments)),
                             _Field('Moneda', 'USD — Dólar estadounidense'),
                           ])),
                         ]),
@@ -295,7 +374,7 @@ class PaymentReceiptWidget extends StatelessWidget {
                         child: Row(children: [
                           Expanded(
                             child: Text(
-                                'Total recibido en ${payments.length} abonos',
+                                'Total recibido en ${_paymentCountLabel(payments.length)}',
                                 style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w700)),
@@ -315,9 +394,9 @@ class PaymentReceiptWidget extends StatelessWidget {
           Container(
               padding: const EdgeInsets.all(18),
               color: const Color(0xFFFBF7F9),
-              child: const Center(
+              child: Center(
                   child: Text(
-                      'Comprobante generado localmente bajo demanda · Cosméticos HG',
+                      'Comprobante generado localmente bajo demanda · ${data.organization.displayName}',
                       style:
                           TextStyle(color: Color(0xFF6F636A), fontSize: 12)))),
         ]),
@@ -335,11 +414,18 @@ class _Badge extends StatelessWidget {
           color: const Color(0xFFE4F5EC),
           border: Border.all(color: PaymentReceiptWidget._green),
           borderRadius: BorderRadius.circular(99)),
-      child: const Text('✓ PAGADA EN SU TOTALIDAD',
-          style: TextStyle(
-              color: PaymentReceiptWidget._green,
-              fontWeight: FontWeight.w800,
-              fontSize: 12)));
+      child: const Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.check_circle, size: 16, color: PaymentReceiptWidget._green),
+        SizedBox(width: 6),
+        Flexible(
+          child: Text('PAGADA EN SU TOTALIDAD',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: PaymentReceiptWidget._green,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11)),
+        ),
+      ]));
 }
 
 class _Notice extends StatelessWidget {
@@ -482,9 +568,21 @@ String _money(double value) =>
     '\$${value.toStringAsFixed(2).replaceAll('.', ',')}';
 String _date(DateTime value) =>
     '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
-String _lastPaymentDate(List<Abono> payments) {
-  for (final payment in payments.reversed) {
-    if (payment.fecha != null) return _date(payment.fecha!);
+String _invoiceDate(String value) {
+  final parsed = parseInvoiceDate(value);
+  return parsed == null ? _available(value) : _date(parsed);
+}
+
+String _paymentCountLabel(int count) =>
+    '$count ${count == 1 ? 'abono' : 'abonos'}';
+
+String _fullPaymentDate(FilaVenta invoice, List<Abono> payments) {
+  var paid = 0.0;
+  for (final payment in payments) {
+    paid += payment.valor;
+    if (paid + .005 >= invoice.venta) {
+      return payment.fecha == null ? 'No disponible' : _date(payment.fecha!);
+    }
   }
   return 'No disponible';
 }

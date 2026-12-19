@@ -1,16 +1,19 @@
 import 'package:cosmeticos_hg_reportes/models/fila_venta.dart';
+import 'package:cosmeticos_hg_reportes/models/billing_customer.dart';
+import 'package:cosmeticos_hg_reportes/services/supabase_reportes_service.dart';
 import 'package:cosmeticos_hg_reportes/services/payment_receipt_png_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 FilaVenta _invoice({
+  String reference = '000000903',
   double total = 25.67,
   String status = 'normal',
   List<Abono>? payments,
 }) =>
     FilaVenta(
       numero: 1,
-      referencia: '000000903',
+      referencia: reference,
       numeroFactura: '001-003-000000903',
       cliente: 'Cliente histórico',
       fecha: '10/12/2026',
@@ -60,6 +63,89 @@ void main() {
     expect(data.value('  '), 'No disponible');
   });
 
+  test('hidrata organización, cliente y pagos desde fuentes canónicas',
+      () async {
+    final canonical = _invoice(
+      reference: '000000914',
+      payments: [
+        Abono(valor: 10, numeroRecibo: 41, comentario: 'Inicial')
+          ..fecha = DateTime(2026, 12, 18),
+        Abono(valor: 15.67, numeroRecibo: 42, comentario: 'Final')
+          ..fecha = DateTime(2026, 12, 19),
+      ],
+    )..customerId = 'customer-914';
+    final service = PaymentReceiptPngService(
+      organizationId: '5d8b40ec-a782-47d5-bdd0-86bd70ff1a9c',
+      invoiceLoader: (reference) async {
+        expect(reference, '000000914');
+        return InvoiceDetailSnapshot(
+          invoice: canonical,
+          reportMonth: '2026-12',
+          overdue: false,
+        );
+      },
+      customerLoader: (customerId) async {
+        expect(customerId, 'customer-914');
+        return const BillingCustomer(
+          id: 'customer-914',
+          name: 'Cliente 914',
+          commercialName: '',
+          paymentTermDays: null,
+          buyerIdentification: '0102030405',
+          address: 'Dirección canónica',
+          phone: '0999999999',
+        );
+      },
+    );
+
+    final data = await service.hydrate(_invoice(
+      reference: '000000914',
+      payments: [Abono(valor: 25.67)],
+    ));
+    expect(data.invoice.referencia, '000000914');
+    expect(data.organization.legalName, 'GIRON SOTO HENRY FABIAN');
+    expect(data.organization.taxId, '1103433114001');
+    expect(data.organization.address, 'Parroquia Tarqui, barrio Las Américas');
+    expect(data.customerIdentification, '0102030405');
+    expect(data.customerAddress, 'Dirección canónica');
+    expect(data.customerPhone, '0999999999');
+  });
+
+  test('no cruza clientes entre organizaciones y conserva ausentes', () async {
+    final customerByOrg = <String, BillingCustomer>{
+      'org-a/customer-a': const BillingCustomer(
+        id: 'customer-a',
+        name: 'A',
+        commercialName: '',
+        paymentTermDays: null,
+        phone: '111',
+      ),
+      'org-b/customer-a': const BillingCustomer(
+        id: 'customer-a',
+        name: 'B',
+        commercialName: '',
+        paymentTermDays: null,
+        address: 'B',
+      ),
+    };
+    Future<PaymentReceiptData> load(String org) => PaymentReceiptPngService(
+          organizationId: org,
+          invoiceLoader: (_) async => InvoiceDetailSnapshot(
+            invoice: _invoice()..customerId = 'customer-a',
+            reportMonth: '',
+            overdue: false,
+          ),
+          customerLoader: (id) async => customerByOrg['$org/$id'],
+        ).hydrate(_invoice());
+
+    final a = await load('org-a');
+    final b = await load('org-b');
+    expect(a.customerPhone, '111');
+    expect(a.customerAddress, 'No disponible');
+    expect(b.customerPhone, 'No disponible');
+    expect(b.customerAddress, 'B');
+  });
+
   testWidgets('widget aislado incluye abonos y no productos', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1000, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -73,5 +159,41 @@ void main() {
     expect(find.textContaining('Inicial'), findsOneWidget);
     expect(find.textContaining('Final'), findsOneWidget);
     expect(find.text('Ver resumen de productos'), findsNothing);
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    expect(find.textContaining('2 abonos'), findsOneWidget);
+  });
+
+  testWidgets('formatea fecha total y singular con fecha ausente',
+      (tester) async {
+    final invoice = _invoice(payments: [
+      Abono(valor: 25.67, numeroRecibo: 9)..fecha = DateTime(2026, 12, 19),
+    ]);
+    await tester.pumpWidget(MaterialApp(
+      home: SingleChildScrollView(
+        child: PaymentReceiptWidget(
+          data: PaymentReceiptData(invoice: invoice),
+        ),
+      ),
+    ));
+    expect(find.text('19/12/2026'), findsOneWidget);
+    expect(find.textContaining('1 abono'), findsOneWidget);
+    expect(find.text('Fecha de pago total'), findsOneWidget);
+    expect(find.text('Fecha de cancelación'), findsNothing);
+  });
+
+  testWidgets('muestra No disponible cuando falta la fecha semántica del abono',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+      home: SingleChildScrollView(
+        child: PaymentReceiptWidget(
+          data: PaymentReceiptData(
+            invoice: _invoice(payments: [Abono(valor: 25.67)]),
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('Fecha: No disponible'), findsOneWidget);
   });
 }

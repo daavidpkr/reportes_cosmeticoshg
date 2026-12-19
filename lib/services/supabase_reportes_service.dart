@@ -753,9 +753,17 @@ class SupabaseReportesService {
       params: {'p_ref_fact': reference},
     );
     if (response == null) return null;
-    return invoiceDetailSnapshotFromJson(
+    final snapshot = invoiceDetailSnapshotFromJson(
       Map<String, dynamic>.from(response as Map),
     );
+    final term = await _client
+        .from('invoice_payment_terms')
+        .select('customer_id')
+        .eq('factura_id', reference)
+        .eq('active', true)
+        .maybeSingle();
+    snapshot.invoice.customerId = term?['customer_id']?.toString();
+    return snapshot;
   }
 
   Future<List<GlobalInvoiceRow>> buscarFilasGlobales(

@@ -56,7 +56,7 @@ class CustomerTermsRepository implements CustomerTermsDataSource {
     final row = await _client
         .from('billing_customers')
         .select(
-            'id,name,commercial_name,payment_term_days,horario_atencion,configuration_active')
+            'id,name,commercial_name,buyer_identification,payment_term_days,horario_atencion,address,phone,email,configuration_active')
         .eq('id', customerId)
         .maybeSingle();
     return row == null ? null : BillingCustomer.fromJson(row);
