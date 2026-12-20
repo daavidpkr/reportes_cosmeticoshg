@@ -181,7 +181,7 @@ class ReportPaymentsController {
               .savePaymentAtomic(row, reportName, index, proposedPayment, isNew)
           : await service.savePayment(proposal, reportName);
       _replacePayments(row, confirmed);
-      await onPersisted?.call();
+      await _notifyPersisted();
       final completed = isFullPaymentTransition(rowSnapshot, confirmed)
           ? FilaVenta.fromJson(confirmed.toJson())
           : null;
@@ -252,7 +252,7 @@ class ReportPaymentsController {
         Abono.fromJson(row.abonos[index].toJson()),
       );
       _replacePayments(row, confirmed);
-      await onPersisted?.call();
+      await _notifyPersisted();
       return const ReportPaymentResult(ReportPaymentStatus.saved);
     } catch (error) {
       unawaited(_logFailure('delete', error));
@@ -291,4 +291,15 @@ class ReportPaymentsController {
           },
         },
       );
+
+  Future<void> _notifyPersisted() async {
+    try {
+      await onPersisted?.call();
+    } catch (error) {
+      // The remote mutation has already been confirmed. A refresh/listener
+      // failure must not turn a successful payment operation into a false
+      // network/server error or trigger a second mutation.
+      unawaited(_logFailure('refresh after payment mutation', error));
+    }
+  }
 }

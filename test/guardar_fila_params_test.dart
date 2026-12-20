@@ -4,6 +4,61 @@ import 'package:cosmeticos_hg_reportes/services/supabase_reportes_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('canonical deletion confirmation accepts the post-delete snapshot', () {
+    final before = [
+      Abono(valor: 12.50, numeroRecibo: 895, comentario: 'Efectivo'),
+      Abono(valor: 4.25, comentario: 'Transferencia'),
+    ];
+    final after = [before[1]];
+
+    expect(
+      abonoEliminadoEnSnapshotCanonico(
+        antes: before,
+        despues: after,
+        indice: 0,
+      ),
+      isTrue,
+    );
+  });
+
+  test('canonical deletion confirmation rejects a surviving payment', () {
+    final before = [Abono(valor: 12.50), Abono(valor: 4.25)];
+
+    expect(
+      abonoEliminadoEnSnapshotCanonico(
+        antes: before,
+        despues: before,
+        indice: 0,
+      ),
+      isFalse,
+    );
+  });
+
+  test('canonical deletion confirmation preserves multiple other payments', () {
+    final before = [
+      Abono(valor: 10, numeroRecibo: 1),
+      Abono(valor: 12.50, numeroRecibo: 895),
+      Abono(valor: 4.25, comentario: 'Otro'),
+    ];
+
+    expect(
+      abonoEliminadoEnSnapshotCanonico(
+        antes: before,
+        despues: [before[0], before[2]],
+        indice: 1,
+      ),
+      isTrue,
+    );
+    expect(
+      abonoEliminadoEnSnapshotCanonico(
+        antes: before,
+        despues: [before[0], Abono(valor: 99), before[2]],
+        indice: 1,
+      ),
+      isFalse,
+    );
+  });
+
   test('monthly import preserves full references and the selected period', () {
     final params = construirParametrosImportarFacturas(
       facturas: [

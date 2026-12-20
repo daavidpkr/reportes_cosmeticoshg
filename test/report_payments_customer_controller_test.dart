@@ -296,6 +296,78 @@ void main() {
       expect(service.deletes, 1);
     });
 
+    test('does not retry after a network error and keeps the payment',
+        () async {
+      row = invoice(payments: [Abono(valor: 12.50)]);
+      service.deleteError = 'SocketException: network unavailable';
+
+      final result = await controller.delete(
+        row: row,
+        reportName: 'Diciembre 2026',
+        index: 0,
+      );
+
+      expect(result.status, ReportPaymentStatus.network);
+      expect(service.deletes, 1);
+      expect(row.totalAbonos, 12.50);
+    });
+
+    test('classifies an expired session without retrying', () async {
+      row = invoice(payments: [Abono(valor: 12.50)]);
+      service.deleteError = 'JWT expired: 401 unauthorized';
+
+      final result = await controller.delete(
+        row: row,
+        reportName: 'Diciembre 2026',
+        index: 0,
+      );
+
+      expect(result.status, ReportPaymentStatus.session);
+      expect(service.deletes, 1);
+    });
+
+    test('handles the canonical 000000895 amount and leaves other payments',
+        () async {
+      row = FilaVenta(
+        numero: 895,
+        referencia: '000000895',
+        numeroFactura: '000000895',
+        venta: 29.25,
+        abonos: [
+          Abono(valor: 12.50, fecha: DateTime(2026, 12, 20)),
+          Abono(valor: 4.25, comentario: 'Otro abono'),
+        ],
+      );
+
+      final result = await controller.delete(
+        row: row,
+        reportName: 'Diciembre 2026',
+        index: 0,
+      );
+
+      expect(result.succeeded, isTrue);
+      expect(row.abonos.single.valor, 4.25);
+      expect(service.deletes, 1);
+    });
+
+    test('keeps delete success when a post-delete refresh throws', () async {
+      row = invoice(payments: [Abono(valor: 12.50)]);
+      controller = ReportPaymentsController(
+        service: service,
+        onPersisted: () async => throw StateError('refresh failed'),
+      );
+
+      final result = await controller.delete(
+        row: row,
+        reportName: 'Diciembre 2026',
+        index: 0,
+      );
+
+      expect(result.succeeded, isTrue);
+      expect(row.totalAbonos, 0);
+      expect(service.deletes, 1);
+    });
+
     test('refreshes the captured row after conflict and succeeds on retry',
         () async {
       row = invoice(payments: [

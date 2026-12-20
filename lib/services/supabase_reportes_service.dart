@@ -12,6 +12,36 @@ bool _esAbonoCanonico(Abono payment) =>
     payment.numeroRecibo != null ||
     payment.comentario.trim().isNotEmpty;
 
+bool abonoEliminadoEnSnapshotCanonico({
+  required List<Abono> antes,
+  required List<Abono> despues,
+  required int indice,
+}) {
+  if (indice < 0 ||
+      indice >= antes.length ||
+      despues.length != antes.length - 1) {
+    return false;
+  }
+  final esperado = <Abono>[
+    ...antes.take(indice),
+    ...antes.skip(indice + 1),
+  ];
+  if (esperado.length != despues.length) return false;
+  for (var i = 0; i < esperado.length; i++) {
+    if (!_abonosIguales(esperado[i], despues[i])) return false;
+  }
+  return true;
+}
+
+bool _abonosIguales(Abono left, Abono right) =>
+    left.valor == right.valor &&
+    left.numeroRecibo == right.numeroRecibo &&
+    left.comentario.trim() == right.comentario.trim() &&
+    _fechaAbono(left.fecha) == _fechaAbono(right.fecha);
+
+String? _fechaAbono(DateTime? value) =>
+    value?.toIso8601String().substring(0, 10);
+
 class ReportPaymentConflictException implements Exception {
   const ReportPaymentConflictException({required this.snapshot, this.cause});
 
@@ -1410,28 +1440,36 @@ class SupabaseReportesService {
     if (fila.anulada) {
       throw StateError('Factura anulada: las acciones están bloqueadas');
     }
-    final canonicalCount = fila.abonos
-        .where((payment) =>
-            payment.valor != 0 ||
-            payment.numeroRecibo != null ||
-            payment.comentario.trim().isNotEmpty)
-        .length;
+    final canonicos =
+        fila.abonos.where(_esAbonoCanonico).toList(growable: false);
+    final indiceCanonico =
+        fila.abonos.take(indice).where(_esAbonoCanonico).length;
+    if (indiceCanonico >= canonicos.length ||
+        !_abonosIguales(canonicos[indiceCanonico], esperado)) {
+      throw ReportPaymentConflictException(
+        snapshot: await _leerFilaConPagos(fila, mesReporte),
+      );
+    }
+
+    Object? rpcError;
+    StackTrace? rpcStackTrace;
     try {
       await _client.rpc('enterprise_delete_report_payment',
           params: construirParametrosEliminarAbono(
             fila: fila,
             mesReporte: mesReporte,
-            indice: indice,
+            indice: indiceCanonico,
             esperado: esperado,
             requestId: newRequestId(),
           ));
-    } on PostgrestException catch (error) {
-      if (!_esConflictoAbono(error)) rethrow;
-      throw ReportPaymentConflictException(
-        snapshot: await _leerFilaConPagos(fila, mesReporte),
-        cause: error,
-      );
+    } catch (error, stackTrace) {
+      rpcError = error;
+      rpcStackTrace = stackTrace;
     }
+
+    // The RPC returns void. PostgREST can still surface a transport/protocol
+    // error after PostgreSQL has committed the delete, so this read is
+    // mandatory on both the success and exception paths.
     final persistida = await _client
         .from('reportes_ventas')
         .select(
@@ -1444,11 +1482,6 @@ class SupabaseReportesService {
     final recibos = persistida['numeros_recibo'] as List? ?? const [];
     final comentarios = persistida['comentarios_abonos'] as List? ?? const [];
     final fechas = persistida['fechas_abonos'] as List? ?? const [];
-    if (abonos.length != canonicalCount - 1 ||
-        recibos.length != abonos.length ||
-        comentarios.length != abonos.length) {
-      throw StateError('payment deletion was not confirmed');
-    }
     final confirmada = FilaVenta.fromJson(fila.toJson());
     confirmada.abonos
       ..clear()
@@ -1470,7 +1503,26 @@ class SupabaseReportesService {
     while (confirmada.abonos.length < 2) {
       confirmada.abonos.add(Abono());
     }
-    return confirmada;
+
+    final despuesCanonicos = confirmada.abonos.where(_esAbonoCanonico).toList();
+    if (abonoEliminadoEnSnapshotCanonico(
+      antes: canonicos,
+      despues: despuesCanonicos,
+      indice: indiceCanonico,
+    )) {
+      return confirmada;
+    }
+
+    if (rpcError != null) {
+      if (rpcError is PostgrestException && _esConflictoAbono(rpcError)) {
+        throw ReportPaymentConflictException(
+          snapshot: confirmada,
+          cause: rpcError,
+        );
+      }
+      Error.throwWithStackTrace(rpcError, rpcStackTrace!);
+    }
+    throw ReportPaymentConflictException(snapshot: confirmada);
   }
 
   Future<void> eliminarFila(int numeroFila, String mesReporte) =>
