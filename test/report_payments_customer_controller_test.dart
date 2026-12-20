@@ -27,6 +27,7 @@ FilaVenta invoice({
 
 class FakePaymentsService implements ReportPaymentsService {
   bool fail = false;
+  String? deleteError;
   Completer<FilaVenta>? blocker;
   int saves = 0;
   int deletes = 0;
@@ -39,6 +40,7 @@ class FakePaymentsService implements ReportPaymentsService {
     Abono expected,
   ) async {
     deletes++;
+    if (deleteError != null) throw StateError(deleteError!);
     if (fail) throw StateError('delete failed');
     return FilaVenta.fromJson(row.toJson())..abonos.removeAt(index);
   }
@@ -267,6 +269,20 @@ void main() {
       );
       expect(failed.status, ReportPaymentStatus.failed);
       expect(row.totalAbonos, before);
+    });
+
+    test('classifies a remote payment conflict without mutating the row',
+        () async {
+      row = invoice(payments: [Abono(valor: 25)]);
+      service.deleteError = 'payment_conflict reload_and_confirm';
+      final result = await controller.delete(
+        row: row,
+        reportName: 'Diciembre 2026',
+        index: 0,
+      );
+      expect(result.status, ReportPaymentStatus.conflict);
+      expect(row.totalAbonos, 25);
+      expect(service.deletes, 1);
     });
   });
 

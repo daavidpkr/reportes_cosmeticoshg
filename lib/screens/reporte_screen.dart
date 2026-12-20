@@ -1426,9 +1426,25 @@ class _ReporteScreenState extends State<ReporteScreen>
     );
     if (!resultado.succeeded) {
       if (!mounted) return;
-      _mostrarErrorNube(
-        'No fue posible eliminar el abono. Pudo cambiar en otro dispositivo; actualiza e inténtalo nuevamente.',
-      );
+      if (resultado.status == ReportPaymentStatus.conflict) {
+        await _cargarReportes();
+        if (!mounted) return;
+        _mostrarErrorNube(
+          'El abono cambió en otro dispositivo. Los datos fueron actualizados; revísalos y confirma nuevamente.',
+        );
+      } else if (resultado.status == ReportPaymentStatus.cancelled) {
+        _mostrarErrorNube(
+            'La factura está anulada y no admite cambios financieros.');
+      } else if (resultado.status == ReportPaymentStatus.permission) {
+        _mostrarErrorNube('No tienes permisos para eliminar este abono.');
+      } else if (resultado.status == ReportPaymentStatus.invalid) {
+        _mostrarErrorNube(
+            'Los datos del abono no son válidos. Actualiza e inténtalo nuevamente.');
+      } else {
+        _mostrarErrorNube(
+          'No fue posible eliminar el abono por un error de red o del servidor. No se reintentó automáticamente.',
+        );
+      }
       return;
     }
     if (mesReporte == null) {

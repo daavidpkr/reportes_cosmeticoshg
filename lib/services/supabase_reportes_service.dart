@@ -57,6 +57,7 @@ Map<String, dynamic> construirParametrosEliminarAbono({
 }) =>
     {
       'p_request_id': requestId,
+      'p_ref_fact': fila.referencia.trim(),
       'p_row_number': fila.numero,
       'p_report_name': mesReporte,
       'p_payment_index': indice,

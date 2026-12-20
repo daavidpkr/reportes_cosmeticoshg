@@ -114,12 +114,14 @@ void main() {
     );
     expect(params, {
       'p_request_id': '00000000-0000-0000-0000-000000000006',
+      'p_ref_fact': '000000608',
       'p_row_number': 17,
       'p_report_name': 'Julio 2026',
       'p_payment_index': 1,
       'p_expected_amount': 40,
       'p_expected_receipt': 6080,
       'p_expected_comment': 'Transferencia',
+      'p_expected_date': null,
     });
   });
 

@@ -2,7 +2,16 @@ import '../../models/fila_venta.dart';
 import '../../services/supabase_reportes_service.dart';
 import '../../services/payment_completion.dart';
 
-enum ReportPaymentStatus { saved, rejected, busy, failed }
+enum ReportPaymentStatus {
+  saved,
+  rejected,
+  busy,
+  conflict,
+  cancelled,
+  permission,
+  invalid,
+  failed,
+}
 
 class ReportPaymentResult {
   const ReportPaymentResult(this.status, {this.message, this.completedInvoice});
@@ -67,6 +76,24 @@ class ReportPaymentsController {
   final ReportPaymentsService service;
   final Future<void> Function()? onPersisted;
   final Set<String> _pending = {};
+
+  ReportPaymentStatus _statusFromError(Object error) {
+    final message = error.toString().toLowerCase();
+    if (message.contains('payment_conflict') ||
+        message.contains('reload_and_confirm')) {
+      return ReportPaymentStatus.conflict;
+    }
+    if (message.contains('invoice_cancelled')) {
+      return ReportPaymentStatus.cancelled;
+    }
+    if (message.contains('permission') || message.contains('42501')) {
+      return ReportPaymentStatus.permission;
+    }
+    if (message.contains('invalid_payment')) {
+      return ReportPaymentStatus.invalid;
+    }
+    return ReportPaymentStatus.failed;
+  }
 
   Future<ReportPaymentResult> save({
     required FilaVenta row,
@@ -133,7 +160,7 @@ class ReportPaymentsController {
       );
     } catch (error) {
       return ReportPaymentResult(
-        ReportPaymentStatus.failed,
+        _statusFromError(error),
         message: error.toString(),
       );
     } finally {
@@ -192,7 +219,7 @@ class ReportPaymentsController {
       return const ReportPaymentResult(ReportPaymentStatus.saved);
     } catch (error) {
       return ReportPaymentResult(
-        ReportPaymentStatus.failed,
+        _statusFromError(error),
         message: error.toString(),
       );
     } finally {
