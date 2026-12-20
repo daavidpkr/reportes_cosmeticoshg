@@ -28,6 +28,7 @@ jobs:
       title: ${{ steps.policy.outputs.title }}
       description: ${{ steps.policy.outputs.description }}
       android_release: ${{ steps.policy.outputs.android_release }}
+      correction: ${{ steps.policy.outputs.correction }}
     steps:
       - name: Checkout completo
         uses: actions/checkout@v6
@@ -160,7 +161,8 @@ jobs:
       needs.version.outputs.android_release == 'true' &&
       (needs.version.outputs.release_type == 'minor' ||
       needs.version.outputs.release_type == 'major' ||
-      needs.version.outputs.mandatory == 'true')
+      needs.version.outputs.mandatory == 'true' ||
+      needs.version.outputs.correction == 'true')
     uses: ./.github/workflows/android-release.yml
     with:
       ref: ${{ needs.version.outputs.release_sha }}
