@@ -471,8 +471,10 @@ class _ReporteScreenState extends State<ReporteScreen>
     }
     final loaded = await _syncController.loadInitial();
     if (!loaded) {
-      _mostrarErrorNube(
-          'No se pudieron cargar los reportes: ${_syncController.error}');
+      final error = _syncController.error;
+      _mostrarErrorNube(error is JwtSessionLoadException
+          ? error.toString()
+          : 'No se pudieron cargar los reportes: $error');
     } else if (mounted) {
       _activarReporte(_reportes.activo, guardar: false);
     }
@@ -855,6 +857,48 @@ class _ReporteScreenState extends State<ReporteScreen>
   }
 
   Future<void> _actualizarVendedor(FilaVenta fila, String vendedor) async {
+    final canonical = canonicalSellerCode(vendedor, _vendedores.vendedores);
+    if (fila.anulada && canonical != null) {
+      final confirmar = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Reactivar factura'),
+          content: const Text(
+            '¿Reactivar factura? Sus valores volverán a incluirse en los reportes',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              key: const ValueKey('confirm-reactivate-invoice'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Reactivar factura'),
+            ),
+          ],
+        ),
+      );
+      if (confirmar != true || !mounted) return;
+      final reactivada = await _invoiceController.reactivateSeller(
+        _filas,
+        fila,
+        canonical,
+        _reportes.activo.nombre,
+      );
+      if (!mounted) return;
+      if (!reactivada) {
+        _mostrarErrorNube('No se pudo reactivar la factura.');
+        return;
+      }
+      _reportes.activo.filas = _filas;
+      setState(() {});
+      // Reload the joined operational status, aggregates, filters and
+      // consumers in one complete snapshot; Realtime remains subscribed.
+      await _cargarReportes();
+      await _actualizarConsumidoresDeAbonos();
+      return;
+    }
     final guardado = await _invoiceController.updateSeller(
       _filas,
       fila,

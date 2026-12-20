@@ -84,6 +84,18 @@ class FakeInvoiceService implements ReportInvoiceService {
   bool fail = false;
   final saved = <FilaVenta>[];
   Factura? canonical;
+  final reactivated = <String>[];
+
+  @override
+  Future<void> reactivateInvoice(
+    String reference,
+    String sellerCode,
+    String reportName,
+    int rowNumber,
+  ) async {
+    if (fail) throw StateError('persistence failed');
+    reactivated.add('$reference:$sellerCode');
+  }
 
   @override
   Future<void> deleteMasterInvoice(String reference) async {
@@ -264,6 +276,48 @@ void main() {
       expect(reloaded.vendedor, isEmpty);
       expect(reloaded.anulada, isTrue);
       expect(reloaded.totalAbonos, 20);
+    });
+
+    test('reactiva por el camino canónico y conserva abonos y esmaltes',
+        () async {
+      final row = FilaVenta(
+        numero: 8,
+        referencia: '001',
+        vendedor: 'ANULADA',
+        operationalStatus: 'cancelled',
+        venta: 120,
+        esmalte: 4,
+        abonos: [Abono(valor: 20), Abono()],
+      );
+      rows
+        ..clear()
+        ..addAll([row, FilaVenta(numero: 9)]);
+
+      expect(
+        await controller.reactivateSeller(rows, row, '01', 'Enero 2026'),
+        isTrue,
+      );
+      expect(service.reactivated, ['001:01']);
+      expect(row.operationalStatus, 'normal');
+      expect(row.vendedor, '01');
+      expect(row.totalAbonos, 20);
+      expect(row.esmalte, 4);
+    });
+
+    test('no permite reactivar sin RPC autorizado', () async {
+      final row = FilaVenta(
+        numero: 8,
+        referencia: '001',
+        vendedor: 'ANULADA',
+        operationalStatus: 'cancelled',
+      );
+      rows
+        ..clear()
+        ..addAll([row, FilaVenta(numero: 9)]);
+      expect(
+          await controller.updateSeller(rows, row, '01', 'Enero 2026'), isTrue);
+      expect(row.operationalStatus, 'cancelled');
+      expect(service.reactivated, isEmpty);
     });
   });
 }

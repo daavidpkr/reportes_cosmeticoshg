@@ -31,6 +31,7 @@
 
   <title>Cosméticos HG - Reportes</title>
   <link rel="manifest" href="manifest.json">
+  <meta name="app-version" content="2.9.0+49">
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs" type="module"></script>
   <script type="module">
     var { pdfjsLib } = globalThis;
@@ -50,6 +51,20 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    // Pages/PWA must not keep an older Flutter bundle after a release. This
+    // runs before bootstrap and is scoped to the deployed app version.
+    (async () => {
+      const version = '2.9.0+49';
+      const key = `cosmeticos-hg-cache-clean-${version}`;
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, '1');
+      const registrations = await navigator.serviceWorker?.getRegistrations?.() || [];
+      await Promise.all(registrations.map((registration) => registration.unregister()));
+      const cacheNames = await globalThis.caches?.keys?.() || [];
+      await Promise.all(cacheNames.map((name) => globalThis.caches.delete(name)));
+    })();
+  </script>
+  <script src="flutter_bootstrap.js?v=2.9.0-49" async></script>
 </body>
 </html>

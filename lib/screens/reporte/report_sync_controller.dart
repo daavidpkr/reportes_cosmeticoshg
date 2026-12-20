@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../services/reportes_store.dart';
 import '../../services/supabase_reportes_service.dart';
@@ -79,18 +80,30 @@ class VendedoresSyncAdapter implements ReportSyncVendorsStore {
   Future<void> load() => _store.cargar();
 }
 
+class JwtSessionLoadException implements Exception {
+  const JwtSessionLoadException();
+
+  @override
+  String toString() =>
+      'Activa fecha y hora automáticas e inicia sesión nuevamente';
+}
+
 class ReportSyncController extends ChangeNotifier {
   ReportSyncController({
     required ReportSyncService service,
     required ReportSyncReportsStore reports,
     required ReportSyncVendorsStore vendors,
+    Future<void> Function()? refreshSession,
   })  : _service = service,
         _reports = reports,
-        _vendors = vendors;
+        _vendors = vendors,
+        _refreshSession = refreshSession ??
+            (() => Supabase.instance.client.auth.refreshSession());
 
   final ReportSyncService _service;
   final ReportSyncReportsStore _reports;
   final ReportSyncVendorsStore _vendors;
+  final Future<void> Function() _refreshSession;
   bool _loading = false;
   bool _refreshing = false;
   int _generation = 0;
@@ -148,12 +161,28 @@ class ReportSyncController extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      final results = await Future.wait<dynamic>([
-        _service.fetchReports(),
-        _service.fetchAggregates(),
-        _service.fetchMonthlySummary(),
-        _vendors.load(),
-      ]);
+      var jwtRetried = false;
+      late List<dynamic> results;
+      while (true) {
+        try {
+          results = await Future.wait<dynamic>([
+            _service.fetchReports(),
+            _service.fetchAggregates(),
+            _service.fetchMonthlySummary(),
+            _vendors.load(),
+          ]);
+          break;
+        } catch (error) {
+          if (!_isFutureJwt(error)) rethrow;
+          if (jwtRetried) throw const JwtSessionLoadException();
+          jwtRetried = true;
+          try {
+            await _refreshSession();
+          } catch (_) {
+            throw const JwtSessionLoadException();
+          }
+        }
+      }
       if (_disposed || generation != _generation) return false;
       final reportData = List<Map<String, dynamic>>.from(results[0] as List);
       final aggregates = results[1] as ReportAggregates;
@@ -188,6 +217,15 @@ class ReportSyncController extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  bool _isFutureJwt(Object error) {
+    if (error is PostgrestException) {
+      return error.code == 'PGRST303' ||
+          error.message.toLowerCase().contains('jwt issued at future');
+    }
+    final text = error.toString().toLowerCase();
+    return text.contains('pgrst303') || text.contains('jwt issued at future');
   }
 
   @override

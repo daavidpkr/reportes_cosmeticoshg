@@ -627,14 +627,18 @@ class _Field extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 9),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(
-              width: 125,
+              width: 148,
               child: Text(label,
                   style: const TextStyle(
                       color: Color(0xFF6F636A),
                       fontSize: 12,
-                      fontWeight: FontWeight.w700))),
+                      fontWeight: FontWeight.w700),
+                  softWrap: true)),
+          const SizedBox(width: 14),
           Expanded(
               child: Text(_available(value),
+                  softWrap: true,
+                  overflow: TextOverflow.visible,
                   style: const TextStyle(fontWeight: FontWeight.w700)))
         ]));
   }

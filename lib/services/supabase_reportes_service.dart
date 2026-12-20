@@ -1240,6 +1240,21 @@ class SupabaseReportesService {
     return confirmada;
   }
 
+  Future<void> reactivarFactura({
+    required String referencia,
+    required String codigoVendedor,
+    required String mesReporte,
+    required int numeroFila,
+  }) async {
+    await _client.rpc('enterprise_reactivate_invoice', params: {
+      'p_request_id': newRequestId(),
+      'p_ref_fact': referencia.trim(),
+      'p_seller_code': codigoVendedor.trim().toUpperCase(),
+      'p_report_name': mesReporte,
+      'p_row_number': numeroFila,
+    });
+  }
+
   Future<FilaVenta> eliminarAbono(
       FilaVenta fila, String mesReporte, int indice, Abono esperado) async {
     if (fila.anulada) {

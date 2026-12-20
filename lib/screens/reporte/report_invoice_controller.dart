@@ -19,6 +19,12 @@ class VendedoresStoreInvoiceAdapter implements ReportSellerSource {
 
 abstract interface class ReportInvoiceService {
   Future<FilaVenta> saveRow(FilaVenta row, String reportName);
+  Future<void> reactivateInvoice(
+    String reference,
+    String sellerCode,
+    String reportName,
+    int rowNumber,
+  );
   Future<void> deleteMasterInvoice(String reference);
   Future<Factura?> findCanonical(String reference);
 }
@@ -31,6 +37,20 @@ class SupabaseReportInvoiceService implements ReportInvoiceService {
   @override
   Future<FilaVenta> saveRow(FilaVenta row, String reportName) =>
       service.guardarFila(row, reportName);
+
+  @override
+  Future<void> reactivateInvoice(
+    String reference,
+    String sellerCode,
+    String reportName,
+    int rowNumber,
+  ) =>
+      service.reactivarFactura(
+        referencia: reference,
+        codigoVendedor: sellerCode,
+        mesReporte: reportName,
+        numeroFila: rowNumber,
+      );
 
   @override
   Future<void> deleteMasterInvoice(String reference) =>
@@ -105,6 +125,31 @@ class ReportInvoiceController {
     String reportName,
   ) =>
       _updateField(rows, row, reportName, () => row.esmalte = count);
+
+  Future<bool> reactivateSeller(
+    List<FilaVenta> rows,
+    FilaVenta row,
+    String seller,
+    String reportName,
+  ) async {
+    if (!row.anulada) return false;
+    final canonical = canonicalSellerCode(seller, sellers.sellers);
+    if (canonical == null) return false;
+    try {
+      await service.reactivateInvoice(
+        row.referencia.trim(),
+        canonical,
+        reportName,
+        row.numero,
+      );
+      row
+        ..vendedor = canonical
+        ..operationalStatus = 'normal';
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<bool> _updateField(
     List<FilaVenta> rows,
