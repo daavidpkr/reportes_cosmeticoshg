@@ -368,6 +368,25 @@ void main() {
       expect(service.deletes, 1);
     });
 
+    test('keeps save success when the post-save refresh throws', () async {
+      row = invoice(payments: [Abono(valor: 12.50)]);
+      controller = ReportPaymentsController(
+        service: service,
+        onPersisted: () async => throw StateError('refresh failed'),
+      );
+
+      final result = await controller.save(
+        row: row,
+        reportName: 'Diciembre 2026',
+        index: 0,
+        payment: Abono(valor: 12.50),
+      );
+
+      expect(result.succeeded, isTrue);
+      expect(row.totalAbonos, 12.50);
+      expect(service.saves, 1);
+    });
+
     test('refreshes the captured row after conflict and succeeds on retry',
         () async {
       row = invoice(payments: [

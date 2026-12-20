@@ -493,18 +493,15 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     if (confirmed == true && mounted) {
       final saved = await controller.payInFull(entry);
       if (!mounted) return;
-      var refreshed = saved;
       if (saved) {
         try {
           await widget.onPaymentPersisted?.call();
-        } catch (_) {
-          refreshed = false;
-        }
+        } catch (_) {}
       }
-      await _offerReceiptIfCompleted(entry, saved && refreshed);
+      await _offerReceiptIfCompleted(entry, saved);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(saved && refreshed
+          content: Text(saved
               ? 'Factura marcada como pagada.'
               : saved
                   ? 'El pago se guardó, pero no se pudieron actualizar los reportes. Usa Actualizar datos.'
@@ -523,18 +520,15 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
         payInFull: payInFull,
         paymentDate: paymentDate);
     if (!mounted) return;
-    var refreshed = saved;
     if (saved) {
       try {
         await widget.onPaymentPersisted?.call();
-      } catch (_) {
-        refreshed = false;
-      }
+      } catch (_) {}
     }
-    await _offerReceiptIfCompleted(entry, saved && refreshed);
+    await _offerReceiptIfCompleted(entry, saved);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(saved && refreshed
+        content: Text(saved
             ? 'Abono registrado correctamente.'
             : saved
                 ? 'El abono se guardó, pero no se pudieron actualizar los reportes. Usa Actualizar datos.'

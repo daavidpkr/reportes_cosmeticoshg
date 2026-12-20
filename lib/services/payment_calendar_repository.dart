@@ -149,18 +149,40 @@ class PaymentCalendarRepository
     bool payInFull = false,
   }) async {
     await _ensureInvoiceMutable(entry.facturaId);
-    final rows = await _client.rpc('record_calendar_payment', params: {
-      'p_request_id': newRequestId(),
-      'p_reminder_id': entry.reminderId,
-      'p_amount': amount,
-      'p_comment': comment.trim(),
-      'p_receipt_number': receiptNumber,
-      'p_pay_in_full': payInFull,
-    });
-    final row = (rows as List).single as Map<String, dynamic>;
-    final remaining = (row['remaining_balance'] as num).toDouble();
-    await _confirmCanonicalPayment(entry, remaining);
-    return remaining;
+    final requestId = newRequestId();
+    try {
+      final rows = await _client.rpc('record_calendar_payment', params: {
+        'p_request_id': requestId,
+        'p_reminder_id': entry.reminderId,
+        'p_amount': amount,
+        'p_comment': comment.trim(),
+        'p_receipt_number': receiptNumber,
+        'p_pay_in_full': payInFull,
+      });
+      final row = (rows as List).single as Map<String, dynamic>;
+      final remaining = (row['remaining_balance'] as num).toDouble();
+      await _confirmCanonicalPayment(entry, remaining,
+          expectedAmount: payInFull ? entry.balance : amount,
+          expectedComment: comment,
+          expectedReceipt: receiptNumber);
+      return remaining;
+    } catch (error, stackTrace) {
+      // RPC may have committed before PostgREST reported a null/transport
+      // response. A canonical match is success; there is no retry here.
+      final canonical = await _readCanonicalPayment(entry.facturaId);
+      if (canonical != null &&
+          _canonicalPaymentMatches(canonical,
+              amount: payInFull ? entry.balance : amount,
+              comment: comment,
+              receipt: receiptNumber,
+              expectedBalance:
+                  (entry.balance - (payInFull ? entry.balance : amount))
+                      .clamp(0, double.infinity)
+                      .toDouble())) {
+        return canonical.balance;
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
   }
 
   @override
@@ -185,16 +207,85 @@ class PaymentCalendarRepository
       dates.add(null);
     }
     dates[amounts.length - 1] = paymentDate.toIso8601String().substring(0, 10);
-    await _client.rpc('enterprise_set_report_payment_dates', params: {
-      'p_request_id': newRequestId(),
-      'p_report_name': target['mes_reporte'].toString(),
-      'p_row_number': target['nro_fila'],
-      'p_payment_dates': dates,
-    });
+    try {
+      await _client.rpc('enterprise_set_report_payment_dates', params: {
+        'p_request_id': newRequestId(),
+        'p_report_name': target['mes_reporte'].toString(),
+        'p_row_number': target['nro_fila'],
+        'p_payment_dates': dates,
+      });
+    } catch (error, stackTrace) {
+      final confirmed = await _client
+          .from('reportes_ventas')
+          .select('abonos,fechas_abonos')
+          .eq('ref_fact', entry.facturaId)
+          .eq('nro_fila', target['nro_fila'])
+          .eq('mes_reporte', target['mes_reporte'])
+          .single();
+      final amounts = confirmed['abonos'] as List? ?? const [];
+      final confirmedDates = confirmed['fechas_abonos'] as List? ?? const [];
+      final lastDate = amounts.isEmpty || confirmedDates.length < amounts.length
+          ? null
+          : confirmedDates[amounts.length - 1]?.toString();
+      if (lastDate == _date(paymentDate)) return;
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  Future<_CanonicalPayment?> _readCanonicalPayment(String facturaId) async {
+    final rows = await _client
+        .from('reportes_ventas')
+        .select('venta,abonos,numeros_recibo,comentarios_abonos')
+        .eq('ref_fact', facturaId.trim());
+    final reportRows = List<Map<String, dynamic>>.from(rows);
+    if (reportRows.isEmpty) return null;
+    final invoice = await _client
+        .from('facturas_maestras')
+        .select('venta,operational_status')
+        .eq('ref_fact', facturaId.trim())
+        .single();
+    final payments = reportRows.expand((row) {
+      final amounts = row['abonos'] as List? ?? const [];
+      final receipts = row['numeros_recibo'] as List? ?? const [];
+      final comments = row['comentarios_abonos'] as List? ?? const [];
+      return List.generate(
+          amounts.length,
+          (index) => (
+                amount: (amounts[index] as num).toDouble(),
+                receipt: index < receipts.length && receipts[index] != null
+                    ? int.tryParse(receipts[index].toString())
+                    : null,
+                comment: index < comments.length
+                    ? comments[index]?.toString() ?? ''
+                    : '',
+              ));
+    }).toList(growable: false);
+    final paid = payments.fold<double>(0, (sum, item) => sum + item.amount);
+    return _CanonicalPayment(
+      balance: ((invoice['venta'] as num).toDouble() - paid)
+          .clamp(0, double.infinity)
+          .toDouble(),
+      payments: payments,
+    );
+  }
+
+  bool _canonicalPaymentMatches(_CanonicalPayment canonical,
+      {required double amount,
+      required String comment,
+      required int? receipt,
+      required double expectedBalance}) {
+    return (canonical.balance - expectedBalance).abs() <= .005 &&
+        canonical.payments.any((payment) =>
+            (payment.amount - amount).abs() <= .005 &&
+            payment.receipt == receipt &&
+            payment.comment.trim() == comment.trim());
   }
 
   Future<void> _confirmCanonicalPayment(
-      PaymentCalendarEntry entry, double expectedBalance) async {
+      PaymentCalendarEntry entry, double expectedBalance,
+      {required double expectedAmount,
+      required String expectedComment,
+      required int? expectedReceipt}) async {
     final invoice = await _client
         .from('facturas_maestras')
         .select('ref_fact,nro_fact,venta,operational_status')
@@ -220,5 +311,34 @@ class PaymentCalendarRepository
     if ((canonicalBalance - expectedBalance).abs() > .005) {
       throw StateError('canonical payment balance was not confirmed');
     }
+    final amounts =
+        reportRows.expand((row) => row['abonos'] as List? ?? const []);
+    final comments = reportRows
+        .expand((row) => row['comentarios_abonos'] as List? ?? const []);
+    final receipts =
+        reportRows.expand((row) => row['numeros_recibo'] as List? ?? const []);
+    if (!List.generate(amounts.length, (index) => index).any((index) =>
+        ((amounts.elementAt(index) as num).toDouble() - expectedAmount).abs() <=
+            .005 &&
+        (index >= receipts.length || receipts.elementAt(index) == null
+                ? null
+                : int.tryParse(receipts.elementAt(index).toString())) ==
+            expectedReceipt &&
+        (index >= comments.length
+                    ? ''
+                    : comments.elementAt(index)?.toString() ?? '')
+                .trim() ==
+            expectedComment.trim())) {
+      throw StateError('canonical payment data was not confirmed');
+    }
   }
+}
+
+typedef _CanonicalPaymentItem = ({double amount, int? receipt, String comment});
+
+class _CanonicalPayment {
+  const _CanonicalPayment({required this.balance, required this.payments});
+
+  final double balance;
+  final List<_CanonicalPaymentItem> payments;
 }

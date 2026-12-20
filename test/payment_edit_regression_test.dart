@@ -80,4 +80,33 @@ void main() {
     expect(params['p_expected_date'], '2026-12-19');
     expect(params['p_new_date'], '2026-12-20');
   });
+
+  test('reconoce una confirmaciÃ³n canÃ³nica aunque la RPC devuelva null', () {
+    final esperado = Abono(
+      valor: 12.50,
+      numeroRecibo: 895,
+      comentario: 'Pago exacto',
+      fecha: DateTime(2026, 12, 20),
+    );
+
+    expect(abonoCoincideCanonico(Abono.fromJson(esperado.toJson()), esperado),
+        isTrue);
+  });
+
+  test('rechaza la confirmaciÃ³n canÃ³nica si cambia la fecha', () {
+    final esperado = Abono(
+      valor: 12.50,
+      numeroRecibo: 895,
+      comentario: 'Pago exacto',
+      fecha: DateTime(2026, 12, 20),
+    );
+    final remoto = Abono(
+      valor: 12.50,
+      numeroRecibo: 895,
+      comentario: 'Pago exacto',
+      fecha: DateTime(2026, 12, 19),
+    );
+
+    expect(abonoCoincideCanonico(remoto, esperado), isFalse);
+  });
 }

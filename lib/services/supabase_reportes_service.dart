@@ -42,6 +42,12 @@ bool _abonosIguales(Abono left, Abono right) =>
 String? _fechaAbono(DateTime? value) =>
     value?.toIso8601String().substring(0, 10);
 
+bool abonoCoincideCanonico(Abono actual, Abono esperado) =>
+    actual.valor == esperado.valor &&
+    actual.numeroRecibo == esperado.numeroRecibo &&
+    actual.comentario.trim() == esperado.comentario.trim() &&
+    _fechaAbono(actual.fecha) == _fechaAbono(esperado.fecha);
+
 class ReportPaymentConflictException implements Exception {
   const ReportPaymentConflictException({required this.snapshot, this.cause});
 
@@ -1241,6 +1247,9 @@ class SupabaseReportesService {
         ? canonicos.length
         : fila.abonos.take(indice).where(_esAbonoCanonico).length;
     final anterior = esNuevo ? Abono() : fila.abonos[indice];
+    final requestId = newRequestId();
+    final paymentIndex = indiceCanonico;
+    final expectedCanonical = nuevo;
     try {
       await _client.rpc('enterprise_upsert_report_payment',
           params: construirParametrosGuardarAbono(
@@ -1250,16 +1259,33 @@ class SupabaseReportesService {
             anterior: anterior,
             nuevo: nuevo,
             esNuevo: esNuevo,
-            requestId: newRequestId(),
+            requestId: requestId,
           ));
-    } on PostgrestException catch (error) {
-      if (!_esConflictoAbono(error)) rethrow;
-      throw ReportPaymentConflictException(
-        snapshot: await _leerFilaConPagos(fila, mesReporte),
-        cause: error,
-      );
+    } catch (error, stackTrace) {
+      // The function returns void. A transport/protocol failure can therefore
+      // arrive after PostgreSQL committed the mutation. Always read the
+      // canonical row before classifying the operation as failed.
+      final snapshot = await _leerFilaConPagos(fila, mesReporte);
+      if (_paymentMatchesAt(snapshot, paymentIndex, expectedCanonical)) {
+        return snapshot;
+      }
+      if (error is PostgrestException && _esConflictoAbono(error)) {
+        throw ReportPaymentConflictException(snapshot: snapshot, cause: error);
+      }
+      Error.throwWithStackTrace(error, stackTrace);
     }
-    return _leerFilaConPagos(fila, mesReporte);
+    final snapshot = await _leerFilaConPagos(fila, mesReporte);
+    if (_paymentMatchesAt(snapshot, paymentIndex, expectedCanonical)) {
+      return snapshot;
+    }
+    throw ReportPaymentConflictException(snapshot: snapshot);
+  }
+
+  bool _paymentMatchesAt(FilaVenta row, int index, Abono expected) {
+    final payments = row.abonos.where(_esAbonoCanonico).toList(growable: false);
+    return index >= 0 &&
+        index < payments.length &&
+        abonoCoincideCanonico(payments[index], expected);
   }
 
   bool _esConflictoAbono(PostgrestException error) {

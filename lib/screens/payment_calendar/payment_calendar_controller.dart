@@ -119,7 +119,11 @@ class PaymentCalendarController extends ChangeNotifier {
         );
       }
       _cache.clear();
-      await load(refresh: true);
+      try {
+        await load(refresh: true);
+      } catch (_) {
+        // Refresh is best effort after a canonical write.
+      }
       return true;
     } catch (_) {
       return false;

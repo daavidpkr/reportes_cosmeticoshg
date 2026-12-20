@@ -1132,8 +1132,17 @@ class _ReporteScreenState extends State<ReporteScreen>
       await _guardarProgreso();
       await _actualizarConsumidoresDeAbonos();
     } else {
-      await _cargarReportes();
+      try {
+        await _cargarReportes();
+      } catch (_) {
+        // The canonical payment was confirmed; a list refresh is best effort.
+      }
       if (mounted) setState(() => _versionCobrosMensuales++);
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Abono guardado correctamente')),
+      );
     }
     if (resultadoPago.shouldOfferReceipt && mounted) {
       await _ofrecerComprobante(resultadoPago.completedInvoice!);
