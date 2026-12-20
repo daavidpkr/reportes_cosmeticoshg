@@ -63,6 +63,34 @@ Map<String, dynamic> construirParametrosEliminarAbono({
       'p_expected_amount': esperado.valor,
       'p_expected_receipt': esperado.numeroRecibo,
       'p_expected_comment': esperado.comentario.trim(),
+      'p_expected_date': esperado.fecha?.toIso8601String().substring(0, 10),
+    };
+
+Map<String, dynamic> construirParametrosGuardarAbono({
+  required FilaVenta fila,
+  required String mesReporte,
+  required int indice,
+  required Abono anterior,
+  required Abono nuevo,
+  required bool esNuevo,
+  required String requestId,
+}) =>
+    {
+      'p_request_id': requestId,
+      'p_row_number': fila.numero,
+      'p_report_name': mesReporte,
+      'p_payment_index': indice,
+      'p_is_new': esNuevo,
+      'p_expected_amount': esNuevo ? null : anterior.valor,
+      'p_expected_receipt': esNuevo ? null : anterior.numeroRecibo,
+      'p_expected_comment': esNuevo ? null : anterior.comentario.trim(),
+      'p_expected_date':
+          esNuevo ? null : anterior.fecha?.toIso8601String().substring(0, 10),
+      'p_new_amount': nuevo.valor,
+      'p_new_receipt': nuevo.numeroRecibo,
+      'p_new_comment':
+          nuevo.comentario.trim().isEmpty ? null : nuevo.comentario.trim(),
+      'p_new_date': nuevo.fecha?.toIso8601String().substring(0, 10),
     };
 
 Map<String, dynamic> construirParametrosImportarFacturas({
@@ -1157,6 +1185,68 @@ class SupabaseReportesService {
           .map((date) => date?.toIso8601String().substring(0, 10))
           .toList(growable: false),
     });
+  }
+
+  Future<FilaVenta> guardarAbono({
+    required FilaVenta fila,
+    required String mesReporte,
+    required int indice,
+    required Abono nuevo,
+    required bool esNuevo,
+  }) async {
+    final canonicos =
+        fila.abonos.where(_esAbonoCanonico).toList(growable: false);
+    final indiceCanonico = esNuevo
+        ? canonicos.length
+        : fila.abonos.take(indice).where(_esAbonoCanonico).length;
+    final anterior = esNuevo ? Abono() : fila.abonos[indice];
+    await _client.rpc('enterprise_upsert_report_payment',
+        params: construirParametrosGuardarAbono(
+          fila: fila,
+          mesReporte: mesReporte,
+          indice: indiceCanonico,
+          anterior: anterior,
+          nuevo: nuevo,
+          esNuevo: esNuevo,
+          requestId: newRequestId(),
+        ));
+    return _leerFilaConPagos(fila, mesReporte);
+  }
+
+  Future<FilaVenta> _leerFilaConPagos(FilaVenta fila, String mesReporte) async {
+    final persisted = await _client
+        .from('reportes_ventas')
+        .select('abonos,numeros_recibo,comentarios_abonos,fechas_abonos')
+        .eq('nro_fila', fila.numero)
+        .eq('mes_reporte', mesReporte)
+        .maybeSingle();
+    if (persisted == null) return fila;
+    final abonos = persisted['abonos'] as List? ?? const [];
+    final recibos = persisted['numeros_recibo'] as List? ?? const [];
+    final comentarios = persisted['comentarios_abonos'] as List? ?? const [];
+    final fechas = persisted['fechas_abonos'] as List? ?? const [];
+    final confirmada = FilaVenta.fromJson(fila.toJson());
+    confirmada.abonos
+      ..clear()
+      ..addAll(List<Abono>.generate(abonos.length, (index) {
+        final payment = Abono(
+          valor: (abonos[index] as num).toDouble(),
+          numeroRecibo: index < recibos.length && recibos[index] != null
+              ? int.tryParse(recibos[index].toString())
+              : null,
+          comentario: index < comentarios.length
+              ? comentarios[index]?.toString() ?? ''
+              : '',
+          fecha: index < fechas.length && fechas[index] != null
+              ? DateTime.tryParse(fechas[index].toString())
+              : null,
+        );
+        return payment;
+      }));
+    while (confirmada.abonos.length < 2) {
+      confirmada.abonos.add(Abono());
+    }
+    return confirmada;
   }
 
   Future<FilaVenta> guardarFila(FilaVenta fila, String mesReporte) async {

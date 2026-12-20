@@ -228,8 +228,12 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                   style: TextButton.styleFrom(
                     foregroundColor: Theme.of(context).colorScheme.error,
                   ),
-                  onPressed: () async {
-                    final confirmed = await showDialog<bool>(
+                  onPressed: () {
+                    Navigator.pop(
+                      context,
+                      const PaymentEditorResult.delete(),
+                    );
+                    /* final confirmed = await showDialog<bool>(
                       context: context,
                       barrierDismissible: false,
                       builder: (context) => AlertDialog(
@@ -264,7 +268,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                         context,
                         const PaymentEditorResult.delete(),
                       );
-                    }
+                    } */
                   },
                   icon: const Icon(Icons.delete_outline),
                   label: const Text('Eliminar abono'),

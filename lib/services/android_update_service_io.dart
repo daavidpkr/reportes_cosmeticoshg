@@ -18,6 +18,7 @@ class AndroidUpdateService {
       'https://api.github.com/repos/daavidpkr/reportes_cosmeticoshg/releases';
   static const _manifestAsset = 'update_manifest.json';
   static const _cacheKey = 'android_update_manifest_v1';
+  static const _etagKey = 'android_update_manifest_etag_v1';
 
   http.Client? _downloadClient;
   final http.Client _httpClient;
@@ -62,14 +63,15 @@ class AndroidUpdateService {
 
   Future<List<Map<String, dynamic>>> _readAllReleases() async {
     final releases = <Map<String, dynamic>>[];
-    for (var page = 1;; page++) {
+    final prefs = await SharedPreferences.getInstance();
+    final headers = <String, String>{'Accept': 'application/vnd.github+json'};
+    final etag = prefs.getString(_etagKey);
+    if (etag != null && etag.isNotEmpty) headers['If-None-Match'] = etag;
+    {
       final uri = Uri.parse(_releases).replace(
-        queryParameters: {'per_page': '100', 'page': '$page'},
+        queryParameters: const {'per_page': '1', 'page': '1'},
       );
-      final response = await _httpClient.get(
-        uri,
-        headers: const {'Accept': 'application/vnd.github+json'},
-      ).timeout(const Duration(seconds: 15));
+      final response = await _getWithRetry(uri, headers);
       if (response.statusCode != 200) {
         throw HttpException('GitHub respondió ${response.statusCode}.');
       }
@@ -79,8 +81,28 @@ class AndroidUpdateService {
             'GitHub no devolvió una lista de releases.');
       }
       releases.addAll(decoded.whereType<Map<String, dynamic>>());
-      if (decoded.length < 100) return releases;
+      final newEtag = response.headers['etag'];
+      if (newEtag != null) await prefs.setString(_etagKey, newEtag);
+      return releases;
     }
+  }
+
+  Future<http.Response> _getWithRetry(
+    Uri uri,
+    Map<String, String> headers,
+  ) async {
+    Object? lastError;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await _httpClient
+            .get(uri, headers: headers)
+            .timeout(const Duration(seconds: 8));
+      } catch (error) {
+        lastError = error;
+        if (attempt == 1) rethrow;
+      }
+    }
+    throw lastError!;
   }
 
   Future<AndroidUpdateManifest> _readValidRelease(

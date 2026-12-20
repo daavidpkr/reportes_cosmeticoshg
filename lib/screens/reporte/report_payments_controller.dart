@@ -14,7 +14,7 @@ class ReportPaymentResult {
   bool get shouldOfferReceipt => completedInvoice != null;
 }
 
-abstract interface class ReportPaymentsService {
+abstract class ReportPaymentsService {
   Future<FilaVenta> savePayment(FilaVenta row, String reportName);
   Future<FilaVenta> deletePayment(
     FilaVenta row,
@@ -32,6 +32,21 @@ class SupabaseReportPaymentsService implements ReportPaymentsService {
   @override
   Future<FilaVenta> savePayment(FilaVenta row, String reportName) =>
       service.guardarFila(row, reportName);
+
+  Future<FilaVenta> savePaymentAtomic(
+    FilaVenta row,
+    String reportName,
+    int index,
+    Abono payment,
+    bool isNew,
+  ) =>
+      service.guardarAbono(
+        fila: row,
+        mesReporte: reportName,
+        indice: index,
+        nuevo: payment,
+        esNuevo: isNew,
+      );
 
   @override
   Future<FilaVenta> deletePayment(
@@ -94,16 +109,19 @@ class ReportPaymentsController {
     if (!_pending.add(key)) {
       return const ReportPaymentResult(ReportPaymentStatus.busy);
     }
-    final proposal = FilaVenta.fromJson(row.toJson());
     final rowSnapshot = FilaVenta.fromJson(row.toJson());
     final proposedPayment = Abono.fromJson(payment.toJson());
+    final proposal = FilaVenta.fromJson(row.toJson());
     if (isNew) {
       proposal.abonos.add(proposedPayment);
     } else {
       proposal.abonos[index] = proposedPayment;
     }
     try {
-      final confirmed = await service.savePayment(proposal, reportName);
+      final confirmed = service is SupabaseReportPaymentsService
+          ? await (service as SupabaseReportPaymentsService)
+              .savePaymentAtomic(row, reportName, index, proposedPayment, isNew)
+          : await service.savePayment(proposal, reportName);
       _replacePayments(row, confirmed);
       await onPersisted?.call();
       final completed = isFullPaymentTransition(rowSnapshot, confirmed)

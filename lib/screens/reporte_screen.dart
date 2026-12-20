@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,8 +23,9 @@ import '../services/reportes_store.dart';
 import '../services/supabase_reportes_service.dart';
 import '../services/vendedores_store.dart';
 import '../theme/hg_theme.dart';
-import '../widgets/payment_editor_dialog.dart';
 import '../widgets/invoice_cancellation_dialog.dart';
+import '../widgets/payment_editor_dialog.dart';
+
 import 'carga_facturas_screen.dart';
 import 'cobros_mensuales_view.dart';
 import 'catalogs/catalogs_screen.dart';
@@ -72,6 +74,9 @@ import '../widgets/payment_receipt_prompt.dart';
 export 'reporte/report_responsive_layout.dart';
 
 part 'reporte/reporte_screen_view.dart';
+
+String _formatearFechaAbono(DateTime value) =>
+    '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
 
 const reportSummaryLabels = <String>[
   'Total de ventas histórico',
@@ -979,7 +984,9 @@ class _ReporteScreenState extends State<ReporteScreen>
     String? mesReporte,
     bool pagoCompletoInicial = false,
   }) async {
-    if (fila.anulada || fila.pagada || fila.saldo <= .005) {
+    if (fila.anulada ||
+        (nuevo && fila.pagada) ||
+        (nuevo && fila.saldo <= .005)) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text(
@@ -1007,15 +1014,63 @@ class _ReporteScreenState extends State<ReporteScreen>
     );
     if (!mounted) return false;
     if (resultado?.action == PaymentEditorAction.delete) {
-      await _eliminarAbono(
-        fila,
-        indice,
-        mesReporte: mesReporte,
+      final saldoActual = fila.saldo;
+      final saldoResultante = saldoActual + abono.valor;
+      final confirmado = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Eliminar este abono'),
+          content: Text(
+            '¿Eliminar este abono? Esta acción modificará el total pagado y el saldo pendiente.\n\n'
+            'Saldo actual: \$${saldoActual.toStringAsFixed(2)}\n'
+            'Saldo resultante: \$${saldoResultante.toStringAsFixed(2)}'
+            '${fila.pagada ? '\n\nLa factura volverá a tener saldo pendiente y se eliminará su fecha de cancelación.' : ''}',
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancelar')),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogContext).colorScheme.error),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Eliminar abono'),
+            ),
+          ],
+        ),
       );
+      if (confirmado != true || !mounted) return false;
+      await _eliminarAbono(fila, indice, mesReporte: mesReporte);
       return true;
     }
     final pagoResultado = resultado?.payment;
     if (pagoResultado == null) return false;
+    if (!nuevo) {
+      final confirmado = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Confirmar cambios del abono'),
+          content: Text(
+            'Valor: \$${abono.valor.toStringAsFixed(2)} → \$${pagoResultado.valor.toStringAsFixed(2)}\n'
+            'Fecha: ${pagoResultado.fecha == null ? 'No disponible' : _formatearFechaAbono(pagoResultado.fecha!)}\n'
+            'Recibo: ${pagoResultado.numeroRecibo?.toString() ?? 'Sin recibo'}\n'
+            'Comentario: ${pagoResultado.comentario.trim().isEmpty ? 'Sin comentario' : pagoResultado.comentario.trim()}',
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancelar')),
+            FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Confirmar cambios')),
+          ],
+        ),
+      );
+      if (confirmado != true || !mounted) return false;
+    }
     final reportName = mesReporte ?? _reportes.activo.nombre;
     final resultadoPago = await _paymentsController.save(
       row: fila,
