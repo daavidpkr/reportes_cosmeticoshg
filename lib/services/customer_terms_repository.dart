@@ -52,13 +52,17 @@ class CustomerTermsRepository implements CustomerTermsDataSource {
               BillingCustomer.fromJson(Map<String, dynamic>.from(row as Map)))
           .toList();
 
-  Future<BillingCustomer?> findCustomerById(String customerId) async {
-    final row = await _client
+  Future<BillingCustomer?> findCustomerById(String customerId,
+      {String? organizationId}) async {
+    var query = _client
         .from('billing_customers')
         .select(
             'id,name,commercial_name,buyer_identification,payment_term_days,horario_atencion,address,phone,email,configuration_active')
-        .eq('id', customerId)
-        .maybeSingle();
+        .eq('id', customerId);
+    if (organizationId?.trim().isNotEmpty == true) {
+      query = query.eq('organization_id', organizationId!.trim());
+    }
+    final row = await query.maybeSingle();
     return row == null ? null : BillingCustomer.fromJson(row);
   }
 

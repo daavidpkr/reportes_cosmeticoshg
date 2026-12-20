@@ -16,20 +16,19 @@ class OrganizationIdentity {
   final String commercialName;
 
   static const noDisponible = 'No disponible';
+  static const cosmeticosHgId = '5d8b40ec-a782-47d5-bdd0-86bd70ff1a9c';
 
-  static const _cosmeticosHg = OrganizationIdentity(
-    organizationId: '5d8b40ec-a782-47d5-bdd0-86bd70ff1a9c',
+  static const cosmeticosHg = OrganizationIdentity(
+    organizationId: cosmeticosHgId,
     displayName: 'Cosméticos HG',
     legalName: 'GIRON SOTO HENRY FABIAN',
     taxId: '1103433114001',
     address: 'Parroquia Tarqui, barrio Las Américas',
-    commercialName: 'PERFECT NAILS',
+    commercialName: 'Cosméticos HG',
   );
 
   static OrganizationIdentity forOrganization(String? organizationId) {
-    if (organizationId?.trim() == _cosmeticosHg.organizationId) {
-      return _cosmeticosHg;
-    }
+    if (organizationId?.trim() == cosmeticosHgId) return cosmeticosHg;
     return const OrganizationIdentity(
       organizationId: '',
       displayName: noDisponible,

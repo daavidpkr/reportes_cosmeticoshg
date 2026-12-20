@@ -652,6 +652,7 @@ class InvoiceDetailSnapshot {
     this.scheduledDate,
     this.nextCollectionDate,
     this.scheduleSource,
+    this.organizationId,
   });
 
   final FilaVenta invoice;
@@ -660,6 +661,7 @@ class InvoiceDetailSnapshot {
   final DateTime? scheduledDate;
   final DateTime? nextCollectionDate;
   final String? scheduleSource;
+  final String? organizationId;
 }
 
 InvoiceDetailSnapshot invoiceDetailSnapshotFromJson(Map<String, dynamic> data) {
@@ -696,6 +698,7 @@ InvoiceDetailSnapshot invoiceDetailSnapshotFromJson(Map<String, dynamic> data) {
     nextCollectionDate:
         DateTime.tryParse(data['next_collection_date']?.toString() ?? ''),
     scheduleSource: data['schedule_source']?.toString(),
+    organizationId: data['organization_id']?.toString(),
   );
 }
 

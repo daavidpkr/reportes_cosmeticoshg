@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:cosmeticos_hg_reportes/models/fila_venta.dart';
 import 'package:cosmeticos_hg_reportes/models/billing_customer.dart';
+import 'package:cosmeticos_hg_reportes/config/organization_identity.dart';
 import 'package:cosmeticos_hg_reportes/services/supabase_reportes_service.dart';
 import 'package:cosmeticos_hg_reportes/services/payment_receipt_png_service.dart';
 import 'package:flutter/material.dart';
@@ -135,7 +136,7 @@ void main() {
           overdue: false,
         );
       },
-      customerLoader: (customerId) async {
+      customerLoader: (customerId, organizationId) async {
         expect(customerId, 'customer-914');
         return const BillingCustomer(
           id: 'customer-914',
@@ -162,6 +163,47 @@ void main() {
     expect(data.customerPhone, '0999999999');
   });
 
+  test('000000720 conserva el fallback empresarial aunque falte el diálogo',
+      () async {
+    final service = PaymentReceiptPngService(
+      invoiceLoader: (_) async => InvoiceDetailSnapshot(
+        invoice: _invoice(reference: '000000720'),
+        reportMonth: '2026-12',
+        overdue: false,
+        organizationId: null,
+      ),
+      organizationLoader: (_) async => null,
+      customerLoader: (_, __) async => null,
+    );
+
+    final data = await service.hydrate(_invoice(reference: '000000720'));
+    expect(data.organization.displayName, 'Cosméticos HG');
+    expect(data.organization.legalName, 'GIRON SOTO HENRY FABIAN');
+    expect(data.organization.taxId, '1103433114001');
+    expect(data.organization.address, 'Parroquia Tarqui, barrio Las Américas');
+    expect(data.organization.commercialName, 'Cosméticos HG');
+  });
+
+  test('la organización canónica de la factura gana al contexto del acceso',
+      () async {
+    final service = PaymentReceiptPngService(
+      organizationId: 'otra-organizacion',
+      invoiceLoader: (_) async => InvoiceDetailSnapshot(
+        invoice: _invoice(reference: '000000914'),
+        reportMonth: '2026-12',
+        overdue: false,
+        organizationId: OrganizationIdentity.cosmeticosHgId,
+      ),
+      customerLoader: (_, organizationId) async {
+        expect(organizationId, OrganizationIdentity.cosmeticosHgId);
+        return null;
+      },
+    );
+
+    final data = await service.hydrate(_invoice(reference: '000000914'));
+    expect(data.organization, OrganizationIdentity.cosmeticosHg);
+  });
+
   test('no cruza clientes entre organizaciones y conserva ausentes', () async {
     final customerByOrg = <String, BillingCustomer>{
       'org-a/customer-a': const BillingCustomer(
@@ -186,14 +228,15 @@ void main() {
             reportMonth: '',
             overdue: false,
           ),
-          customerLoader: (id) async => customerByOrg['$org/$id'],
+          customerLoader: (id, organizationId) async =>
+              customerByOrg['$org/$id'],
         ).hydrate(_invoice());
 
     final a = await load('org-a');
     final b = await load('org-b');
     expect(a.customerPhone, '111');
-    expect(a.customerAddress, 'No disponible');
-    expect(b.customerPhone, 'No disponible');
+    expect(a.customerAddress, '');
+    expect(b.customerPhone, '');
     expect(b.customerAddress, 'B');
   });
 
@@ -212,6 +255,28 @@ void main() {
     expect(find.text('Ver resumen de productos'), findsNothing);
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
     expect(find.textContaining('2 abonos'), findsOneWidget);
+  });
+
+  testWidgets('cliente incompleto muestra una sola leyenda de contacto',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: SingleChildScrollView(
+        child: PaymentReceiptWidget(
+          data: PaymentReceiptData(
+            invoice: _invoice(payments: [Abono(valor: 25.67)]),
+            organization: OrganizationIdentity.cosmeticosHg,
+            customer: const BillingCustomer(
+              id: 'customer-incomplete',
+              name: 'Cliente incompleto',
+              commercialName: '',
+              paymentTermDays: null,
+            ),
+          ),
+        ),
+      ),
+    ));
+    expect(find.text(PaymentReceiptData.missingContactLabel), findsOneWidget);
+    expect(find.text('No disponible'), findsNothing);
   });
 
   testWidgets('formatea fecha total y singular con fecha ausente',
@@ -244,7 +309,7 @@ void main() {
         ),
       ),
     ));
-    expect(find.text('Fecha: No disponible'), findsOneWidget);
+    expect(find.text('Fecha: Fecha no registrada'), findsOneWidget);
   });
   testWidgets('usa la fecha del abono canonico que completa el total',
       (tester) async {

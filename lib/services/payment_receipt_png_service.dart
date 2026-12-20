@@ -21,6 +21,8 @@ import 'receipt_file_stub.dart' if (dart.library.io) 'receipt_file_io.dart';
 
 const paymentReceiptLogoAsset = 'web/icons/Icon-192.png';
 
+String _optional(String? value) => value?.trim() ?? '';
+
 class PaymentReceiptEligibility {
   const PaymentReceiptEligibility._();
 
@@ -38,7 +40,9 @@ class PaymentReceiptEligibility {
 typedef PaymentReceiptInvoiceLoader = Future<InvoiceDetailSnapshot?> Function(
     String reference);
 typedef PaymentReceiptCustomerLoader = Future<BillingCustomer?> Function(
-    String customerId);
+    String customerId, String organizationId);
+typedef PaymentReceiptOrganizationLoader = Future<String?> Function(
+    String reference);
 typedef PaymentReceiptFrameWaiter = Future<void> Function();
 
 enum PaymentReceiptShareStatus { shared, dismissed, downloaded, failed }
@@ -66,10 +70,18 @@ class PaymentReceiptData {
 
   String value(String value) => _available(value);
 
-  String get customerIdentification =>
-      _available(customer?.buyerIdentification ?? '');
-  String get customerAddress => _available(customer?.address ?? '');
-  String get customerPhone => _available(customer?.phone ?? '');
+  static const missingContactLabel = 'Datos de contacto no registrados';
+  String get customerIdentification {
+    if (!hasContactData) return missingContactLabel;
+    return _optional(customer?.buyerIdentification);
+  }
+
+  String get customerAddress => _optional(customer?.address);
+  String get customerPhone => _optional(customer?.phone);
+  bool get hasContactData =>
+      _optional(customer?.buyerIdentification).isNotEmpty ||
+      _optional(customer?.address).isNotEmpty ||
+      _optional(customer?.phone).isNotEmpty;
 }
 
 class PaymentReceiptPngService {
@@ -77,17 +89,20 @@ class PaymentReceiptPngService {
     void Function(Uint8List bytes, String fileName)? webDownload,
     PaymentReceiptInvoiceLoader? invoiceLoader,
     PaymentReceiptCustomerLoader? customerLoader,
+    PaymentReceiptOrganizationLoader? organizationLoader,
     String? organizationId,
     PaymentReceiptFrameWaiter? frameWaiter,
   })  : _webDownload = webDownload ?? descargarArchivoWeb,
         _invoiceLoader = invoiceLoader ?? _loadCanonicalInvoice,
         _customerLoader = customerLoader ?? _loadCanonicalCustomer,
+        _organizationLoader = organizationLoader ?? _loadCanonicalOrganization,
         _organizationId = organizationId ?? _currentOrganizationId(),
         _frameWaiter = frameWaiter ?? _waitForEndOfFrame;
 
   final void Function(Uint8List bytes, String fileName) _webDownload;
   final PaymentReceiptInvoiceLoader _invoiceLoader;
   final PaymentReceiptCustomerLoader _customerLoader;
+  final PaymentReceiptOrganizationLoader _organizationLoader;
   final String? _organizationId;
   final PaymentReceiptFrameWaiter _frameWaiter;
 
@@ -98,13 +113,28 @@ class PaymentReceiptPngService {
           String reference) =>
       SupabaseReportesService().obtenerDetalleFactura(reference);
 
-  static Future<BillingCustomer?> _loadCanonicalCustomer(String customerId) =>
-      CustomerTermsRepository().findCustomerById(customerId);
+  static Future<BillingCustomer?> _loadCanonicalCustomer(
+          String customerId, String organizationId) =>
+      CustomerTermsRepository()
+          .findCustomerById(customerId, organizationId: organizationId);
+
+  static Future<String?> _loadCanonicalOrganization(String reference) async {
+    final row = await Supabase.instance.client
+        .from('facturas_maestras')
+        .select('organization_id')
+        .eq('ref_fact', reference)
+        .maybeSingle();
+    return row?['organization_id']?.toString();
+  }
 
   static String? _currentOrganizationId() {
-    final user = Supabase.instance.client.auth.currentUser;
-    return user?.userMetadata?['organization_id']?.toString() ??
-        user?.appMetadata['organization_id']?.toString();
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      return user?.userMetadata?['organization_id']?.toString() ??
+          user?.appMetadata['organization_id']?.toString();
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<PaymentReceiptData> hydrate(FilaVenta invoice) async {
@@ -113,14 +143,31 @@ class PaymentReceiptPngService {
         : invoice.referencia.trim();
     final snapshot = reference.isEmpty ? null : await _invoiceLoader(reference);
     final canonicalInvoice = snapshot?.invoice ?? invoice;
+    final snapshotOrganization = snapshot?.organizationId?.trim() ?? '';
+    String? organizationId =
+        snapshotOrganization.isNotEmpty ? snapshotOrganization : null;
+    if (organizationId == null && reference.isNotEmpty) {
+      try {
+        organizationId = await _organizationLoader(reference);
+      } catch (_) {
+        organizationId = null;
+      }
+    }
+    final resolvedOrganizationId = organizationId?.trim().isNotEmpty == true
+        ? organizationId
+        : (_organizationId?.trim().isNotEmpty == true
+            ? _organizationId
+            : OrganizationIdentity.cosmeticosHgId);
     BillingCustomer? customer;
     final customerId = canonicalInvoice.customerId?.trim() ?? '';
     if (customerId.isNotEmpty) {
-      customer = await _customerLoader(customerId);
+      customer =
+          await _customerLoader(customerId, resolvedOrganizationId ?? '');
     }
     return PaymentReceiptData(
       invoice: canonicalInvoice,
-      organization: OrganizationIdentity.forOrganization(_organizationId),
+      organization:
+          OrganizationIdentity.forOrganization(resolvedOrganizationId),
       customer: customer,
     );
   }
@@ -530,20 +577,30 @@ class _Field extends StatelessWidget {
   const _Field(this.label, this.value);
   final String label, value;
   @override
-  Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-            width: 125,
-            child: Text(label,
-                style: const TextStyle(
-                    color: Color(0xFF6F636A),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700))),
-        Expanded(
-            child: Text(_available(value),
-                style: const TextStyle(fontWeight: FontWeight.w700)))
-      ]));
+  Widget build(BuildContext context) {
+    if (value.trim().isEmpty) return const SizedBox.shrink();
+    if (value == PaymentReceiptData.missingContactLabel) {
+      return const Padding(
+        padding: EdgeInsets.only(bottom: 9),
+        child: Text(PaymentReceiptData.missingContactLabel,
+            style: TextStyle(color: Color(0xFF6F636A), fontSize: 12)),
+      );
+    }
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 9),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+              width: 125,
+              child: Text(label,
+                  style: const TextStyle(
+                      color: Color(0xFF6F636A),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700))),
+          Expanded(
+              child: Text(_available(value),
+                  style: const TextStyle(fontWeight: FontWeight.w700)))
+        ]));
+  }
 }
 
 class _Metric extends StatelessWidget {
@@ -605,12 +662,14 @@ class _PaymentLine extends StatelessWidget {
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(
-              'Fecha: ${payment.fecha == null ? 'No disponible' : _date(payment.fecha!)}',
+              'Fecha: ${payment.fecha == null ? 'Fecha no registrada' : _date(payment.fecha!)}',
               style: const TextStyle(fontWeight: FontWeight.w700)),
-          Text('Recibo: ${payment.numeroRecibo?.toString() ?? 'No disponible'}',
-              style: const TextStyle(color: Color(0xFF6F636A), fontSize: 12)),
-          Text('Comentario: ${_available(payment.comentario)}',
-              style: const TextStyle(color: Color(0xFF6F636A), fontSize: 12))
+          if (payment.numeroRecibo != null)
+            Text('Recibo: ${payment.numeroRecibo}',
+                style: const TextStyle(color: Color(0xFF6F636A), fontSize: 12)),
+          if (payment.comentario.trim().isNotEmpty)
+            Text('Comentario: ${payment.comentario.trim()}',
+                style: const TextStyle(color: Color(0xFF6F636A), fontSize: 12))
         ])),
         Text(_money(payment.valor),
             style: const TextStyle(
@@ -641,8 +700,10 @@ String _fullPaymentDate(FilaVenta invoice, List<Abono> payments) {
   for (final payment in payments) {
     paid += payment.valor;
     if (paid + .005 >= invoice.venta) {
-      return payment.fecha == null ? 'No disponible' : _date(payment.fecha!);
+      return payment.fecha == null
+          ? 'Fecha no registrada'
+          : _date(payment.fecha!);
     }
   }
-  return 'No disponible';
+  return 'Fecha no registrada';
 }
