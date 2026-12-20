@@ -1255,6 +1255,33 @@ class SupabaseReportesService {
     });
   }
 
+  Future<void> anularFactura({
+    required String referencia,
+    required InvoiceCancellation cancellation,
+    required String mesReporte,
+    required int numeroFila,
+  }) async {
+    if (cancellation.status != InvoiceOperationalStatus.cancelled ||
+        cancellation.method == null ||
+        cancellation.confirmedAt == null) {
+      throw const FormatException('Datos de anulación incompletos.');
+    }
+    await _client.rpc('enterprise_cancel_invoice', params: {
+      'p_request_id': newRequestId(),
+      'p_ref_fact': referencia.trim(),
+      'p_report_name': mesReporte,
+      'p_row_number': numeroFila,
+      'p_cancellation_method':
+          cancellation.method == InvoiceCancellationMethod.sri
+              ? 'sri'
+              : 'credit_note',
+      'p_cancellation_confirmed_at':
+          cancellation.confirmedAt!.toIso8601String().substring(0, 10),
+      'p_credit_note_number': cancellation.creditNoteNumber?.trim(),
+      'p_reason': cancellation.comment?.trim(),
+    });
+  }
+
   Future<FilaVenta> eliminarAbono(
       FilaVenta fila, String mesReporte, int indice, Abono esperado) async {
     if (fila.anulada) {

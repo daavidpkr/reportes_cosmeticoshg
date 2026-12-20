@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/fila_venta.dart';
+import '../models/factura.dart';
 import '../models/invoice_status.dart';
 import '../models/billing_customer.dart';
 import '../models/customer_history.dart';
@@ -22,6 +23,7 @@ import '../services/supabase_reportes_service.dart';
 import '../services/vendedores_store.dart';
 import '../theme/hg_theme.dart';
 import '../widgets/payment_editor_dialog.dart';
+import '../widgets/invoice_cancellation_dialog.dart';
 import 'carga_facturas_screen.dart';
 import 'cobros_mensuales_view.dart';
 import 'catalogs/catalogs_screen.dart';
@@ -857,6 +859,29 @@ class _ReporteScreenState extends State<ReporteScreen>
   }
 
   Future<void> _actualizarVendedor(FilaVenta fila, String vendedor) async {
+    if (vendedor.trim().toUpperCase() == _opcionAnul) {
+      if (fila.anulada) return;
+      final cancellation = await showInvoiceCancellationDialog(
+        context,
+        reference: fila.referencia,
+      );
+      if (!mounted ||
+          cancellation?.status != InvoiceOperationalStatus.cancelled) {
+        return;
+      }
+      final anulada = await _invoiceController.cancelSeller(
+          _filas, fila, cancellation!, _reportes.activo.nombre);
+      if (!mounted) return;
+      if (!anulada) {
+        _mostrarErrorNube('No se pudo anular la factura.');
+        return;
+      }
+      _reportes.activo.filas = _filas;
+      setState(() {});
+      await _cargarReportes();
+      await _actualizarConsumidoresDeAbonos();
+      return;
+    }
     final canonical = canonicalSellerCode(vendedor, _vendedores.vendedores);
     if (fila.anulada && canonical != null) {
       final confirmar = await showDialog<bool>(

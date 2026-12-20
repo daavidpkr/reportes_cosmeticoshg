@@ -18,6 +18,7 @@ import '../services/supabase_reportes_service.dart';
 import '../services/vendedores_store.dart';
 import '../theme/hg_theme.dart';
 import '../widgets/payment_editor_dialog.dart';
+import '../widgets/invoice_cancellation_dialog.dart';
 
 const _maxPaymentTermDays = 3650;
 const _vendedorAnulacion = 'ANULADA';
@@ -271,11 +272,10 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
   }
 
   Future<InvoiceCancellation?> _askCancellation(ReviewableInvoice invoice) {
-    return showDialog<InvoiceCancellation>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) =>
-          _CancellationDialog(reference: invoice.factura.secuencial),
+    return showInvoiceCancellationDialog(
+      context,
+      reference: invoice.factura.secuencial,
+      initialStatus: InvoiceOperationalStatus.pendingVerification,
     );
   }
 

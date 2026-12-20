@@ -25,6 +25,12 @@ abstract interface class ReportInvoiceService {
     String reportName,
     int rowNumber,
   );
+  Future<void> cancelInvoice(
+    String reference,
+    InvoiceCancellation cancellation,
+    String reportName,
+    int rowNumber,
+  );
   Future<void> deleteMasterInvoice(String reference);
   Future<Factura?> findCanonical(String reference);
 }
@@ -48,6 +54,20 @@ class SupabaseReportInvoiceService implements ReportInvoiceService {
       service.reactivarFactura(
         referencia: reference,
         codigoVendedor: sellerCode,
+        mesReporte: reportName,
+        numeroFila: rowNumber,
+      );
+
+  @override
+  Future<void> cancelInvoice(
+    String reference,
+    InvoiceCancellation cancellation,
+    String reportName,
+    int rowNumber,
+  ) =>
+      service.anularFactura(
+        referencia: reference,
+        cancellation: cancellation,
         mesReporte: reportName,
         numeroFila: rowNumber,
       );
@@ -148,6 +168,32 @@ class ReportInvoiceController {
       return true;
     } catch (_) {
       return false;
+    }
+  }
+
+  Future<bool> cancelSeller(
+    List<FilaVenta> rows,
+    FilaVenta row,
+    InvoiceCancellation cancellation,
+    String reportName,
+  ) async {
+    if (row.anulada ||
+        cancellation.status != InvoiceOperationalStatus.cancelled) {
+      return false;
+    }
+    final key = '$reportName:${row.numero}:cancel';
+    if (!_saving.add(key)) return false;
+    try {
+      await service.cancelInvoice(
+          row.referencia.trim(), cancellation, reportName, row.numero);
+      row
+        ..vendedor = ''
+        ..operationalStatus = 'cancelled';
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _saving.remove(key);
     }
   }
 

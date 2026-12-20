@@ -92,4 +92,24 @@ void main() {
     expect(sql, isNot(contains('set abonos')));
     expect(sql, isNot(contains('set esmaltes')));
   });
+
+  test('cancelación desde reporte es idempotente, atómica y no borra historia',
+      () {
+    final sql = File(
+            'supabase/migrations/20261219170000_canonical_report_invoice_cancellation.sql')
+        .readAsStringSync();
+    expect(sql.trimLeft(), startsWith('begin;'));
+    expect(sql.trimRight(), endsWith('commit;'));
+    expect(
+        sql,
+        contains(
+            'create or replace function public.enterprise_cancel_invoice'));
+    expect(sql, contains("'report_seller_selector'"));
+    expect(sql, contains('p_reason'));
+    expect(sql, contains('set vendedor = null'));
+    expect(sql, contains('for update'));
+    expect(sql, contains('enterprise_requests'));
+    expect(sql, isNot(contains('set abonos')));
+    expect(sql, isNot(contains('set esmaltes')));
+  });
 }

@@ -243,12 +243,20 @@ class ReportEditableInvoiceRow {
               border: OutlineInputBorder(),
             ),
             items: [
+              DropdownMenuItem<String>(
+                value: data.cancelledSellerOption,
+                child: Text(data.cancelledSellerOption),
+              ),
               ...data.sellers.map((seller) => DropdownMenuItem<String>(
                     value: seller.value,
                     child: Text(seller.label, overflow: TextOverflow.ellipsis),
                   )),
             ],
             selectedItemBuilder: (_) => [
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Text('ANULADA'),
+              ),
               ...data.sellers.map((seller) => Align(
                     alignment: Alignment.centerLeft,
                     child: FittedBox(

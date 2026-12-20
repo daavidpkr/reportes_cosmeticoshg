@@ -85,6 +85,7 @@ class FakeInvoiceService implements ReportInvoiceService {
   final saved = <FilaVenta>[];
   Factura? canonical;
   final reactivated = <String>[];
+  final cancelled = <String>[];
 
   @override
   Future<void> reactivateInvoice(
@@ -95,6 +96,17 @@ class FakeInvoiceService implements ReportInvoiceService {
   ) async {
     if (fail) throw StateError('persistence failed');
     reactivated.add('$reference:$sellerCode');
+  }
+
+  @override
+  Future<void> cancelInvoice(
+    String reference,
+    InvoiceCancellation cancellation,
+    String reportName,
+    int rowNumber,
+  ) async {
+    if (fail) throw StateError('persistence failed');
+    cancelled.add('$reference:$reportName:$rowNumber');
   }
 
   @override
@@ -302,6 +314,49 @@ void main() {
       expect(row.vendedor, '01');
       expect(row.totalAbonos, 20);
       expect(row.esmalte, 4);
+    });
+
+    test('anula solo después del RPC y conserva toda la historia financiera',
+        () async {
+      final row = FilaVenta(
+        numero: 8,
+        referencia: '001',
+        vendedor: '01',
+        operationalStatus: 'normal',
+        venta: 120,
+        fecha: '2026-01-01',
+        esmalte: 4,
+        abonos: [
+          Abono(valor: 20, numeroRecibo: 7, comentario: 'Transferencia'),
+          Abono()
+        ],
+      );
+      rows
+        ..clear()
+        ..addAll([row, FilaVenta(numero: 9)]);
+      const cancellation = InvoiceCancellation(
+        status: InvoiceOperationalStatus.cancelled,
+        method: InvoiceCancellationMethod.sri,
+      );
+
+      service.fail = true;
+      expect(
+          await controller.cancelSeller(rows, row, cancellation, 'Enero 2026'),
+          isFalse);
+      expect(row.operationalStatus, 'normal');
+      expect(row.vendedor, '01');
+      expect(row.totalAbonos, 20);
+
+      service.fail = false;
+      expect(
+          await controller.cancelSeller(rows, row, cancellation, 'Enero 2026'),
+          isTrue);
+      expect(service.cancelled, ['001:Enero 2026:8']);
+      expect(row.operationalStatus, 'cancelled');
+      expect(row.vendedor, isEmpty);
+      expect(row.venta, 120);
+      expect(row.esmalte, 4);
+      expect(row.totalAbonos, 20);
     });
 
     test('no permite reactivar sin RPC autorizado', () async {

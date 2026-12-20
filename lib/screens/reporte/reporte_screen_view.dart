@@ -495,9 +495,7 @@ extension _ReporteScreenView on _ReporteScreenState {
                   selectedLabel: seller.etiquetaCompacta,
                 ))
             .toList(growable: false),
-        onSellerChanged: fila.anulada
-            ? (value) => unawaited(_actualizarVendedor(fila, value))
-            : null,
+        onSellerChanged: (value) => unawaited(_actualizarVendedor(fila, value)),
       ),
       onOpenDetail: fila.referencia.trim().isEmpty
           ? null

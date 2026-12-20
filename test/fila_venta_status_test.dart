@@ -19,8 +19,7 @@ void main() {
       expect(row.toJson()['vendedor'], 'ANULADA');
     });
 
-    test('marcador histórico solo aplica cuando no existe estado estructurado',
-        () {
+    test('el texto ANULADA no determina el estado operativo', () {
       final row = FilaVenta(
         numero: 1,
         vendedor: 'ANULADA',
@@ -28,8 +27,8 @@ void main() {
         venta: 100,
       );
 
-      expect(row.anulada, isTrue);
-      expect(row.vendedorVisible, 'No aplica');
+      expect(row.anulada, isFalse);
+      expect(row.vendedorVisible, 'ANULADA');
     });
 
     test('un estado normal no se vuelve anulado por un marcador residual', () {
@@ -54,9 +53,9 @@ void main() {
       expect(row.abonoParcial, isFalse);
     });
 
-    test('esAnulada normaliza espacios y mayúsculas sin perder prioridad', () {
-      expect(esAnulada(vendedor: '  anul  '), isTrue);
-      expect(esAnulada(vendedor: ' AnUlAdA '), isTrue);
+    test('esAnulada solo acepta operational_status', () {
+      expect(esAnulada(vendedor: '  anul  '), isFalse);
+      expect(esAnulada(vendedor: ' AnUlAdA '), isFalse);
       expect(vendedorPersistible(' ANUL '), isEmpty);
       expect(vendedorPersistible(' 01 '), '01');
       expect(

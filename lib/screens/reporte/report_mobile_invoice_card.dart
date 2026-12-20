@@ -127,7 +127,7 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        if (data.cancelled) ...[
+                        if (data.onSellerChanged != null) ...[
                           const SizedBox(height: 6),
                           if (data.onSellerChanged != null)
                             DropdownButton<String>(
@@ -135,9 +135,9 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                               isDense: true,
                               underline: const SizedBox.shrink(),
                               selectedItemBuilder: (_) => [
-                                const DropdownMenuItem<String>(
-                                  value: '',
-                                  child: Text('Vendedor: ANULADA'),
+                                DropdownMenuItem<String>(
+                                  value: data.cancelled ? '' : 'ANULADA',
+                                  child: const Text('Vendedor: ANULADA'),
                                 ),
                                 ...data.sellers.map(
                                   (seller) => DropdownMenuItem<String>(
@@ -152,9 +152,9 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                                 ),
                               ],
                               items: [
-                                const DropdownMenuItem<String>(
-                                  value: '',
-                                  child: Text('Vendedor: ANULADA'),
+                                DropdownMenuItem<String>(
+                                  value: data.cancelled ? '' : 'ANULADA',
+                                  child: const Text('Vendedor: ANULADA'),
                                 ),
                                 ...data.sellers
                                     .map((seller) => DropdownMenuItem<String>(

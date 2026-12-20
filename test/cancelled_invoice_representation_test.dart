@@ -1,6 +1,7 @@
 import 'package:cosmeticos_hg_reportes/screens/reporte/report_editable_invoice_row.dart';
 import 'package:cosmeticos_hg_reportes/screens/reporte/report_invoice_table.dart';
 import 'package:cosmeticos_hg_reportes/screens/reporte/report_responsive_layout.dart';
+import 'package:cosmeticos_hg_reportes/screens/reporte/report_mobile_invoice_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -78,5 +79,35 @@ void main() {
         const Color(0xFFFF1744),
       );
     }
+  });
+
+  testWidgets('móvil muestra ANULADA también para una factura normal',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: ReportMobileInvoiceCard(
+          data: ReportMobileInvoiceCardData(
+            number: 1,
+            customerName: 'Cliente',
+            reference: '001',
+            invoiceNumber: 'F-001',
+            balance: 100,
+            cancelled: false,
+            paid: false,
+            partialPayment: false,
+            seller: '01',
+            sellerDisplay: '01 - Ana',
+            sellers: const [
+              (value: '01', label: '01 - Ana', selectedLabel: '01 - Ana'),
+            ],
+            onSellerChanged: (_) {},
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('Vendedor: ANULADA'), findsNothing);
+    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.pumpAndSettle();
+    expect(find.text('Vendedor: ANULADA'), findsOneWidget);
   });
 }

@@ -61,8 +61,7 @@ void main() {
       );
     });
 
-    test('anuladas incluye estados actuales e históricos, nunca como vendedor',
-        () {
+    test('anuladas solo incluye operational_status, nunca el vendedor', () {
       final rows = [
         row(1, seller: 'ANUL', sale: 100, status: ''),
         row(2, seller: 'ANULADA', sale: 200, status: ''),
@@ -75,7 +74,7 @@ void main() {
           rows: rows,
           criteria: const ReportFilterCriteria(status: 'anuladas'),
         )),
-        [1, 2, 3],
+        [3],
       );
       expect(
         numbers(engine.filter(
@@ -213,15 +212,15 @@ void main() {
       expect(identical(summary.consideredRows, rows), isFalse);
     });
 
-    test('operational_status y marcador histórico excluyen anuladas', () {
+    test('solo operational_status excluye anuladas', () {
       final summary = calculator.calculate([
-        row(1, sale: 100, seller: 'ANULADA', status: ''),
+        row(1, sale: 100, seller: 'ANULADA', status: 'normal'),
         row(2, sale: 200, status: 'cancelled', seller: '01 - Ana'),
       ]);
 
-      expect(summary.totalSales, 0);
+      expect(summary.totalSales, 100);
       expect(summary.totalCollections, 0);
-      expect(summary.totalReceivable, 0);
+      expect(summary.totalReceivable, 100);
     });
   });
 }

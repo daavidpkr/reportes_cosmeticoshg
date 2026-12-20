@@ -7,13 +7,10 @@ bool esVendedorAnulado(String vendedor) {
   return normalizado == 'ANUL' || normalizado == 'ANULADA';
 }
 
-/// Canonical cancellation predicate for current and historical invoices.
-/// The structured operational status is authoritative when present; legacy
-/// seller markers remain accepted only as a historical cancellation signal.
+/// The structured operational status is the only cancellation source.
 bool esAnulada({String? operationalStatus, String? vendedor}) {
   final status = operationalStatus?.trim().toLowerCase();
-  if (status != null && status.isNotEmpty) return status == 'cancelled';
-  return esVendedorAnulado(vendedor ?? '');
+  return status == 'cancelled';
 }
 
 /// Converts the visual cancellation option into the only seller value that
