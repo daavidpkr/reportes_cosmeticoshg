@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:cosmeticos_hg_reportes/models/fila_venta.dart';
 import 'package:cosmeticos_hg_reportes/models/billing_customer.dart';
@@ -36,6 +38,8 @@ void main() {
     expect(source, isNot(contains('debugNeedsPaint')));
     expect(source, contains('RenderRepaintBoundary'));
     expect(source, contains('endOfFrame'));
+    expect(source, contains('logoImage: logoImage!'));
+    expect(source, isNot(contains('Image.asset')));
   });
 
   testWidgets(
@@ -279,6 +283,26 @@ void main() {
     expect(find.text('No disponible'), findsNothing);
   });
 
+  test('decodifica el logo y conserva píxeles visibles en dos PNG', () async {
+    Future<Uint8List> captureLogo() async {
+      final logo = await PaymentReceiptPngService.loadLogoImage();
+      try {
+        final bytes = await logo.toByteData(format: ui.ImageByteFormat.png);
+        if (bytes == null || bytes.lengthInBytes == 0) {
+          throw StateError('PNG de prueba vacío');
+        }
+        return bytes.buffer.asUint8List();
+      } finally {
+        logo.dispose();
+      }
+    }
+
+    final first = await captureLogo();
+    final second = await captureLogo();
+    expect(await _logoPixels(first), greaterThan(100));
+    expect(await _logoPixels(second), greaterThan(100));
+  });
+
   testWidgets('formatea fecha total y singular con fecha ausente',
       (tester) async {
     final invoice = _invoice(payments: [
@@ -327,4 +351,35 @@ void main() {
     expect(find.text('Fecha de cancelación'), findsOneWidget);
     expect(find.text('02/12/2026'), findsWidgets);
   });
+}
+
+Future<int> _logoPixels(Uint8List png) async {
+  final codec = await ui.instantiateImageCodec(png);
+  try {
+    final frame = await codec.getNextFrame();
+    final image = frame.image;
+    try {
+      final pixels = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      if (pixels == null) return 0;
+      var visible = 0;
+      const left = 0;
+      const top = 0;
+      final right = image.width;
+      final bottom = image.height;
+      for (var y = top; y < bottom; y++) {
+        for (var x = left; x < right; x++) {
+          final offset = (y * image.width + x) * 4;
+          final red = pixels.getUint8(offset);
+          final green = pixels.getUint8(offset + 1);
+          final blue = pixels.getUint8(offset + 2);
+          if (red < 245 || green < 245 || blue < 245) visible++;
+        }
+      }
+      return visible;
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    codec.dispose();
+  }
 }

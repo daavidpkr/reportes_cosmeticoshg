@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -109,6 +110,31 @@ class PaymentReceiptPngService {
   static Future<void> _waitForEndOfFrame() =>
       WidgetsBinding.instance.endOfFrame;
 
+  static Future<ui.Image> loadLogoImage() async {
+    ui.Codec? codec;
+    ui.Image? image;
+    try {
+      final asset = await rootBundle.load(paymentReceiptLogoAsset);
+      codec = await ui.instantiateImageCodec(
+        asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes),
+        targetWidth: 192,
+        targetHeight: 192,
+      );
+      final frame = await codec.getNextFrame();
+      image = frame.image;
+      if (image.width <= 0 || image.height <= 0) {
+        throw StateError(
+            'El logo del comprobante no tiene dimensiones válidas.');
+      }
+      return image;
+    } catch (_) {
+      image?.dispose();
+      rethrow;
+    } finally {
+      codec?.dispose();
+    }
+  }
+
   static Future<InvoiceDetailSnapshot?> _loadCanonicalInvoice(
           String reference) =>
       SupabaseReportesService().obtenerDetalleFactura(reference);
@@ -184,31 +210,36 @@ class PaymentReceiptPngService {
     OverlayEntry? entry;
     RenderRepaintBoundary? boundary;
     ui.Image? image;
+    ui.Image? logoImage;
     var inserted = false;
-    entry = OverlayEntry(
-      builder: (_) => Positioned(
-        left: -1200,
-        top: 0,
-        child: Theme(
-          data: ThemeData.light(useMaterial3: true),
-          child: Material(
-            color: const Color(0xFFF4EFF2),
-            child: RepaintBoundary(
-              key: boundaryKey,
-              child: PaymentReceiptWidget(
-                  data: data ?? PaymentReceiptData(invoice: invoice)),
+    try {
+      logoImage = await loadLogoImage();
+      entry = OverlayEntry(
+        builder: (_) => Positioned(
+          left: -1200,
+          top: 0,
+          child: Theme(
+            data: ThemeData.light(useMaterial3: true),
+            child: Material(
+              color: const Color(0xFFF4EFF2),
+              child: RepaintBoundary(
+                key: boundaryKey,
+                child: PaymentReceiptWidget(
+                  data: data ?? PaymentReceiptData(invoice: invoice),
+                  logoImage: logoImage!,
+                ),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    final overlay = Overlay.maybeOf(context, rootOverlay: true);
-    if (overlay == null) {
-      throw StateError('No se encontró una capa para generar el comprobante.');
-    }
-    overlay.insert(entry);
-    inserted = true;
-    try {
+      );
+      final overlay = Overlay.maybeOf(context, rootOverlay: true);
+      if (overlay == null) {
+        throw StateError(
+            'No se encontró una capa para generar el comprobante.');
+      }
+      overlay.insert(entry);
+      inserted = true;
       for (var attempt = 0; attempt < 3; attempt++) {
         await _frameWaiter().timeout(
           const Duration(seconds: 5),
@@ -243,7 +274,8 @@ class PaymentReceiptPngService {
       return bytes.buffer.asUint8List();
     } finally {
       image?.dispose();
-      if (inserted) entry.remove();
+      if (inserted) entry?.remove();
+      logoImage?.dispose();
     }
   }
 
@@ -308,9 +340,10 @@ class PaymentReceiptPngService {
 }
 
 class PaymentReceiptWidget extends StatelessWidget {
-  const PaymentReceiptWidget({required this.data, super.key});
+  const PaymentReceiptWidget({required this.data, this.logoImage, super.key});
 
   final PaymentReceiptData data;
+  final ui.Image? logoImage;
   static const _wine = Color(0xFF68163F);
   static const _wineDark = Color(0xFF4B1230);
   static const _gold = Color(0xFFB87B21);
@@ -347,8 +380,12 @@ class PaymentReceiptWidget extends StatelessWidget {
                 Expanded(
                     child: Row(children: [
                   ClipOval(
-                      child: Image.asset(paymentReceiptLogoAsset,
-                          width: 78, height: 78, fit: BoxFit.cover)),
+                      child: RawImage(
+                          image: logoImage,
+                          width: 78,
+                          height: 78,
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.high)),
                   const SizedBox(width: 16),
                   Expanded(
                       child: Column(
