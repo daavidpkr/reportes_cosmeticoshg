@@ -44,12 +44,14 @@ String? validarValorAbono(String valor) {
   return null;
 }
 
-/// Ecuador has no daylight-saving changes; payment dates are calendar dates,
-/// so keep the application default independent from the device time zone.
-DateTime fechaActualEcuador() {
-  final ecuador = DateTime.now().toUtc().subtract(const Duration(hours: 5));
+/// Returns the calendar date at the instant in Ecuador (UTC-05:00).
+/// Payment dates deliberately ignore the device time zone and invoice date.
+DateTime fechaEcuadorDesdeUtc(DateTime instant) {
+  final ecuador = instant.toUtc().subtract(const Duration(hours: 5));
   return DateTime(ecuador.year, ecuador.month, ecuador.day);
 }
+
+DateTime fechaActualEcuador() => fechaEcuadorDesdeUtc(DateTime.now().toUtc());
 
 class Abono {
   Abono({
@@ -77,6 +79,12 @@ class Abono {
         fecha: DateTime.tryParse(json['fecha']?.toString() ?? ''),
       );
 }
+
+/// Empty payment controls are UI placeholders, not historical payments.
+bool esAbonoCanonico(Abono payment) =>
+    payment.valor != 0 ||
+    payment.numeroRecibo != null ||
+    payment.comentario.trim().isNotEmpty;
 
 class FilaVenta {
   FilaVenta({

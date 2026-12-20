@@ -990,9 +990,13 @@ class _ReporteScreenState extends State<ReporteScreen>
     String? mesReporte,
     bool pagoCompletoInicial = false,
   }) async {
+    final esNuevoAbono = nuevo ||
+        (indice >= 0 &&
+            indice < fila.abonos.length &&
+            !esAbonoCanonico(fila.abonos[indice]));
     if (fila.anulada ||
-        (nuevo && fila.pagada) ||
-        (nuevo && fila.saldo <= .005)) {
+        (esNuevoAbono && fila.pagada) ||
+        (esNuevoAbono && fila.saldo <= .005)) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text(
@@ -1002,6 +1006,8 @@ class _ReporteScreenState extends State<ReporteScreen>
       return false;
     }
     final abono = borrador ?? (nuevo ? Abono() : fila.abonos[indice]);
+    // Empty Abono 1/2 controls follow the new-payment date rule. A real
+    // historical payment with a null date remains null.
     final saldoInicial = fila.saldo + (nuevo ? 0 : abono.valor);
     final factura = fila.numeroFactura.trim().isEmpty
         ? fila.referencia
@@ -1011,12 +1017,12 @@ class _ReporteScreenState extends State<ReporteScreen>
       title: 'Abono ${indice + 1}',
       initialPayment: abono,
       availableBalance: saldoInicial,
-      initialFullPayment: pagoCompletoInicial && nuevo,
+      initialFullPayment: pagoCompletoInicial && esNuevoAbono,
       fullPaymentEnabled: !fila.pagada,
       allowDelete: !nuevo,
       invoiceLabel: factura,
       deleteSemanticLabel: 'Eliminar abono ${indice + 1}',
-      defaultDateToToday: nuevo,
+      defaultDateToToday: esNuevoAbono,
     );
     if (!mounted) return false;
     if (resultado?.action == PaymentEditorAction.delete) {
@@ -1053,7 +1059,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     }
     final pagoResultado = resultado?.payment;
     if (pagoResultado == null) return false;
-    if (!nuevo) {
+    if (!esNuevoAbono) {
       final confirmado = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
@@ -1083,8 +1089,8 @@ class _ReporteScreenState extends State<ReporteScreen>
       reportName: reportName,
       index: indice,
       payment: pagoResultado,
-      isNew: nuevo,
-      fullPayment: pagoCompletoInicial && nuevo,
+      isNew: esNuevoAbono,
+      fullPayment: pagoCompletoInicial && esNuevoAbono,
     );
     if (!resultadoPago.succeeded) {
       if (!mounted) return false;

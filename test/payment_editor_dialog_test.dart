@@ -72,6 +72,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Fecha del abono: No disponible'), findsOneWidget);
   });
+
+  test('fecha de Ecuador cambia de dÃ­a en el lÃ­mite UTC', () {
+    expect(
+      fechaEcuadorDesdeUtc(DateTime.utc(2026, 12, 20, 4, 59)),
+      DateTime(2026, 12, 19),
+    );
+    expect(
+      fechaEcuadorDesdeUtc(DateTime.utc(2026, 12, 20, 5)),
+      DateTime(2026, 12, 20),
+    );
+  });
+
+  testWidgets('permite cambiar la fecha con el calendario', (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (value) {
+        context = value;
+        return FilledButton(
+          onPressed: () => showPaymentEditorDialog(
+            context: context,
+            title: 'Nuevo abono',
+            initialPayment: Abono(),
+            availableBalance: 10,
+            defaultDateToToday: true,
+          ),
+          child: const Text('Abrir'),
+        );
+      }),
+    ));
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('payment-date')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('15').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fecha del abono: 15/12/2026'), findsOneWidget);
+  });
 }
 
 String _format(DateTime date) => '${date.day.toString().padLeft(2, '0')}/'
