@@ -652,6 +652,7 @@ class _ReporteScreenState extends State<ReporteScreen>
       if (abonos is List) {
         final comentarios = dato['comentarios_abonos'];
         final numerosRecibo = dato['numeros_recibo'];
+        final fechas = dato['fechas_abonos'];
         fila.abonos
           ..clear()
           ..addAll(
@@ -669,6 +670,11 @@ class _ReporteScreenState extends State<ReporteScreen>
                 valor: (abonos[indice] as num?)?.toDouble() ?? 0,
                 numeroRecibo: recibo,
                 comentario: comentario,
+                fecha: fechas is List &&
+                        indice < fechas.length &&
+                        fechas[indice] != null
+                    ? DateTime.tryParse(fechas[indice].toString())
+                    : null,
               );
             }),
           );
@@ -1447,6 +1453,14 @@ class _ReporteScreenState extends State<ReporteScreen>
             'La factura está anulada y no admite cambios financieros.');
       } else if (resultado.status == ReportPaymentStatus.permission) {
         _mostrarErrorNube('No tienes permisos para eliminar este abono.');
+      } else if (resultado.status == ReportPaymentStatus.session) {
+        _mostrarErrorNube('La sesion expiro. Inicia sesion nuevamente.');
+      } else if (resultado.status == ReportPaymentStatus.network) {
+        _mostrarErrorNube(
+            'No hay conexion disponible. El abono no fue modificado.');
+      } else if (resultado.status == ReportPaymentStatus.server) {
+        _mostrarErrorNube(
+            'El servidor rechazo la operacion. El abono no fue modificado.');
       } else if (resultado.status == ReportPaymentStatus.invalid) {
         _mostrarErrorNube(
             'Los datos del abono no son válidos. Actualiza e inténtalo nuevamente.');

@@ -1,4 +1,9 @@
+import 'dart:async';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../models/fila_venta.dart';
+import '../../services/diagnostic_logger.dart';
 import '../../services/supabase_reportes_service.dart';
 import '../../services/payment_completion.dart';
 
@@ -10,6 +15,9 @@ enum ReportPaymentStatus {
   cancelled,
   permission,
   invalid,
+  session,
+  network,
+  server,
   failed,
 }
 
@@ -80,7 +88,10 @@ class ReportPaymentsController {
   final Set<String> _pending = {};
 
   ReportPaymentStatus _statusFromError(Object error) {
-    final message = error.toString().toLowerCase();
+    final message = error is PostgrestException
+        ? '${error.code} ${error.message} ${error.details} ${error.hint}'
+            .toLowerCase()
+        : error.toString().toLowerCase();
     if (message.contains('payment_conflict') ||
         message.contains('reload_and_confirm')) {
       return ReportPaymentStatus.conflict;
@@ -93,6 +104,24 @@ class ReportPaymentsController {
     }
     if (message.contains('invalid_payment')) {
       return ReportPaymentStatus.invalid;
+    }
+    if (message.contains('jwt') ||
+        message.contains('session') ||
+        message.contains('unauthorized') ||
+        message.contains('401')) {
+      return ReportPaymentStatus.session;
+    }
+    if (message.contains('timeout') ||
+        message.contains('socket') ||
+        message.contains('network') ||
+        message.contains('connection')) {
+      return ReportPaymentStatus.network;
+    }
+    if (message.contains('500') ||
+        message.contains('502') ||
+        message.contains('503') ||
+        message.contains('server')) {
+      return ReportPaymentStatus.server;
     }
     return ReportPaymentStatus.failed;
   }
@@ -161,6 +190,7 @@ class ReportPaymentsController {
         completedInvoice: completed,
       );
     } catch (error) {
+      unawaited(_logFailure('edit', error));
       if (error is ReportPaymentConflictException) {
         _replacePayments(row, error.snapshot);
       }
@@ -225,6 +255,7 @@ class ReportPaymentsController {
       await onPersisted?.call();
       return const ReportPaymentResult(ReportPaymentStatus.saved);
     } catch (error) {
+      unawaited(_logFailure('delete', error));
       if (error is ReportPaymentConflictException) {
         _replacePayments(row, error.snapshot);
       }
@@ -244,4 +275,20 @@ class ReportPaymentsController {
       ..clear()
       ..addAll(confirmed.abonos.map((item) => Abono.fromJson(item.toJson())));
   }
+
+  Future<void> _logFailure(String operation, Object error) =>
+      DiagnosticLogger.instance.error(
+        'Abonos',
+        'Fallo al $operation abono',
+        code: error is PostgrestException ? error.code : 'client_error',
+        error: error,
+        context: {
+          'operation': operation,
+          if (error is PostgrestException) ...{
+            'postgrest_message': error.message,
+            'postgrest_details': error.details,
+            'postgrest_hint': error.hint,
+          },
+        },
+      );
 }
