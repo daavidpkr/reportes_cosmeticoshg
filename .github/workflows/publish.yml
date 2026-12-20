@@ -101,8 +101,9 @@ jobs:
           current="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' pubspec.yaml)"
           previous="$(git show "$BASE_SHA:pubspec.yaml" | sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p')"
           if [[ "$RELEASE_CORRECTION" == "true" ]]; then
-            [[ "$current" == "$previous" ]] || exit 1
-            expected="$current"
+            git show "$BASE_SHA:pubspec.yaml" > pubspec.yaml
+            dart run tool/release_version.dart --bump patch --pubspec pubspec.yaml
+            expected="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' pubspec.yaml)"
           else
             git show "$BASE_SHA:pubspec.yaml" > pubspec.yaml
             dart run tool/release_version.dart --bump "$RELEASE_TYPE" --pubspec pubspec.yaml

@@ -103,7 +103,7 @@ void main() {
     expect(page.invoices.single.reminderDate, isNull);
   });
 
-  test('un vendedor ANUL prevalece como estado anulado', () {
+  test('un vendedor ANUL no cambia el estado operacional canónico', () {
     final invoice = CustomerHistoryInvoice.fromJson({
       'reference': 'A',
       'invoice_date': '2026-01-01',
@@ -114,8 +114,8 @@ void main() {
       'cancelled': false,
     });
 
-    expect(invoice.cancelled, isTrue);
-    expect(invoice.status, 'Anulada');
+    expect(invoice.cancelled, isFalse);
+    expect(invoice.status, 'Abonada');
   });
 
   test('tolera y aplana la respuesta histórica de abonos', () {

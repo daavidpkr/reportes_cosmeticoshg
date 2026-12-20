@@ -89,7 +89,7 @@ class CustomerHistoryInvoice {
       paid: (json['paid'] as num?)?.toDouble() ?? 0,
       balance: (json['balance'] as num?)?.toDouble() ?? 0,
       cancelled: json['cancelled'] == true ||
-          esAnulada(operationalStatus: operationalStatus, vendedor: seller),
+          operationalStatus.trim().toLowerCase() == 'cancelled',
       operationalStatus: operationalStatus,
       overdue: json['overdue'] == true,
       reminderDate: _date(json['reminder_date']),
