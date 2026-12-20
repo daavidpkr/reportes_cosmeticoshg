@@ -25,6 +25,41 @@ const paymentReceiptLogoAsset = 'web/icons/Icon-192.png';
 
 String _optional(String? value) => value?.trim() ?? '';
 
+String _sanitizeFilePart(String value) {
+  final sanitized = value
+      .replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), '_')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  return sanitized.isEmpty ? '000000000' : sanitized;
+}
+
+String _invoiceNumber(FilaVenta invoice) {
+  final candidates = [invoice.numeroFactura, invoice.referencia]
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty);
+  for (final candidate in candidates) {
+    if (RegExp(r'^\d{3}-\d{3}-\d{9}$').hasMatch(candidate)) return candidate;
+  }
+  final sequential = invoice.numeroFactura.trim().isNotEmpty
+      ? invoice.numeroFactura.trim()
+      : invoice.referencia.trim();
+  return RegExp(r'^\d+$').hasMatch(sequential)
+      ? sequential.padLeft(9, '0')
+      : sequential;
+}
+
+String _receiptFilePart(FilaVenta invoice) {
+  final reference = invoice.referencia.trim();
+  if (RegExp(r'^\d+$').hasMatch(reference)) {
+    return reference.padLeft(9, '0');
+  }
+  final number = _invoiceNumber(invoice);
+  final sequential = number.split('-').last;
+  return RegExp(r'^\d+$').hasMatch(sequential)
+      ? sequential.padLeft(9, '0')
+      : sequential;
+}
+
 class PaymentReceiptEligibility {
   const PaymentReceiptEligibility._();
 
@@ -66,24 +101,29 @@ class PaymentReceiptData {
   final OrganizationIdentity organization;
   final BillingCustomer? customer;
 
-  String get reference => _available(invoice.numeroFactura, invoice.referencia);
-  String get receiptNumber => 'REC-$reference';
-  String get fileName => 'comprobante_pago_$reference.png';
+  String get reference => _available(invoice.referencia, invoice.numeroFactura);
+  String get invoiceNumber => _invoiceNumber(invoice);
+  String get receiptNumber => 'REC-$invoiceNumber';
+  String get fileName =>
+      'Recibo-REC-${_sanitizeFilePart(_receiptFilePart(invoice))}.png';
 
   String value(String value) => _available(value);
 
-  static const missingContactLabel = 'Datos de contacto no registrados';
-  String get customerIdentification {
-    if (!hasContactData) return missingContactLabel;
-    return _optional(customer?.buyerIdentification);
-  }
-
+  String get customerIdentification => _optional(customer?.buyerIdentification);
+  String get customerEstablishment =>
+      _optional(invoice.nombreComercial).isNotEmpty
+          ? _optional(invoice.nombreComercial)
+          : _optional(customer?.commercialName);
+  // Kept as a data accessor for callers; the address is intentionally not
+  // rendered on the payment receipt.
   String get customerAddress => _optional(customer?.address);
   String get customerPhone => _optional(customer?.phone);
-  bool get hasContactData =>
-      _optional(customer?.buyerIdentification).isNotEmpty ||
-      _optional(customer?.address).isNotEmpty ||
-      _optional(customer?.phone).isNotEmpty;
+  String get organizationContact {
+    final phone = _optional(organization.phone);
+    if (phone.isNotEmpty) return 'Teléfono / WhatsApp: $phone';
+    final whatsapp = _optional(organization.whatsapp);
+    return whatsapp.isEmpty ? '' : 'Teléfono / WhatsApp: $whatsapp';
+  }
 }
 
 class PaymentReceiptPngService {
@@ -397,13 +437,18 @@ class PaymentReceiptWidget extends StatelessWidget {
                                 fontSize: 26,
                                 fontWeight: FontWeight.w800,
                                 color: _wineDark)),
-                        SizedBox(height: 5),
-                        Text(data.organization.commercialName,
-                            style: TextStyle(
-                                fontSize: 12,
-                                letterSpacing: 3,
-                                fontWeight: FontWeight.w800,
-                                color: _gold)),
+                        if (data.organization.commercialName
+                                .trim()
+                                .toUpperCase() ==
+                            'PERFECT NAILS') ...[
+                          SizedBox(height: 5),
+                          Text(data.organization.commercialName,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  letterSpacing: 3,
+                                  fontWeight: FontWeight.w800,
+                                  color: _gold)),
+                        ],
                         SizedBox(height: 10),
                         Text(data.organization.legalName,
                             style: TextStyle(
@@ -416,6 +461,12 @@ class PaymentReceiptWidget extends StatelessWidget {
                         Text(data.organization.address,
                             style: TextStyle(
                                 color: Color(0xFF6F636A), fontSize: 12)),
+                        if (data.organizationContact.isNotEmpty) ...[
+                          SizedBox(height: 3),
+                          Text(data.organizationContact,
+                              style: TextStyle(
+                                  color: Color(0xFF6F636A), fontSize: 12)),
+                        ],
                       ])),
                 ])),
                 SizedBox(
@@ -436,7 +487,7 @@ class PaymentReceiptWidget extends StatelessWidget {
                                 fontWeight: FontWeight.w800,
                                 color: Color(0xFF2B0B1B))),
                         const SizedBox(height: 5),
-                        Text('N.º ${data.receiptNumber}',
+                        Text('N.º ${data.invoiceNumber}',
                             style: const TextStyle(color: Color(0xFF6F636A))),
                         const SizedBox(height: 10),
                         const _Badge(),
@@ -450,7 +501,7 @@ class PaymentReceiptWidget extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Notice(
-                        'Confirmamos la recepción de los pagos detallados a continuación, correspondientes a la cancelación total de la factura ${data.value(invoice.numeroFactura.isEmpty ? invoice.referencia : invoice.numeroFactura)}.'),
+                        'Pago total recibido de la factura ${data.invoiceNumber}.'),
                     const SizedBox(height: 18),
                     Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -459,23 +510,19 @@ class PaymentReceiptWidget extends StatelessWidget {
                               child: _Card('Datos del cliente', [
                             _Field('Cliente', invoice.cliente),
                             _Field(
+                                'Establecimiento', data.customerEstablishment),
+                            _Field(
                                 'Identificación', data.customerIdentification),
-                            _Field('Dirección', data.customerAddress),
                             _Field('Teléfono', data.customerPhone),
                           ])),
                           const SizedBox(width: 16),
                           Expanded(
                               child: _Card('Factura relacionada', [
-                            _Field(
-                                'N.º factura',
-                                invoice.numeroFactura.isEmpty
-                                    ? invoice.referencia
-                                    : invoice.numeroFactura),
+                            _Field('N.º factura', data.invoiceNumber),
                             _Field('Fecha de emisión',
                                 _invoiceDate(invoice.fecha)),
                             _Field('Fecha de cancelación',
                                 _fullPaymentDate(invoice, payments)),
-                            _Field('Moneda', 'USD — Dólar estadounidense'),
                           ])),
                         ]),
                     const SizedBox(height: 18),
@@ -533,15 +580,14 @@ class PaymentReceiptWidget extends StatelessWidget {
                         ])),
                     const SizedBox(height: 20),
                     _Notice(
-                        'Código determinístico: ${data.receiptNumber}. Este documento es un comprobante interno de pago; no reemplaza la factura electrónica autorizada por el SRI.',
+                        'Este comprobante interno de pago no reemplaza la factura electrónica autorizada por el SRI.',
                         gold: true),
                   ])),
           Container(
               padding: const EdgeInsets.all(18),
               color: const Color(0xFFFBF7F9),
               child: Center(
-                  child: Text(
-                      'Comprobante generado localmente bajo demanda · ${data.organization.displayName}',
+                  child: Text('¡Gracias por tu compra!',
                       style:
                           TextStyle(color: Color(0xFF6F636A), fontSize: 12)))),
         ]),
@@ -617,13 +663,6 @@ class _Field extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (value.trim().isEmpty) return const SizedBox.shrink();
-    if (value == PaymentReceiptData.missingContactLabel) {
-      return const Padding(
-        padding: EdgeInsets.only(bottom: 9),
-        child: Text(PaymentReceiptData.missingContactLabel,
-            style: TextStyle(color: Color(0xFF6F636A), fontSize: 12)),
-      );
-    }
     return Padding(
         padding: const EdgeInsets.only(bottom: 9),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

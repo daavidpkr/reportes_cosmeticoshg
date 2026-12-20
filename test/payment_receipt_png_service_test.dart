@@ -89,7 +89,23 @@ void main() {
     expect(PaymentReceiptData(invoice: invoice).receiptNumber,
         'REC-001-003-000000903');
     expect(PaymentReceiptData(invoice: invoice).fileName,
-        'comprobante_pago_001-003-000000903.png');
+        'Recibo-REC-001-003-000000903.png');
+  });
+
+  test('conserva la serie ecuatoriana y usa secuencial como fallback', () {
+    final complete = _invoice()..numeroFactura = '002-014-000000895';
+    final completeData = PaymentReceiptData(invoice: complete);
+    expect(completeData.invoiceNumber, '002-014-000000895');
+    expect(completeData.fileName, 'Recibo-REC-000000903.png');
+
+    final fallback = _invoice(reference: '895')..numeroFactura = '895';
+    final fallbackData = PaymentReceiptData(invoice: fallback);
+    expect(fallbackData.invoiceNumber, '000000895');
+    expect(fallbackData.fileName, 'Recibo-REC-000000895.png');
+
+    final unsafe = _invoice(reference: '')..numeroFactura = '000000895<test>';
+    expect(PaymentReceiptData(invoice: unsafe).fileName,
+        'Recibo-REC-000000895_test_.png');
   });
 
   test('bloquea anulada, pendiente, saldo abierto y total inconsistente', () {
@@ -185,7 +201,7 @@ void main() {
     expect(data.organization.legalName, 'GIRON SOTO HENRY FABIAN');
     expect(data.organization.taxId, '1103433114001');
     expect(data.organization.address, 'Parroquia Tarqui, barrio Las Américas');
-    expect(data.organization.commercialName, 'Cosméticos HG');
+    expect(data.organization.commercialName, isEmpty);
   });
 
   test('la organización canónica de la factura gana al contexto del acceso',
@@ -279,8 +295,41 @@ void main() {
         ),
       ),
     ));
-    expect(find.text(PaymentReceiptData.missingContactLabel), findsOneWidget);
+    expect(find.text('Identificación'), findsNothing);
+    expect(find.text('Teléfono'), findsNothing);
     expect(find.text('No disponible'), findsNothing);
+  });
+
+  testWidgets('PNG presenta campos simplificados y textos consistentes',
+      (tester) async {
+    final invoice = _invoice()..nombreComercial = 'Establecimiento largo';
+    await tester.pumpWidget(MaterialApp(
+      home: SingleChildScrollView(
+        child: PaymentReceiptWidget(
+          data: PaymentReceiptData(
+            invoice: invoice,
+            customer: const BillingCustomer(
+              id: 'customer',
+              name: 'Cliente',
+              commercialName: '',
+              paymentTermDays: null,
+              buyerIdentification: '0102030405',
+              phone: '0999999999',
+              address: 'No debe aparecer',
+            ),
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('Establecimiento largo'), findsOneWidget);
+    expect(find.text('Dirección'), findsNothing);
+    expect(find.text('Moneda'), findsNothing);
+    expect(find.textContaining('Código determinístico'), findsNothing);
+    expect(find.text('Pago total recibido de la factura 001-003-000000903.'),
+        findsOneWidget);
+    expect(find.text('¡Gracias por tu compra!'), findsOneWidget);
+    expect(find.textContaining('no reemplaza la factura electrónica'),
+        findsOneWidget);
   });
 
   test('decodifica el logo y conserva píxeles visibles en dos PNG', () async {
