@@ -1082,6 +1082,15 @@ class _ReporteScreenState extends State<ReporteScreen>
     );
     if (!resultadoPago.succeeded) {
       if (!mounted) return false;
+      if (resultadoPago.status == ReportPaymentStatus.conflict) {
+        _aplicarSnapshotCanonico(fila, resultadoPago.refreshedRow);
+        await _cargarReportes();
+        if (!mounted) return false;
+        _mostrarErrorNube(
+          'El abono cambió en otro dispositivo. Los datos fueron actualizados; revisa y confirma nuevamente.',
+        );
+        return false;
+      }
       final mensaje = resultadoPago.message ?? '';
       if (resultadoPago.status == ReportPaymentStatus.rejected &&
           mensaje.contains('Sobrepago')) {
@@ -1427,6 +1436,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     if (!resultado.succeeded) {
       if (!mounted) return;
       if (resultado.status == ReportPaymentStatus.conflict) {
+        _aplicarSnapshotCanonico(fila, resultado.refreshedRow);
         await _cargarReportes();
         if (!mounted) return;
         _mostrarErrorNube(
@@ -1462,6 +1472,21 @@ class _ReporteScreenState extends State<ReporteScreen>
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Abono eliminado correctamente.')),
     );
+  }
+
+  void _aplicarSnapshotCanonico(FilaVenta destino, FilaVenta? snapshot) {
+    if (snapshot == null) return;
+    destino
+      ..referencia = snapshot.referencia
+      ..venta = snapshot.venta
+      ..operationalStatus = snapshot.operationalStatus;
+    destino.abonos
+      ..clear()
+      ..addAll(snapshot.abonos.map((item) => Abono.fromJson(item.toJson())));
+    while (destino.abonos.length < 2) {
+      destino.abonos.add(Abono());
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _agregarAbono(FilaVenta fila, {String? mesReporte}) async {

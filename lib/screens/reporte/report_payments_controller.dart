@@ -14,11 +14,13 @@ enum ReportPaymentStatus {
 }
 
 class ReportPaymentResult {
-  const ReportPaymentResult(this.status, {this.message, this.completedInvoice});
+  const ReportPaymentResult(this.status,
+      {this.message, this.completedInvoice, this.refreshedRow});
 
   final ReportPaymentStatus status;
   final String? message;
   final FilaVenta? completedInvoice;
+  final FilaVenta? refreshedRow;
   bool get succeeded => status == ReportPaymentStatus.saved;
   bool get shouldOfferReceipt => completedInvoice != null;
 }
@@ -159,9 +161,14 @@ class ReportPaymentsController {
         completedInvoice: completed,
       );
     } catch (error) {
+      if (error is ReportPaymentConflictException) {
+        _replacePayments(row, error.snapshot);
+      }
       return ReportPaymentResult(
         _statusFromError(error),
         message: error.toString(),
+        refreshedRow:
+            error is ReportPaymentConflictException ? error.snapshot : null,
       );
     } finally {
       _pending.remove(key);
@@ -218,9 +225,14 @@ class ReportPaymentsController {
       await onPersisted?.call();
       return const ReportPaymentResult(ReportPaymentStatus.saved);
     } catch (error) {
+      if (error is ReportPaymentConflictException) {
+        _replacePayments(row, error.snapshot);
+      }
       return ReportPaymentResult(
         _statusFromError(error),
         message: error.toString(),
+        refreshedRow:
+            error is ReportPaymentConflictException ? error.snapshot : null,
       );
     } finally {
       _pending.remove(key);

@@ -7,6 +7,7 @@ import 'package:cosmeticos_hg_reportes/models/fila_venta.dart';
 import 'package:cosmeticos_hg_reportes/screens/reporte/report_customer_controller.dart';
 import 'package:cosmeticos_hg_reportes/screens/reporte/report_payments_controller.dart';
 import 'package:cosmeticos_hg_reportes/services/customer_terms_repository.dart';
+import 'package:cosmeticos_hg_reportes/services/supabase_reportes_service.dart';
 
 FilaVenta invoice({
   double sale = 100,
@@ -28,6 +29,8 @@ FilaVenta invoice({
 class FakePaymentsService implements ReportPaymentsService {
   bool fail = false;
   String? deleteError;
+  FilaVenta? conflictSnapshot;
+  bool conflictOnce = false;
   Completer<FilaVenta>? blocker;
   int saves = 0;
   int deletes = 0;
@@ -40,6 +43,10 @@ class FakePaymentsService implements ReportPaymentsService {
     Abono expected,
   ) async {
     deletes++;
+    if (conflictOnce) {
+      conflictOnce = false;
+      throw ReportPaymentConflictException(snapshot: conflictSnapshot!);
+    }
     if (deleteError != null) throw StateError(deleteError!);
     if (fail) throw StateError('delete failed');
     return FilaVenta.fromJson(row.toJson())..abonos.removeAt(index);
@@ -48,6 +55,10 @@ class FakePaymentsService implements ReportPaymentsService {
   @override
   Future<FilaVenta> savePayment(FilaVenta row, String reportName) async {
     saves++;
+    if (conflictOnce) {
+      conflictOnce = false;
+      throw ReportPaymentConflictException(snapshot: conflictSnapshot!);
+    }
     if (fail) throw StateError('save failed');
     if (blocker != null) return blocker!.future;
     return FilaVenta.fromJson(row.toJson());
@@ -283,6 +294,63 @@ void main() {
       expect(result.status, ReportPaymentStatus.conflict);
       expect(row.totalAbonos, 25);
       expect(service.deletes, 1);
+    });
+
+    test('refreshes the captured row after conflict and succeeds on retry',
+        () async {
+      row = invoice(payments: [
+        Abono(valor: 12.50, fecha: DateTime(2026, 12, 20)),
+      ]);
+      service.conflictOnce = true;
+      service.conflictSnapshot = invoice(payments: [
+        Abono(valor: 12.50, fecha: DateTime(2026, 12, 20)),
+      ]);
+
+      final first = await controller.delete(
+        row: row,
+        reportName: 'Diciembre 2026',
+        index: 0,
+      );
+      expect(first.status, ReportPaymentStatus.conflict);
+      expect(row.abonos.first.fecha, DateTime(2026, 12, 20));
+
+      final second = await controller.delete(
+        row: row,
+        reportName: 'Diciembre 2026',
+        index: 0,
+      );
+      expect(second.succeeded, isTrue);
+      expect(row.totalAbonos, 0);
+      expect(service.deletes, 2);
+    });
+
+    test('refreshes the captured row before retrying an edit', () async {
+      row = invoice(payments: [
+        Abono(valor: 12.50, fecha: DateTime(2026, 12, 20)),
+      ]);
+      service.conflictOnce = true;
+      service.conflictSnapshot = invoice(payments: [
+        Abono(valor: 12.50, fecha: DateTime(2026, 12, 20)),
+      ]);
+
+      final first = await controller.save(
+        row: row,
+        reportName: 'Diciembre 2026',
+        index: 0,
+        payment: Abono(valor: 10, fecha: DateTime(2026, 12, 21)),
+      );
+      expect(first.status, ReportPaymentStatus.conflict);
+      expect(row.abonos.first.fecha, DateTime(2026, 12, 20));
+
+      final second = await controller.save(
+        row: row,
+        reportName: 'Diciembre 2026',
+        index: 0,
+        payment: Abono(valor: 10, fecha: DateTime(2026, 12, 21)),
+      );
+      expect(second.succeeded, isTrue);
+      expect(row.abonos.first.valor, 10);
+      expect(row.abonos.first.fecha, DateTime(2026, 12, 21));
     });
   });
 

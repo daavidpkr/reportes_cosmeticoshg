@@ -12,6 +12,16 @@ bool _esAbonoCanonico(Abono payment) =>
     payment.numeroRecibo != null ||
     payment.comentario.trim().isNotEmpty;
 
+class ReportPaymentConflictException implements Exception {
+  const ReportPaymentConflictException({required this.snapshot, this.cause});
+
+  final FilaVenta snapshot;
+  final PostgrestException? cause;
+
+  @override
+  String toString() => cause?.toString() ?? 'payment_conflict';
+}
+
 Map<String, dynamic> construirParametrosGuardarFila({
   required FilaVenta fila,
   required String mesReporte,
@@ -1201,23 +1211,40 @@ class SupabaseReportesService {
         ? canonicos.length
         : fila.abonos.take(indice).where(_esAbonoCanonico).length;
     final anterior = esNuevo ? Abono() : fila.abonos[indice];
-    await _client.rpc('enterprise_upsert_report_payment',
-        params: construirParametrosGuardarAbono(
-          fila: fila,
-          mesReporte: mesReporte,
-          indice: indiceCanonico,
-          anterior: anterior,
-          nuevo: nuevo,
-          esNuevo: esNuevo,
-          requestId: newRequestId(),
-        ));
+    try {
+      await _client.rpc('enterprise_upsert_report_payment',
+          params: construirParametrosGuardarAbono(
+            fila: fila,
+            mesReporte: mesReporte,
+            indice: indiceCanonico,
+            anterior: anterior,
+            nuevo: nuevo,
+            esNuevo: esNuevo,
+            requestId: newRequestId(),
+          ));
+    } on PostgrestException catch (error) {
+      if (!_esConflictoAbono(error)) rethrow;
+      throw ReportPaymentConflictException(
+        snapshot: await _leerFilaConPagos(fila, mesReporte),
+        cause: error,
+      );
+    }
     return _leerFilaConPagos(fila, mesReporte);
+  }
+
+  bool _esConflictoAbono(PostgrestException error) {
+    final text = '${error.code} ${error.message} ${error.details} ${error.hint}'
+        .toLowerCase();
+    return text.contains('payment_conflict') ||
+        text.contains('reload_and_confirm');
   }
 
   Future<FilaVenta> _leerFilaConPagos(FilaVenta fila, String mesReporte) async {
     final persisted = await _client
         .from('reportes_ventas')
-        .select('abonos,numeros_recibo,comentarios_abonos,fechas_abonos')
+        .select(
+            'ref_fact,nro_fila,venta,operational_status,abonos,numeros_recibo,comentarios_abonos,fechas_abonos')
+        .eq('ref_fact', fila.referencia.trim())
         .eq('nro_fila', fila.numero)
         .eq('mes_reporte', mesReporte)
         .maybeSingle();
@@ -1227,6 +1254,11 @@ class SupabaseReportesService {
     final comentarios = persisted['comentarios_abonos'] as List? ?? const [];
     final fechas = persisted['fechas_abonos'] as List? ?? const [];
     final confirmada = FilaVenta.fromJson(fila.toJson());
+    confirmada
+      ..referencia = persisted['ref_fact']?.toString() ?? fila.referencia
+      ..venta = (persisted['venta'] as num?)?.toDouble() ?? fila.venta
+      ..operationalStatus =
+          persisted['operational_status']?.toString() ?? fila.operationalStatus;
     confirmada.abonos
       ..clear()
       ..addAll(List<Abono>.generate(abonos.length, (index) {
@@ -1384,17 +1416,27 @@ class SupabaseReportesService {
             payment.numeroRecibo != null ||
             payment.comentario.trim().isNotEmpty)
         .length;
-    await _client.rpc('enterprise_delete_report_payment',
-        params: construirParametrosEliminarAbono(
-          fila: fila,
-          mesReporte: mesReporte,
-          indice: indice,
-          esperado: esperado,
-          requestId: newRequestId(),
-        ));
+    try {
+      await _client.rpc('enterprise_delete_report_payment',
+          params: construirParametrosEliminarAbono(
+            fila: fila,
+            mesReporte: mesReporte,
+            indice: indice,
+            esperado: esperado,
+            requestId: newRequestId(),
+          ));
+    } on PostgrestException catch (error) {
+      if (!_esConflictoAbono(error)) rethrow;
+      throw ReportPaymentConflictException(
+        snapshot: await _leerFilaConPagos(fila, mesReporte),
+        cause: error,
+      );
+    }
     final persistida = await _client
         .from('reportes_ventas')
-        .select('abonos,numeros_recibo,comentarios_abonos,fechas_abonos')
+        .select(
+            'abonos,numeros_recibo,comentarios_abonos,fechas_abonos,ref_fact,venta,operational_status')
+        .eq('ref_fact', fila.referencia.trim())
         .eq('nro_fila', fila.numero)
         .eq('mes_reporte', mesReporte)
         .single();
