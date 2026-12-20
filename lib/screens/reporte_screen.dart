@@ -1028,9 +1028,8 @@ class _ReporteScreenState extends State<ReporteScreen>
         onReschedule: () => _reprogramarDesdeDetalle(fila),
         onViewCustomerProfile:
             desdePerfilCliente ? null : () => _openCustomerProfile(fila),
-        onShareReceipt: (invoice) async {
-          await PaymentReceiptPngService().share(invoice, context);
-        },
+        onShareReceipt: (invoice) =>
+            PaymentReceiptPngService().share(invoice, context),
         onClosed: () async {
           if (mesReporte != null) await _cargarReportes();
           paymentCalendarRefresh.refresh();

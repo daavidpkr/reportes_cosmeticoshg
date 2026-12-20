@@ -36,7 +36,7 @@ Future<void> showInvoiceDetailDialog(
   Future<void> Function()? onPayInFull,
   Future<void> Function()? onReschedule,
   Future<bool> Function()? onViewCustomerProfile,
-  Future<void> Function(FilaVenta invoice)? onShareReceipt,
+  Future<PaymentReceiptShareStatus> Function(FilaVenta invoice)? onShareReceipt,
   Future<void> Function()? onClosed,
 }) async {
   final fallback = InvoiceDetailSnapshot(
@@ -123,7 +123,8 @@ class _InvoiceDetailDialog extends StatefulWidget {
   final bool canReschedule;
   final bool canViewCustomer;
   final bool canShareReceipt;
-  final Future<void> Function(FilaVenta invoice)? onShareReceipt;
+  final Future<PaymentReceiptShareStatus> Function(FilaVenta invoice)?
+      onShareReceipt;
 
   @override
   State<_InvoiceDetailDialog> createState() => _InvoiceDetailDialogState();
@@ -183,11 +184,20 @@ class _InvoiceDetailDialogState extends State<_InvoiceDetailDialog> {
     if (_sharingReceipt || widget.onShareReceipt == null) return;
     setState(() => _sharingReceipt = true);
     try {
-      await widget.onShareReceipt!(_detail.invoice);
+      final result = await widget.onShareReceipt!(_detail.invoice);
       if (mounted) {
+        final message = switch (result) {
+          PaymentReceiptShareStatus.shared =>
+            'Comprobante preparado para compartir.',
+          PaymentReceiptShareStatus.downloaded =>
+            'Comprobante descargado temporalmente.',
+          PaymentReceiptShareStatus.dismissed =>
+            'Compartir cancelado. Puedes reintentarlo.',
+          PaymentReceiptShareStatus.failed =>
+            'No se pudo compartir. Puedes reintentarlo.',
+        };
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Comprobante preparado para compartir.')),
+          SnackBar(content: Text(message)),
         );
       }
     } catch (_) {

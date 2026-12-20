@@ -39,6 +39,9 @@ typedef PaymentReceiptInvoiceLoader = Future<InvoiceDetailSnapshot?> Function(
     String reference);
 typedef PaymentReceiptCustomerLoader = Future<BillingCustomer?> Function(
     String customerId);
+typedef PaymentReceiptFrameWaiter = Future<void> Function();
+
+enum PaymentReceiptShareStatus { shared, dismissed, downloaded, failed }
 
 class PaymentReceiptData {
   const PaymentReceiptData({
@@ -75,15 +78,21 @@ class PaymentReceiptPngService {
     PaymentReceiptInvoiceLoader? invoiceLoader,
     PaymentReceiptCustomerLoader? customerLoader,
     String? organizationId,
+    PaymentReceiptFrameWaiter? frameWaiter,
   })  : _webDownload = webDownload ?? descargarArchivoWeb,
         _invoiceLoader = invoiceLoader ?? _loadCanonicalInvoice,
         _customerLoader = customerLoader ?? _loadCanonicalCustomer,
-        _organizationId = organizationId ?? _currentOrganizationId();
+        _organizationId = organizationId ?? _currentOrganizationId(),
+        _frameWaiter = frameWaiter ?? _waitForEndOfFrame;
 
   final void Function(Uint8List bytes, String fileName) _webDownload;
   final PaymentReceiptInvoiceLoader _invoiceLoader;
   final PaymentReceiptCustomerLoader _customerLoader;
   final String? _organizationId;
+  final PaymentReceiptFrameWaiter _frameWaiter;
+
+  static Future<void> _waitForEndOfFrame() =>
+      WidgetsBinding.instance.endOfFrame;
 
   static Future<InvoiceDetailSnapshot?> _loadCanonicalInvoice(
           String reference) =>
@@ -121,8 +130,15 @@ class PaymentReceiptPngService {
     if (!PaymentReceiptEligibility.canShare(invoice)) {
       throw StateError('La factura no cumple las condiciones del comprobante.');
     }
+    if (!context.mounted) {
+      throw StateError('La pantalla del comprobante ya no está disponible.');
+    }
     final boundaryKey = GlobalKey();
-    final entry = OverlayEntry(
+    OverlayEntry? entry;
+    RenderRepaintBoundary? boundary;
+    ui.Image? image;
+    var inserted = false;
+    entry = OverlayEntry(
       builder: (_) => Positioned(
         left: -1200,
         top: 0,
@@ -139,35 +155,52 @@ class PaymentReceiptPngService {
         ),
       ),
     );
-    final overlay = Overlay.of(context, rootOverlay: true);
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) {
+      throw StateError('No se encontró una capa para generar el comprobante.');
+    }
     overlay.insert(entry);
+    inserted = true;
     try {
-      await WidgetsBinding.instance.endOfFrame.timeout(
-        const Duration(seconds: 5),
-        onTimeout: () =>
-            throw TimeoutException('El comprobante no obtuvo un frame.'),
-      );
-      await Future<void>.delayed(Duration.zero);
-      final boundary = boundaryKey.currentContext?.findRenderObject()
-          as RenderRepaintBoundary?;
-      if (boundary == null || boundary.debugNeedsPaint) {
+      for (var attempt = 0; attempt < 3; attempt++) {
+        await _frameWaiter().timeout(
+          const Duration(seconds: 5),
+          onTimeout: () =>
+              throw TimeoutException('El comprobante no obtuvo un frame.'),
+        );
+        if (!context.mounted) {
+          throw StateError(
+              'La pantalla del comprobante ya no está disponible.');
+        }
+        final renderObject = boundaryKey.currentContext?.findRenderObject();
+        if (renderObject is RenderRepaintBoundary &&
+            renderObject.attached &&
+            renderObject.hasSize &&
+            renderObject.size.width > 0 &&
+            renderObject.size.height > 0) {
+          boundary = renderObject;
+          break;
+        }
+      }
+      final captureBoundary = boundary;
+      if (captureBoundary == null || !captureBoundary.attached) {
         throw StateError('No se pudo preparar el comprobante.');
       }
-      final image = await boundary
+      image = await captureBoundary
           .toImage(pixelRatio: 2.0)
           .timeout(const Duration(seconds: 10));
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      image.dispose();
       if (bytes == null || bytes.lengthInBytes == 0) {
         throw StateError('El PNG generado está vacío.');
       }
       return bytes.buffer.asUint8List();
     } finally {
-      entry.remove();
+      image?.dispose();
+      if (inserted) entry.remove();
     }
   }
 
-  Future<ShareResultStatus?> share(
+  Future<PaymentReceiptShareStatus> share(
       FilaVenta invoice, BuildContext context) async {
     final fallback = PaymentReceiptData(invoice: invoice);
     try {
@@ -189,10 +222,12 @@ class PaymentReceiptPngService {
               context: {'reference': data.reference},
             );
           }
-          return result.status;
+          return result.status == ShareResultStatus.dismissed
+              ? PaymentReceiptShareStatus.dismissed
+              : PaymentReceiptShareStatus.shared;
         } on Object {
           _webDownload(bytes, data.fileName);
-          return null;
+          return PaymentReceiptShareStatus.downloaded;
         }
       }
       final status = await shareReceiptWithTemporaryFile(
@@ -208,7 +243,9 @@ class PaymentReceiptPngService {
           context: {'reference': data.reference},
         );
       }
-      return status;
+      return status == ShareResultStatus.dismissed
+          ? PaymentReceiptShareStatus.dismissed
+          : PaymentReceiptShareStatus.shared;
     } catch (error, stackTrace) {
       await DiagnosticLogger.instance.error(
         'Comprobante PNG',
@@ -218,7 +255,7 @@ class PaymentReceiptPngService {
         error: error,
         stackTrace: stackTrace,
       );
-      rethrow;
+      return PaymentReceiptShareStatus.failed;
     }
   }
 }

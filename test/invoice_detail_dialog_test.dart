@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cosmeticos_hg_reportes/models/fila_venta.dart';
 import 'package:cosmeticos_hg_reportes/screens/invoice_detail_dialog.dart';
 import 'package:cosmeticos_hg_reportes/services/supabase_reportes_service.dart';
+import 'package:cosmeticos_hg_reportes/services/payment_receipt_png_service.dart';
 import 'package:cosmeticos_hg_reportes/theme/hg_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,7 +60,7 @@ void main() {
           context,
           invoice: paid,
           loadDetail: (_) async => _snapshot(paid),
-          onShareReceipt: (_) async {},
+          onShareReceipt: (_) async => PaymentReceiptShareStatus.shared,
         ),
         child: const Text('Abrir'),
       );
@@ -79,6 +80,7 @@ void main() {
   testWidgets('comparte sin cerrar el detalle y muestra progreso',
       (tester) async {
     final sharing = Completer<void>();
+    var calls = 0;
     late BuildContext context;
     final paid = _invoice()..abonos.first.valor = 62.50;
     await tester.pumpWidget(_app(home: Builder(builder: (value) {
@@ -88,7 +90,11 @@ void main() {
           context,
           invoice: paid,
           loadDetail: (_) async => _snapshot(paid),
-          onShareReceipt: (_) => sharing.future,
+          onShareReceipt: (_) async {
+            calls++;
+            await sharing.future;
+            return PaymentReceiptShareStatus.shared;
+          },
         ),
         child: const Text('Abrir'),
       );
@@ -98,6 +104,8 @@ void main() {
     await tester
         .ensureVisible(find.byKey(const ValueKey('share-payment-receipt')));
     await tester.tap(find.byKey(const ValueKey('share-payment-receipt')));
+    await tester.tap(find.byKey(const ValueKey('share-payment-receipt')),
+        warnIfMissed: false);
     await tester.pump();
 
     expect(find.byType(Dialog), findsOneWidget);
@@ -110,6 +118,7 @@ void main() {
           .onPressed,
       isNull,
     );
+    expect(calls, 1);
 
     sharing.complete();
     await tester.pumpAndSettle();
@@ -127,7 +136,9 @@ void main() {
           context,
           invoice: paid,
           loadDetail: (_) async => _snapshot(paid),
-          onShareReceipt: (_) async => throw StateError('temporary failure'),
+          onShareReceipt: (_) async {
+            throw StateError('temporary failure');
+          },
         ),
         child: const Text('Abrir'),
       );
@@ -141,6 +152,44 @@ void main() {
 
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.text('No se pudo compartir el comprobante.'), findsOneWidget);
+  });
+
+  testWidgets('permite reintentar después de un resultado fallido',
+      (tester) async {
+    late BuildContext context;
+    var calls = 0;
+    final paid = _invoice()..abonos.first.valor = 62.50;
+    await tester.pumpWidget(_app(home: Builder(builder: (value) {
+      context = value;
+      return FilledButton(
+        onPressed: () => showInvoiceDetailDialog(
+          context,
+          invoice: paid,
+          loadDetail: (_) async => _snapshot(paid),
+          onShareReceipt: (_) async {
+            calls++;
+            return calls == 1
+                ? PaymentReceiptShareStatus.failed
+                : PaymentReceiptShareStatus.shared;
+          },
+        ),
+        child: const Text('Abrir'),
+      );
+    })));
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    await tester
+        .ensureVisible(find.byKey(const ValueKey('share-payment-receipt')));
+    await tester.tap(find.byKey(const ValueKey('share-payment-receipt')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.text('No se pudo compartir. Puedes reintentarlo.'),
+        findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('share-payment-receipt')));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.byType(Dialog), findsOneWidget);
   });
 
   testWidgets('es modal también en Android y conserva margen exterior',

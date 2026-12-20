@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cosmeticos_hg_reportes/models/fila_venta.dart';
 import 'package:cosmeticos_hg_reportes/models/billing_customer.dart';
 import 'package:cosmeticos_hg_reportes/services/supabase_reportes_service.dart';
@@ -27,6 +29,55 @@ FilaVenta _invoice({
     );
 
 void main() {
+  test('el render de producción no depende de APIs debug-only', () {
+    final source = File('lib/services/payment_receipt_png_service.dart')
+        .readAsStringSync();
+    expect(source, isNot(contains('debugNeedsPaint')));
+    expect(source, contains('RenderRepaintBoundary'));
+    expect(source, contains('endOfFrame'));
+  });
+
+  testWidgets(
+      'devuelve fallo controlado si el frame del Overlay sigue pendiente',
+      (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (value) {
+        context = value;
+        return const SizedBox();
+      }),
+    ));
+    final service = PaymentReceiptPngService(
+      invoiceLoader: (_) async => null,
+      frameWaiter: () async {},
+      organizationId: '',
+    );
+
+    final result = await service.share(_invoice(), context);
+
+    expect(result, PaymentReceiptShareStatus.failed);
+  });
+
+  testWidgets('devuelve fallo controlado si el contexto fue desmontado',
+      (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (value) {
+        context = value;
+        return const SizedBox();
+      }),
+    ));
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    final service = PaymentReceiptPngService(
+      invoiceLoader: (_) async => null,
+      organizationId: '',
+    );
+
+    final result = await service.share(_invoice(), context);
+
+    expect(result, PaymentReceiptShareStatus.failed);
+  });
+
   test('permite factura antigua pagada con varios abonos', () {
     final invoice = _invoice();
     expect(PaymentReceiptEligibility.canShare(invoice), isTrue);
