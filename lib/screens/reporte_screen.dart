@@ -66,6 +66,8 @@ import 'reporte/report_table_section.dart';
 import 'vendedores_screen.dart';
 import '../services/diagnostic_logger.dart';
 import '../services/payment_receipt_png_service.dart';
+import '../services/payment_completion.dart';
+import '../widgets/payment_receipt_prompt.dart';
 
 export 'reporte/report_responsive_layout.dart';
 
@@ -303,6 +305,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   bool _openingInvoiceDetail = false;
   bool _mostrarResumen = true;
   int _versionCobrosMensuales = 0;
+  final Set<String> _receiptPromptOperations = <String>{};
   ReportAggregates get _historicalAggregates => _syncController.aggregates;
   bool get _actualizando => _syncController.refreshing;
 
@@ -565,6 +568,17 @@ class _ReporteScreenState extends State<ReporteScreen>
     setState(() {
       _versionCobrosMensuales++;
     });
+  }
+
+  Future<void> _ofrecerComprobante(FilaVenta invoice) async {
+    if (!mounted || invoice.anulada || invoice.pendienteVerificacion) return;
+    final user = Supabase.instance.client.auth.currentUser;
+    final organization = user?.userMetadata?['organization_id']?.toString() ??
+        user?.appMetadata['organization_id']?.toString() ??
+        'organization-unresolved';
+    final operation = '$organization|${paymentOperationKey(invoice)}';
+    if (!_receiptPromptOperations.add(operation)) return;
+    await showPaymentReceiptPrompt(context, invoice);
   }
 
   void _activarReporte(ReporteMensual reporte, {bool guardar = true}) {
@@ -1044,6 +1058,9 @@ class _ReporteScreenState extends State<ReporteScreen>
     } else {
       await _cargarReportes();
       if (mounted) setState(() => _versionCobrosMensuales++);
+    }
+    if (resultadoPago.shouldOfferReceipt && mounted) {
+      await _ofrecerComprobante(resultadoPago.completedInvoice!);
     }
     return true;
   }
@@ -1942,6 +1959,7 @@ class _ReporteScreenState extends State<ReporteScreen>
                             initialMonth: widget.initialCalendarDate,
                             initialDate: widget.initialCalendarDate,
                             onPaymentPersisted: _actualizarConsumidoresDeAbonos,
+                            onPaymentCompleted: _ofrecerComprobante,
                             onOpenInvoiceDetail: _abrirDetalleDesdePerfil)
                         : _vistaCargaFacturas
                             ? CargaFacturasView(

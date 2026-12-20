@@ -1,4 +1,3 @@
-import 'fila_venta.dart';
 import 'invoice_status.dart';
 
 class CustomerHistorySummary {

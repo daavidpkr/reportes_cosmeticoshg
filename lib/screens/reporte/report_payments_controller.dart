@@ -1,14 +1,17 @@
 import '../../models/fila_venta.dart';
 import '../../services/supabase_reportes_service.dart';
+import '../../services/payment_completion.dart';
 
 enum ReportPaymentStatus { saved, rejected, busy, failed }
 
 class ReportPaymentResult {
-  const ReportPaymentResult(this.status, {this.message});
+  const ReportPaymentResult(this.status, {this.message, this.completedInvoice});
 
   final ReportPaymentStatus status;
   final String? message;
+  final FilaVenta? completedInvoice;
   bool get succeeded => status == ReportPaymentStatus.saved;
+  bool get shouldOfferReceipt => completedInvoice != null;
 }
 
 abstract interface class ReportPaymentsService {
@@ -74,8 +77,14 @@ class ReportPaymentsController {
       return const ReportPaymentResult(ReportPaymentStatus.rejected);
     }
     final current = isNew ? Abono() : row.abonos[index];
-    final proposedTotal = row.totalAbonos - current.valor + payment.valor;
-    if (payment.valor <= 0 || proposedTotal > row.venta + 0.005) {
+    final proposedTotalCents = row.abonos.fold<int>(
+          0,
+          (sum, item) => sum + moneyCents(item.valor),
+        ) -
+        moneyCents(current.valor) +
+        moneyCents(payment.valor);
+    if (moneyCents(payment.valor) <= 0 ||
+        proposedTotalCents > moneyCents(row.venta)) {
       return const ReportPaymentResult(
         ReportPaymentStatus.rejected,
         message: 'Sobrepago o valor inválido',
@@ -86,6 +95,7 @@ class ReportPaymentsController {
       return const ReportPaymentResult(ReportPaymentStatus.busy);
     }
     final proposal = FilaVenta.fromJson(row.toJson());
+    final rowSnapshot = FilaVenta.fromJson(row.toJson());
     final proposedPayment = Abono.fromJson(payment.toJson());
     if (isNew) {
       proposal.abonos.add(proposedPayment);
@@ -96,7 +106,13 @@ class ReportPaymentsController {
       final confirmed = await service.savePayment(proposal, reportName);
       _replacePayments(row, confirmed);
       await onPersisted?.call();
-      return const ReportPaymentResult(ReportPaymentStatus.saved);
+      final completed = isFullPaymentTransition(rowSnapshot, confirmed)
+          ? FilaVenta.fromJson(confirmed.toJson())
+          : null;
+      return ReportPaymentResult(
+        ReportPaymentStatus.saved,
+        completedInvoice: completed,
+      );
     } catch (error) {
       return ReportPaymentResult(
         ReportPaymentStatus.failed,

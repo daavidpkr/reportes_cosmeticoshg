@@ -124,8 +124,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(payments, 1);
 
-    await tester.tap(find.text('Abrir'));
-    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Ver perfil'));
     await tester.tap(find.text('Ver perfil'));
     await tester.pumpAndSettle();
     expect(profiles, 1);

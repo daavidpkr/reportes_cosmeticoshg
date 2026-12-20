@@ -69,6 +69,9 @@ Future<void> showInvoiceDetailDialog(
       canReschedule: onReschedule != null,
       canViewCustomer: onViewCustomerProfile != null,
       canShareReceipt: onShareReceipt != null,
+      onPayment: onPayment,
+      onEditPayment: onEditPayment,
+      onPayInFull: onPayInFull,
       onShareReceipt: onShareReceipt,
     ),
   );
@@ -111,6 +114,9 @@ class _InvoiceDetailDialog extends StatefulWidget {
     required this.canReschedule,
     required this.canViewCustomer,
     required this.canShareReceipt,
+    this.onPayment,
+    this.onEditPayment,
+    this.onPayInFull,
     this.onShareReceipt,
   });
 
@@ -123,6 +129,9 @@ class _InvoiceDetailDialog extends StatefulWidget {
   final bool canReschedule;
   final bool canViewCustomer;
   final bool canShareReceipt;
+  final Future<void> Function()? onPayment;
+  final Future<void> Function(int index)? onEditPayment;
+  final Future<void> Function()? onPayInFull;
   final Future<PaymentReceiptShareStatus> Function(FilaVenta invoice)?
       onShareReceipt;
 
@@ -176,7 +185,25 @@ class _InvoiceDetailDialogState extends State<_InvoiceDetailDialog> {
     }
   }
 
-  void _finish(_InvoiceDetailActionType type, [int? index]) {
+  Future<void> _finish(_InvoiceDetailActionType type, [int? index]) async {
+    if (type == _InvoiceDetailActionType.payment && widget.onPayment != null) {
+      await widget.onPayment!();
+      if (mounted) await _load();
+      return;
+    }
+    if (type == _InvoiceDetailActionType.editPayment &&
+        index != null &&
+        widget.onEditPayment != null) {
+      await widget.onEditPayment!(index);
+      if (mounted) await _load();
+      return;
+    }
+    if (type == _InvoiceDetailActionType.payInFull &&
+        widget.onPayInFull != null) {
+      await widget.onPayInFull!();
+      if (mounted) await _load();
+      return;
+    }
     Navigator.pop(context, _InvoiceDetailAction(type, index));
   }
 

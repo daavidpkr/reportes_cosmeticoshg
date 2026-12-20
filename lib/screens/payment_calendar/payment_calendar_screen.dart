@@ -9,6 +9,8 @@ import '../../services/customer_terms_repository.dart';
 import '../../services/customer_history_repository.dart';
 import '../../services/payment_calendar_repository.dart';
 import '../../services/payment_calendar_refresh.dart';
+import '../../services/payment_completion.dart';
+import '../../services/supabase_reportes_service.dart';
 import '../customer_history_screen.dart';
 import 'dialogs/day_invoices_dialog.dart';
 import 'dialogs/reschedule_reminder_dialog.dart';
@@ -74,6 +76,7 @@ class PaymentCalendarView extends StatefulWidget {
       this.initialMonth,
       this.initialDate,
       this.onPaymentPersisted,
+      this.onPaymentCompleted,
       this.historyRepository,
       this.customerTermsRepository,
       this.onOpenInvoiceDetail,
@@ -82,6 +85,7 @@ class PaymentCalendarView extends StatefulWidget {
   final DateTime? initialMonth;
   final DateTime? initialDate;
   final Future<void> Function()? onPaymentPersisted;
+  final Future<void> Function(FilaVenta invoice)? onPaymentCompleted;
   final CustomerHistoryDataSource? historyRepository;
   final CustomerTermsDataSource? customerTermsRepository;
   final CustomerInvoiceDetail? onOpenInvoiceDetail;
@@ -497,6 +501,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
           refreshed = false;
         }
       }
+      await _offerReceiptIfCompleted(entry, saved && refreshed);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(saved && refreshed
@@ -526,6 +531,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
         refreshed = false;
       }
     }
+    await _offerReceiptIfCompleted(entry, saved && refreshed);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(saved && refreshed
@@ -533,6 +539,25 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
             : saved
                 ? 'El abono se guardó, pero no se pudieron actualizar los reportes. Usa Actualizar datos.'
                 : 'No fue posible registrar el abono. El saldo pudo cambiar; actualiza e inténtalo nuevamente.')));
+  }
+
+  Future<void> _offerReceiptIfCompleted(
+      PaymentCalendarEntry entry, bool persisted) async {
+    if (!persisted || widget.onPaymentCompleted == null) return;
+    try {
+      final detail = await SupabaseReportesService()
+          .obtenerDetalleFactura(entry.facturaId);
+      final invoice = detail?.invoice;
+      if (invoice != null &&
+          moneyCents(entry.balance) > 0 &&
+          invoiceBalanceCents(invoice) == 0 &&
+          !invoice.anulada &&
+          !invoice.pendienteVerificacion) {
+        await widget.onPaymentCompleted!(invoice);
+      }
+    } catch (_) {
+      // The canonical save succeeded; the optional prompt is best effort.
+    }
   }
 
   @override

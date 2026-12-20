@@ -269,7 +269,14 @@ void main() {
       await tester.tap(find.byKey(action.$1));
       await tester.pumpAndSettle();
       expect(calls.last, action.$2);
-      expect(find.byType(Dialog), findsNothing);
+      final staysOpen = action.$2 == 'payment' ||
+          action.$2 == 'edit:0' ||
+          action.$2 == 'full';
+      expect(find.byType(Dialog), staysOpen ? findsOneWidget : findsNothing);
+      if (staysOpen) {
+        await tester.tap(find.text('Cerrar'));
+        await tester.pumpAndSettle();
+      }
     }
   });
 

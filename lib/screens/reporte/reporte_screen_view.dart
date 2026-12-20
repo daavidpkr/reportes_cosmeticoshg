@@ -683,6 +683,7 @@ extension _ReporteScreenView on _ReporteScreenState {
                   initialMonth: widget.initialCalendarDate,
                   initialDate: widget.initialCalendarDate,
                   onPaymentPersisted: _actualizarConsumidoresDeAbonos,
+                  onPaymentCompleted: _ofrecerComprobante,
                   onOpenInvoiceDetail: _abrirDetalleDesdePerfil)
               : _vistaCargaFacturas
                   ? CargaFacturasView(

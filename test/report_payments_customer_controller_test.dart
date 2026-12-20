@@ -193,6 +193,52 @@ void main() {
       expect(service.saves, 0);
     });
 
+    test('offers the receipt only on the positive-to-zero transition',
+        () async {
+      var result = await controller.addPayment(
+        row: row,
+        reportName: 'Enero 2026',
+        payment: Abono(valor: 25),
+      );
+      expect(result.shouldOfferReceipt, isFalse);
+      result = await controller.addPayment(
+        row: row,
+        reportName: 'Enero 2026',
+        payment: Abono(valor: 75, fecha: DateTime(2026, 12, 20)),
+      );
+      expect(result.shouldOfferReceipt, isTrue);
+      expect(result.completedInvoice, isNotNull);
+      expect(result.completedInvoice!.totalAbonos, 100);
+    });
+
+    test('does not offer for pending verification, cancelled, or failed saves',
+        () async {
+      var pending = invoice(operationalStatus: 'pending_verification');
+      var result = await controller.addPayment(
+        row: pending,
+        reportName: 'Enero 2026',
+        payment: Abono(valor: 100),
+      );
+      expect(result.shouldOfferReceipt, isFalse);
+
+      var cancelled = invoice(operationalStatus: 'cancelled');
+      result = await controller.addPayment(
+        row: cancelled,
+        reportName: 'Enero 2026',
+        payment: Abono(valor: 100),
+      );
+      expect(result.shouldOfferReceipt, isFalse);
+
+      service.fail = true;
+      result = await controller.addPayment(
+        row: row,
+        reportName: 'Enero 2026',
+        payment: Abono(valor: 100),
+      );
+      expect(result.status, ReportPaymentStatus.failed);
+      expect(result.shouldOfferReceipt, isFalse);
+    });
+
     test('blocks concurrent writes per invoice and rolls back on error',
         () async {
       final completer = Completer<FilaVenta>();

@@ -69,6 +69,9 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                     ? const Color(0xFFFFFF00)
                     : const Color(0xFFFFC400)
                 : Theme.of(context).colorScheme.outlineVariant;
+    final sellerValues = data.sellers.map((seller) => seller.value).toSet();
+    final selectedSeller =
+        sellerValues.contains(data.seller) ? data.seller : null;
     return Container(
       decoration: BoxDecoration(
         color: statusColor?.withValues(
@@ -131,8 +134,9 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                           const SizedBox(height: 6),
                           if (data.onSellerChanged != null)
                             DropdownButton<String>(
-                              value: data.seller,
+                              value: selectedSeller,
                               isDense: true,
+                              isExpanded: true,
                               underline: const SizedBox.shrink(),
                               selectedItemBuilder: (_) => [
                                 DropdownMenuItem<String>(

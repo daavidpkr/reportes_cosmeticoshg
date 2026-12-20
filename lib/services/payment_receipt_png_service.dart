@@ -15,6 +15,7 @@ import '../models/billing_customer.dart';
 import '../models/fila_venta.dart';
 import 'diagnostic_logger.dart';
 import 'customer_terms_repository.dart';
+import 'payment_completion.dart';
 import 'supabase_reportes_service.dart';
 import 'web_download_stub.dart'
     if (dart.library.js_interop) 'web_download.dart';
@@ -28,13 +29,13 @@ class PaymentReceiptEligibility {
   const PaymentReceiptEligibility._();
 
   static bool canShare(FilaVenta invoice) {
-    final total = invoice.venta;
-    final paid = invoice.totalAbonos;
-    return total > 0 &&
-        !invoice.anulada &&
-        !invoice.pendienteVerificacion &&
-        invoice.saldo.abs() <= .005 &&
-        (paid - total).abs() <= .005;
+    if (invoice.anulada || invoice.pendienteVerificacion) return false;
+    final total = moneyCents(invoice.venta);
+    final paid = invoice.abonos.fold<int>(
+      0,
+      (sum, payment) => sum + moneyCents(payment.valor),
+    );
+    return total > 0 && invoiceBalanceCents(invoice) == 0 && paid == total;
   }
 }
 
