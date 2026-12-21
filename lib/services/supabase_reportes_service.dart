@@ -124,6 +124,7 @@ Map<String, dynamic> construirParametrosGuardarAbono({
 }) =>
     {
       'p_request_id': requestId,
+      'p_ref_fact': fila.referencia.trim(),
       'p_row_number': fila.numero,
       'p_report_name': mesReporte,
       'p_payment_index': indice,
@@ -1299,12 +1300,17 @@ class SupabaseReportesService {
     final persisted = await _client
         .from('reportes_ventas')
         .select(
-            'ref_fact,nro_fila,venta,operational_status,abonos,numeros_recibo,comentarios_abonos,fechas_abonos')
+            'ref_fact,nro_fila,abonos,numeros_recibo,comentarios_abonos,fechas_abonos')
         .eq('ref_fact', fila.referencia.trim())
         .eq('nro_fila', fila.numero)
         .eq('mes_reporte', mesReporte)
         .maybeSingle();
     if (persisted == null) return fila;
+    final invoice = await _client
+        .from('facturas_maestras')
+        .select('venta,operational_status')
+        .eq('ref_fact', persisted['ref_fact']?.toString() ?? fila.referencia)
+        .maybeSingle();
     final abonos = persisted['abonos'] as List? ?? const [];
     final recibos = persisted['numeros_recibo'] as List? ?? const [];
     final comentarios = persisted['comentarios_abonos'] as List? ?? const [];
@@ -1312,9 +1318,9 @@ class SupabaseReportesService {
     final confirmada = FilaVenta.fromJson(fila.toJson());
     confirmada
       ..referencia = persisted['ref_fact']?.toString() ?? fila.referencia
-      ..venta = (persisted['venta'] as num?)?.toDouble() ?? fila.venta
+      ..venta = (invoice?['venta'] as num?)?.toDouble() ?? fila.venta
       ..operationalStatus =
-          persisted['operational_status']?.toString() ?? fila.operationalStatus;
+          invoice?['operational_status']?.toString() ?? fila.operationalStatus;
     confirmada.abonos
       ..clear()
       ..addAll(List<Abono>.generate(abonos.length, (index) {
@@ -1496,39 +1502,7 @@ class SupabaseReportesService {
     // The RPC returns void. PostgREST can still surface a transport/protocol
     // error after PostgreSQL has committed the delete, so this read is
     // mandatory on both the success and exception paths.
-    final persistida = await _client
-        .from('reportes_ventas')
-        .select(
-            'abonos,numeros_recibo,comentarios_abonos,fechas_abonos,ref_fact,venta,operational_status')
-        .eq('ref_fact', fila.referencia.trim())
-        .eq('nro_fila', fila.numero)
-        .eq('mes_reporte', mesReporte)
-        .single();
-    final abonos = persistida['abonos'] as List? ?? const [];
-    final recibos = persistida['numeros_recibo'] as List? ?? const [];
-    final comentarios = persistida['comentarios_abonos'] as List? ?? const [];
-    final fechas = persistida['fechas_abonos'] as List? ?? const [];
-    final confirmada = FilaVenta.fromJson(fila.toJson());
-    confirmada.abonos
-      ..clear()
-      ..addAll(List<Abono>.generate(abonos.length, (index) {
-        final pago = Abono(
-          valor: (abonos[index] as num).toDouble(),
-          numeroRecibo: index < recibos.length && recibos[index] != null
-              ? int.parse(recibos[index].toString())
-              : null,
-          comentario: index < comentarios.length
-              ? comentarios[index]?.toString() ?? ''
-              : '',
-        );
-        if (index < fechas.length && fechas[index] != null) {
-          pago.fecha = DateTime.tryParse(fechas[index].toString());
-        }
-        return pago;
-      }));
-    while (confirmada.abonos.length < 2) {
-      confirmada.abonos.add(Abono());
-    }
+    final confirmada = await _leerFilaConPagos(fila, mesReporte);
 
     final despuesCanonicos = confirmada.abonos.where(_esAbonoCanonico).toList();
     if (abonoEliminadoEnSnapshotCanonico(

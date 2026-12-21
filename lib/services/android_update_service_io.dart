@@ -39,7 +39,14 @@ class AndroidUpdateService {
   }
 
   Future<AndroidUpdateManifest> checkLatest() async {
-    final releases = await _readAllReleases();
+    List<Map<String, dynamic>> releases;
+    try {
+      releases = await _readAllReleases();
+    } catch (error, stackTrace) {
+      final cached = await cachedManifest();
+      if (cached != null) return cached;
+      Error.throwWithStackTrace(error, stackTrace);
+    }
     AndroidUpdateManifest? latest;
     for (final candidate in releases) {
       try {

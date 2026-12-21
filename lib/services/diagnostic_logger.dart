@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum DiagnosticSeverity { info, warning, error, critical }
@@ -124,8 +125,8 @@ class DiagnosticLogEntry {
 class DiagnosticLogger {
   DiagnosticLogger._();
   static final instance = DiagnosticLogger._();
-  static const appVersion = '2.9.1';
-  static const build = 50;
+  static String appVersion = 'desconocida';
+  static int build = 0;
   static const maxEntries = 500;
   static const retention = Duration(days: 30);
 
@@ -141,8 +142,20 @@ class DiagnosticLogger {
   List<DiagnosticLogEntry> get entries => List.unmodifiable(_entries);
   bool get ready => _ready;
 
-  Future<void> initialize() async {
-    if (_ready) return;
+  Future<void> initialize({
+    Future<PackageInfo> Function()? packageInfoLoader,
+  }) async {
+    if (_ready && packageInfoLoader == null) return;
+    try {
+      final info = await (packageInfoLoader ?? PackageInfo.fromPlatform)();
+      appVersion = info.version.trim().isEmpty ? 'desconocida' : info.version;
+      build = int.tryParse(info.buildNumber.trim()) ?? 0;
+    } catch (_) {
+      // Metadata is diagnostic-only. Never prevent the application from
+      // starting and never pretend that an old hard-coded version is current.
+      appVersion = 'desconocida';
+      build = 0;
+    }
     try {
       _preferences = await SharedPreferences.getInstance();
       await _load();

@@ -159,7 +159,8 @@ void main() {
       ),
     );
 
-    await expectLater(offline.checkLatest(), throwsA(isA<SocketException>()));
+    final recovered = await offline.checkLatest();
+    expect(recovered.version, '1.6.0');
     final cached = await offline.cachedManifest();
 
     expect(cached?.version, '1.6.0');

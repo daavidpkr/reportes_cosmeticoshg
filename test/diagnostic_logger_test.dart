@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:cosmeticos_hg_reportes/services/diagnostic_logger.dart';
@@ -8,7 +9,14 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    await DiagnosticLogger.instance.initialize();
+    await DiagnosticLogger.instance.initialize(
+      packageInfoLoader: () async => PackageInfo(
+        appName: 'Cosméticos HG',
+        packageName: 'com.example.reportes_cosmeticoshg',
+        version: '9.8.7',
+        buildNumber: '987',
+      ),
+    );
     await DiagnosticLogger.instance.setScope(
       userId: 'user-123456789',
       organizationId: 'org-987654321',
@@ -16,13 +24,14 @@ void main() {
     await DiagnosticLogger.instance.clear();
   });
 
-  test('expone la version y build actuales en cada diagnostico', () async {
+  test('usa metadata simulada real en diagnóstico y cabecera exportada',
+      () async {
     await DiagnosticLogger.instance.warning('Prueba', 'version');
     final entry = DiagnosticLogger.instance.entries.single;
-    expect(entry.appVersion, '2.8.1');
-    expect(entry.build, 46);
+    expect(entry.appVersion, '9.8.7');
+    expect(entry.build, 987);
     expect(
-        DiagnosticLogger.instance.exportText(), contains('2.8.1 | Build: 46'));
+        DiagnosticLogger.instance.exportText(), contains('9.8.7 | Build: 987'));
   });
 
   test('sanitiza secretos y datos personales en el registro exportado',
