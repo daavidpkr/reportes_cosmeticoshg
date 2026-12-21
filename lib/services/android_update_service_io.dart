@@ -71,8 +71,16 @@ class AndroidUpdateService {
       final uri = Uri.parse(_releases).replace(
         queryParameters: const {'per_page': '1', 'page': '1'},
       );
-      final response = await _getWithRetry(uri, headers);
-      if (response.statusCode != 200) {
+      var response = await _getWithRetry(uri, headers);
+      if (response.statusCode == HttpStatus.notModified) {
+        // A 304 has no response body. Retry once without the stale validator
+        // so older installations can recover and obtain the current release.
+        final unconditionalHeaders = Map<String, String>.from(headers)
+          ..remove('If-None-Match')
+          ..['Cache-Control'] = 'no-cache';
+        response = await _getWithRetry(uri, unconditionalHeaders);
+      }
+      if (response.statusCode != HttpStatus.ok) {
         throw HttpException('GitHub respondió ${response.statusCode}.');
       }
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
