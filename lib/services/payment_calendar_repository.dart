@@ -235,7 +235,7 @@ class PaymentCalendarRepository
   Future<_CanonicalPayment?> _readCanonicalPayment(String facturaId) async {
     final rows = await _client
         .from('reportes_ventas')
-        .select('venta,abonos,numeros_recibo,comentarios_abonos')
+        .select('abonos,numeros_recibo,comentarios_abonos')
         .eq('ref_fact', facturaId.trim());
     final reportRows = List<Map<String, dynamic>>.from(rows);
     if (reportRows.isEmpty) return null;
@@ -293,7 +293,7 @@ class PaymentCalendarRepository
         .single();
     final rows = await _client
         .from('reportes_ventas')
-        .select('ref_fact,mes_reporte,vendedor,abonos')
+        .select('ref_fact,mes_reporte,vendedor,abonos,numeros_recibo,comentarios_abonos')
         .eq('ref_fact', entry.facturaId);
     final reportRows = List<Map<String, dynamic>>.from(rows);
     if (invoice['ref_fact']?.toString() != entry.facturaId ||
