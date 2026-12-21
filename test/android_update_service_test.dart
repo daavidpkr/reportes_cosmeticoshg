@@ -116,6 +116,41 @@ void main() {
     expect(latest.version, '1.6.0');
   });
 
+  test('un 304 reintenta sin ETag y recupera la release actual', () async {
+    SharedPreferences.setMockInitialValues({
+      'android_update_manifest_etag_v1': '"etag-anterior"',
+    });
+    var releaseRequests = 0;
+    final service = AndroidUpdateService(
+      httpClient: MockClient((request) async {
+        if (request.url.host == 'api.github.com') {
+          releaseRequests++;
+          if (releaseRequests == 1) {
+            expect(request.headers['If-None-Match'], '"etag-anterior"');
+            return http.Response('', HttpStatus.notModified);
+          }
+          expect(request.headers.containsKey('If-None-Match'), isFalse);
+          expect(request.headers['Cache-Control'], 'no-cache');
+          return http.Response(
+            jsonEncode([release('2.10.9', 61)]),
+            HttpStatus.ok,
+            headers: {'etag': '"etag-actual"'},
+          );
+        }
+        return http.Response(
+          jsonEncode(manifest('2.10.9', 61)),
+          HttpStatus.ok,
+        );
+      }),
+    );
+
+    final latest = await service.checkLatest();
+
+    expect(releaseRequests, 2);
+    expect(latest.version, '2.10.9');
+    expect(latest.build, 61);
+  });
+
   test('un fallo de consulta conserva la última caché válida', () async {
     await serviceFor([release('1.6.0', 16)]).checkLatest();
     final offline = AndroidUpdateService(
