@@ -50,6 +50,12 @@ jobs:
       - name: Instalar dependencias
         run: flutter pub get
 
+      - name: Verificar contrato canónico de datos
+        run: dart run tool/verify_data_contract.dart
+
+      - name: Verificar pruebas de actualizador y diagnóstico
+        run: flutter test test/android_update_service_test.dart test/diagnostic_logger_test.dart test/reportes_ventas_columns_regression_test.dart
+
       - name: Compilar Flutter Web
         # Retira el service worker anterior para impedir que sirva un bundle
         # obsoleto. La caché privada de catálogos usa CacheStorage aparte.

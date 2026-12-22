@@ -31,7 +31,7 @@
 
   <title>Cosméticos HG - Reportes</title>
   <link rel="manifest" href="manifest.json">
-  <meta name="app-version" content="2.10.11+63">
+  <meta name="app-version" content="2.10.14+66">
   <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs" type="module"></script>
   <script type="module">
     var { pdfjsLib } = globalThis;
@@ -55,7 +55,7 @@
     // Pages/PWA must not keep an older Flutter bundle after a release. This
     // runs before bootstrap and is scoped to the deployed app version.
     (async () => {
-      const version = '2.10.11+63';
+      const version = '2.10.14+66';
       const key = `cosmeticos-hg-cache-clean-${version}`;
       if (sessionStorage.getItem(key)) return;
       sessionStorage.setItem(key, '1');
@@ -65,6 +65,6 @@
       await Promise.all(cacheNames.map((name) => globalThis.caches.delete(name)));
     })();
   </script>
-  <script src="flutter_bootstrap.js?v=2.10.11-63" async></script>
+  <script src="flutter_bootstrap.js?v=2.10.14-66" async></script>
 </body>
 </html>
