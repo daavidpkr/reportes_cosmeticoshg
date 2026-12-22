@@ -44,6 +44,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   DateTime? paymentDate = initialPayment.fecha ??
       (defaultDateToToday ? fechaActualEcuador() : null);
   var fullPayment = initialFullPayment || lockFullPayment;
+  String? paymentMethod = initialPayment.metodoPago;
   if (fullPayment && availableBalance > .005) {
     amountController.text = availableBalance.toStringAsFixed(2);
   }
@@ -199,6 +200,41 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                     ),
                   ),
                   const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('MÃ©todo de pago',
+                        style: Theme.of(context).textTheme.labelLarge),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final method in const [
+                        'transferencia',
+                        'efectivo',
+                        'cheque',
+                      ])
+                        ChoiceChip(
+                          key: ValueKey('payment-method-$method'),
+                          label: Text(etiquetaMetodoPago(method)),
+                          selected: paymentMethod == method,
+                          onSelected: (_) =>
+                              update(() => paymentMethod = method),
+                        ),
+                    ],
+                  ),
+                  if (paymentMethod == null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text('Selecciona un mÃ©todo de pago.',
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error)),
+                      ),
+                    ),
+                  const SizedBox(height: 16),
                   TextField(
                     key: const ValueKey('payment-comment'),
                     controller: commentController,
@@ -278,6 +314,10 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
           FilledButton(
             onPressed: () {
               if (!(formKey.currentState?.validate() ?? false)) return;
+              if (!metodosPagoPermitidos.contains(paymentMethod)) {
+                update(() {});
+                return;
+              }
               Navigator.pop(
                 context,
                 PaymentEditorResult.save(
@@ -291,6 +331,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                         : int.parse(receiptController.text.trim()),
                     comentario: commentController.text.trim(),
                     fecha: paymentDate,
+                    metodoPago: paymentMethod,
                   ),
                 ),
               );

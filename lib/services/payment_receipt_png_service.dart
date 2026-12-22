@@ -726,37 +726,72 @@ class _PaymentLine extends StatelessWidget {
               ? null
               : const Border(
                   bottom: BorderSide(color: PaymentReceiptWidget._line))),
-      child: Row(children: [
-        Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-                color: const Color(0xFFF7E7EF),
-                borderRadius: BorderRadius.circular(11)),
-            child: Text('$index',
-                style: const TextStyle(
-                    color: PaymentReceiptWidget._wine,
-                    fontWeight: FontWeight.w800))),
-        const SizedBox(width: 14),
-        Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(
-              'Fecha: ${payment.fecha == null ? 'Fecha no registrada' : _date(payment.fecha!)}',
-              style: const TextStyle(fontWeight: FontWeight.w700)),
-          if (payment.numeroRecibo != null)
-            Text('Recibo: ${payment.numeroRecibo}',
-                style: const TextStyle(color: Color(0xFF6F636A), fontSize: 12)),
-          if (payment.comentario.trim().isNotEmpty)
-            Text('Comentario: ${payment.comentario.trim()}',
-                style: const TextStyle(color: Color(0xFF6F636A), fontSize: 12))
-        ])),
-        Text(_money(payment.valor),
-            style: const TextStyle(
-                color: PaymentReceiptWidget._green,
-                fontWeight: FontWeight.w900))
-      ]));
+      child: LayoutBuilder(builder: (context, constraints) {
+        final compact = constraints.maxWidth < 610;
+        final fields = [
+          _PaymentValue(
+              'Fecha', payment.fecha == null ? '—' : _date(payment.fecha!)),
+          _PaymentValue(
+              'N.º de recibo', payment.numeroRecibo?.toString() ?? '—'),
+          _PaymentValue(
+              'Método de pago', etiquetaMetodoPago(payment.metodoPago)),
+        ];
+        final content = compact
+            ? Wrap(spacing: 18, runSpacing: 12, children: fields)
+            : Row(
+                children:
+                    fields.map((field) => Expanded(child: field)).toList());
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  color: const Color(0xFFF7E7EF),
+                  borderRadius: BorderRadius.circular(11)),
+              child: Text('$index',
+                  style: const TextStyle(
+                      color: PaymentReceiptWidget._wine,
+                      fontWeight: FontWeight.w800))),
+          const SizedBox(width: 14),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                content,
+                if (payment.comentario.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(payment.comentario.trim(),
+                      style: const TextStyle(
+                          color: Color(0xFF6F636A), fontSize: 12)),
+                ],
+              ])),
+          const SizedBox(width: 12),
+          Text(_money(payment.valor),
+              style: const TextStyle(
+                  color: PaymentReceiptWidget._green,
+                  fontWeight: FontWeight.w900))
+        ]);
+      }));
+}
+
+class _PaymentValue extends StatelessWidget {
+  const _PaymentValue(this.label, this.value);
+  final String label;
+  final String value;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(right: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label,
+              style: const TextStyle(
+                  color: Color(0xFF8A7B83),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 3),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
+        ]),
+      );
 }
 
 String _available(String value, [String fallback = 'No disponible']) {
@@ -781,10 +816,8 @@ String _fullPaymentDate(FilaVenta invoice, List<Abono> payments) {
   for (final payment in payments) {
     paid += payment.valor;
     if (paid + .005 >= invoice.venta) {
-      return payment.fecha == null
-          ? 'Fecha no registrada'
-          : _date(payment.fecha!);
+      return payment.fecha == null ? '—' : _date(payment.fecha!);
     }
   }
-  return 'Fecha no registrada';
+  return '—';
 }

@@ -177,6 +177,7 @@ void main() {
       'p_expected_receipt': 6080,
       'p_expected_comment': 'Transferencia',
       'p_expected_date': null,
+      'p_expected_method': null,
     });
   });
 

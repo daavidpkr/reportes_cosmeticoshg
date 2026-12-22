@@ -653,6 +653,7 @@ class _ReporteScreenState extends State<ReporteScreen>
         final comentarios = dato['comentarios_abonos'];
         final numerosRecibo = dato['numeros_recibo'];
         final fechas = dato['fechas_abonos'];
+        final metodos = dato['metodos_pago_abonos'];
         fila.abonos
           ..clear()
           ..addAll(
@@ -670,6 +671,12 @@ class _ReporteScreenState extends State<ReporteScreen>
                 valor: (abonos[indice] as num?)?.toDouble() ?? 0,
                 numeroRecibo: recibo,
                 comentario: comentario,
+                metodoPago: metodos is List &&
+                        indice < metodos.length &&
+                        metodosPagoPermitidos
+                            .contains(metodos[indice]?.toString())
+                    ? metodos[indice].toString()
+                    : null,
                 fecha: fechas is List &&
                         indice < fechas.length &&
                         fechas[indice] != null

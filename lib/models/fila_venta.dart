@@ -44,6 +44,25 @@ String? validarValorAbono(String valor) {
   return null;
 }
 
+const metodosPagoPermitidos = <String>{
+  'transferencia',
+  'efectivo',
+  'cheque',
+};
+
+String etiquetaMetodoPago(String? metodo) {
+  switch (metodo) {
+    case 'transferencia':
+      return 'Transferencia';
+    case 'efectivo':
+      return 'Efectivo';
+    case 'cheque':
+      return 'Cheque';
+    default:
+      return '—';
+  }
+}
+
 /// Returns the calendar date at the instant in Ecuador (UTC-05:00).
 /// Payment dates deliberately ignore the device time zone and invoice date.
 DateTime fechaEcuadorDesdeUtc(DateTime instant) {
@@ -59,24 +78,30 @@ class Abono {
     this.numeroRecibo,
     this.comentario = '',
     this.fecha,
+    this.metodoPago,
   });
 
   double valor;
   int? numeroRecibo;
   String comentario;
   DateTime? fecha;
+  String? metodoPago;
 
   Map<String, dynamic> toJson() => {
         'valor': valor,
         'numeroRecibo': numeroRecibo,
         'comentario': comentario,
         'fecha': fecha?.toIso8601String(),
+        'metodoPago': metodoPago,
       };
   factory Abono.fromJson(Map<String, dynamic> json) => Abono(
         valor: (json['valor'] as num?)?.toDouble() ?? 0,
         numeroRecibo: (json['numeroRecibo'] as num?)?.toInt(),
         comentario: json['comentario'] as String? ?? '',
         fecha: DateTime.tryParse(json['fecha']?.toString() ?? ''),
+        metodoPago: metodosPagoPermitidos.contains(json['metodoPago'])
+            ? json['metodoPago'] as String
+            : null,
       );
 }
 

@@ -369,7 +369,7 @@ void main() {
     expect(find.text('Fecha de cancelación'), findsOneWidget);
   });
 
-  testWidgets('muestra No disponible cuando falta la fecha semántica del abono',
+  testWidgets('muestra guion cuando falta la fecha semántica del abono',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(1000, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -382,7 +382,8 @@ void main() {
         ),
       ),
     ));
-    expect(find.text('Fecha: Fecha no registrada'), findsOneWidget);
+    expect(find.text('—'), findsWidgets);
+    expect(find.textContaining('Fecha no registrada'), findsNothing);
   });
   testWidgets('usa la fecha del abono canonico que completa el total',
       (tester) async {
