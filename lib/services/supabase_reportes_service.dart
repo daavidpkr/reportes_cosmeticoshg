@@ -138,6 +138,7 @@ Map<String, dynamic> construirParametrosGuardarAbono({
       'p_expected_comment': esNuevo ? null : anterior.comentario.trim(),
       'p_expected_date':
           esNuevo ? null : anterior.fecha?.toIso8601String().substring(0, 10),
+      'p_expected_method': esNuevo ? null : anterior.metodoPago,
       'p_new_amount': nuevo.valor,
       'p_new_receipt': nuevo.numeroRecibo,
       'p_new_comment':

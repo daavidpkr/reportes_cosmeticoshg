@@ -202,7 +202,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                   const SizedBox(height: 16),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Text('MÃ©todo de pago',
+                    child: Text('Método de pago',
                         style: Theme.of(context).textTheme.labelLarge),
                   ),
                   const SizedBox(height: 8),
@@ -211,8 +211,8 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                     runSpacing: 8,
                     children: [
                       for (final method in const [
-                        'transferencia',
                         'efectivo',
+                        'transferencia',
                         'cheque',
                       ])
                         ChoiceChip(
@@ -229,7 +229,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                       padding: const EdgeInsets.only(top: 6),
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        child: Text('Selecciona un mÃ©todo de pago.',
+                        child: Text('Selecciona un método de pago.',
                             style: TextStyle(
                                 color: Theme.of(context).colorScheme.error)),
                       ),

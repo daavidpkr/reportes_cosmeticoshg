@@ -3,9 +3,9 @@
 do $$
 declare
   expected_upsert constant text :=
-    'p_request_id uuid, p_ref_fact text, p_row_number integer, p_report_name text, p_payment_index integer, p_is_new boolean, p_expected_amount numeric, p_expected_receipt bigint, p_expected_comment text, p_expected_date date, p_new_amount numeric, p_new_receipt bigint, p_new_comment text, p_new_date date';
+    'p_request_id uuid, p_ref_fact text, p_row_number integer, p_report_name text, p_payment_index integer, p_is_new boolean, p_expected_amount numeric, p_expected_receipt bigint, p_expected_comment text, p_expected_date date, p_expected_method text, p_new_amount numeric, p_new_receipt bigint, p_new_comment text, p_new_date date, p_new_method text';
   expected_delete constant text :=
-    'p_request_id uuid, p_ref_fact text, p_row_number integer, p_report_name text, p_payment_index integer, p_expected_amount numeric, p_expected_receipt bigint, p_expected_comment text, p_expected_date date';
+    'p_request_id uuid, p_ref_fact text, p_row_number integer, p_report_name text, p_payment_index integer, p_expected_amount numeric, p_expected_receipt bigint, p_expected_comment text, p_expected_date date, p_expected_method text';
   actual integer;
 begin
   if not exists (select 1 from information_schema.columns

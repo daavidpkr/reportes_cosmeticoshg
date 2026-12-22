@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:cosmeticos_hg_reportes/models/fila_venta.dart';
 import 'package:cosmeticos_hg_reportes/services/payment_receipt_png_service.dart';
+import 'package:cosmeticos_hg_reportes/widgets/payment_editor_dialog.dart';
 
 void main() {
   test('serializa métodos permitidos sin inventar históricos', () {
@@ -41,5 +42,34 @@ void main() {
     expect(find.text('Cheque'), findsOneWidget);
     expect(find.text('Efectivo'), findsNothing);
     expect(find.text('Fecha no registrada'), findsNothing);
+  });
+
+  testWidgets('el selector muestra textos y orden responsive exactos',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => FilledButton(
+            onPressed: () => showPaymentEditorDialog(
+              context: context,
+              title: 'Editar abono',
+              initialPayment: Abono(valor: 10),
+              availableBalance: 20,
+            ),
+            child: const Text('Abrir'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Método de pago'), findsOneWidget);
+    expect(find.text('Selecciona un método de pago.'), findsOneWidget);
+    final labels = find.byType(ChoiceChip).evaluate().map((element) {
+      final chip = element.widget as ChoiceChip;
+      return (chip.label as Text).data;
+    }).toList();
+    expect(labels, ['Efectivo', 'Transferencia', 'Cheque']);
   });
 }

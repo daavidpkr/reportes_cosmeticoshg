@@ -181,6 +181,49 @@ void main() {
     });
   });
 
+  test('RPC payloads always include the expected payment method', () {
+    final historical = construirParametrosGuardarAbono(
+      fila: FilaVenta(numero: 1, referencia: 'REF-1'),
+      mesReporte: 'Diciembre 2026',
+      indice: 0,
+      anterior: Abono(valor: 10),
+      nuevo: Abono(valor: 12, metodoPago: 'efectivo'),
+      esNuevo: false,
+      requestId: '00000000-0000-0000-0000-000000000007',
+    );
+    final created = construirParametrosGuardarAbono(
+      fila: FilaVenta(numero: 1, referencia: 'REF-1'),
+      mesReporte: 'Diciembre 2026',
+      indice: 0,
+      anterior: Abono(),
+      nuevo: Abono(valor: 12, metodoPago: 'transferencia'),
+      esNuevo: true,
+      requestId: '00000000-0000-0000-0000-000000000008',
+    );
+    final registered = construirParametrosEliminarAbono(
+      fila: FilaVenta(numero: 1, referencia: 'REF-1'),
+      mesReporte: 'Diciembre 2026',
+      indice: 0,
+      esperado: Abono(valor: 12, metodoPago: 'cheque'),
+      requestId: '00000000-0000-0000-0000-000000000009',
+    );
+    final historicalDelete = construirParametrosEliminarAbono(
+      fila: FilaVenta(numero: 1, referencia: 'REF-1'),
+      mesReporte: 'Diciembre 2026',
+      indice: 0,
+      esperado: Abono(valor: 12),
+      requestId: '00000000-0000-0000-0000-000000000010',
+    );
+
+    expect(historical.containsKey('p_expected_method'), isTrue);
+    expect(historical['p_expected_method'], isNull);
+    expect(created.containsKey('p_expected_method'), isTrue);
+    expect(created['p_expected_method'], isNull);
+    expect(registered['p_expected_method'], 'cheque');
+    expect(historicalDelete.containsKey('p_expected_method'), isTrue);
+    expect(historicalDelete['p_expected_method'], isNull);
+  });
+
   test('a new invoice sends the complete RPC signature with empty arrays', () {
     final params = construirParametrosGuardarFila(
       fila: FilaVenta(
