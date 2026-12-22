@@ -100,17 +100,24 @@ jobs:
           set -euo pipefail
           current="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' pubspec.yaml)"
           previous="$(git show "$BASE_SHA:pubspec.yaml" | sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p')"
+          previous_pubspec="$RUNNER_TEMP/pubspec.previous.yaml"
+          git show "$BASE_SHA:pubspec.yaml" > "$previous_pubspec"
           if [[ "$RELEASE_CORRECTION" == "true" ]]; then
-            dart run tool/release_version.dart --bump patch --pubspec pubspec.yaml
-            expected="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' pubspec.yaml)"
+            dart run tool/release_version.dart --bump patch --pubspec "$previous_pubspec"
+            expected="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' "$previous_pubspec")"
           else
-            dart run tool/release_version.dart --bump "$RELEASE_TYPE" --pubspec pubspec.yaml
-            expected="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' pubspec.yaml)"
+            dart run tool/release_version.dart --bump "$RELEASE_TYPE" --pubspec "$previous_pubspec"
+            expected="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' "$previous_pubspec")"
           fi
 
           if [[ "$current" == "$expected" ]]; then
             echo "El commit ya contiene el incremento correcto: $previous -> $current."
           elif [[ "$current" == "$previous" ]]; then
+            if [[ "$RELEASE_CORRECTION" == "true" ]]; then
+              dart run tool/release_version.dart --bump patch --pubspec pubspec.yaml
+            else
+              dart run tool/release_version.dart --bump "$RELEASE_TYPE" --pubspec pubspec.yaml
+            fi
             echo "El workflow aplicará el incremento: $previous -> $expected."
           else
             echo "La versión publicada ($current) no coincide con el incremento $RELEASE_TYPE esperado ($expected)." >&2
