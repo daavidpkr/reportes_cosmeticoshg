@@ -4,6 +4,41 @@ import '../models/fila_venta.dart';
 
 enum PaymentEditorAction { save, delete }
 
+Widget _responsivePaymentField({
+  required String label,
+  required Widget field,
+}) {
+  return LayoutBuilder(
+    builder: (context, constraints) {
+      final horizontal = constraints.maxWidth >= 430;
+      final labelWidget = Text(
+        '$label:',
+        style: Theme.of(context).textTheme.labelLarge,
+      );
+
+      if (horizontal) {
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(width: 170, child: labelWidget),
+            const SizedBox(width: 12),
+            Expanded(child: field),
+          ],
+        );
+      }
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          labelWidget,
+          const SizedBox(height: 8),
+          field,
+        ],
+      );
+    },
+  );
+}
+
 class PaymentEditorResult {
   const PaymentEditorResult.save(this.payment)
       : action = PaymentEditorAction.save;
@@ -109,38 +144,40 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                     ),
                     const SizedBox(height: 16),
                   ],
-                  TextFormField(
-                    key: const ValueKey('payment-amount'),
-                    controller: amountController,
-                    autofocus: true,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
+                  _responsivePaymentField(
+                    label: 'Valor del abono',
+                    field: TextFormField(
+                      key: const ValueKey('payment-amount'),
+                      controller: amountController,
+                      autofocus: true,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      readOnly: fullPayment,
+                      onChanged: (value) {
+                        final amount =
+                            double.tryParse(value.replaceAll(',', '.'));
+                        if (fullPayment &&
+                            (amount == null ||
+                                (amount - availableBalance).abs() > .005)) {
+                          update(() => fullPayment = false);
+                        }
+                      },
+                      decoration: const InputDecoration(
+                        prefixText: '\$ ',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        final message = validarValorAbono(value ?? '');
+                        if (message != null) return message;
+                        final amount =
+                            double.parse(value!.trim().replaceAll(',', '.'));
+                        if (amount > availableBalance + .005) {
+                          return 'El valor no puede superar el saldo pendiente.';
+                        }
+                        return null;
+                      },
                     ),
-                    readOnly: fullPayment,
-                    onChanged: (value) {
-                      final amount =
-                          double.tryParse(value.replaceAll(',', '.'));
-                      if (fullPayment &&
-                          (amount == null ||
-                              (amount - availableBalance).abs() > .005)) {
-                        update(() => fullPayment = false);
-                      }
-                    },
-                    decoration: const InputDecoration(
-                      labelText: 'Valor del abono',
-                      prefixText: '\$ ',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) {
-                      final message = validarValorAbono(value ?? '');
-                      if (message != null) return message;
-                      final amount =
-                          double.parse(value!.trim().replaceAll(',', '.'));
-                      if (amount > availableBalance + .005) {
-                        return 'El valor no puede superar el saldo pendiente.';
-                      }
-                      return null;
-                    },
                   ),
                   const SizedBox(height: 12),
                   Align(
@@ -168,14 +205,17 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                     ),
                   ),
                   const SizedBox(height: 16),
-                  TextFormField(
-                    key: const ValueKey('payment-receipt'),
-                    controller: receiptController,
-                    keyboardType: TextInputType.number,
-                    validator: (value) => validarNumeroRecibo(value ?? ''),
-                    decoration: const InputDecoration(
-                      labelText: 'Número de recibo (opcional)',
-                      border: OutlineInputBorder(),
+                  _responsivePaymentField(
+                    label: 'Número de recibo',
+                    field: TextFormField(
+                      key: const ValueKey('payment-receipt'),
+                      controller: receiptController,
+                      keyboardType: TextInputType.number,
+                      validator: (value) => validarNumeroRecibo(value ?? ''),
+                      decoration: const InputDecoration(
+                        hintText: 'Opcional',
+                        border: OutlineInputBorder(),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -264,22 +304,24 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                   ),
                   if (paymentMethod == 'cheque') ...[
                     const SizedBox(height: 12),
-                    TextFormField(
-                      key: const ValueKey('payment-check-number'),
-                      controller: checkNumberController,
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(
-                        labelText: 'N.º de cheque',
-                        hintText: 'Ingresa el número de cheque',
-                        border: OutlineInputBorder(),
+                    _responsivePaymentField(
+                      label: 'Número de cheque',
+                      field: TextFormField(
+                        key: const ValueKey('payment-check-number'),
+                        controller: checkNumberController,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: const InputDecoration(
+                          hintText: 'Ingrese el número',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) {
+                          if (paymentMethod != 'cheque') return null;
+                          if (value == null || value.trim().isEmpty) {
+                            return 'Ingrese el número de cheque.';
+                          }
+                          return null;
+                        },
                       ),
-                      validator: (value) {
-                        if (paymentMethod != 'cheque') return null;
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Ingresa el número de cheque.';
-                        }
-                        return null;
-                      },
                     ),
                   ],
                   if (paymentMethod == null)
