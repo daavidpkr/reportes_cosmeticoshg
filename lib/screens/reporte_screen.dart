@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/profile_session_panel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/fila_venta.dart';
@@ -260,6 +261,8 @@ class ReportLogoMenu extends StatelessWidget {
 class ReporteScreen extends StatefulWidget {
   const ReporteScreen({
     this.onCerrarSesion,
+    this.onPerfilCambiar,
+    this.onPerfilCerrar,
     this.onCambiarTema,
     this.modoOscuro = false,
     this.initialCalendarDate,
@@ -271,6 +274,8 @@ class ReporteScreen extends StatefulWidget {
   });
 
   final VoidCallback? onCerrarSesion;
+  final ProfileAction? onPerfilCambiar;
+  final Future<void> Function()? onPerfilCerrar;
   final VoidCallback? onCambiarTema;
   final bool modoOscuro;
   final DateTime? initialCalendarDate;

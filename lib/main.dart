@@ -9,6 +9,7 @@ import 'app.dart';
 import 'firebase_options.dart';
 import 'services/firebase_messaging_service.dart';
 import 'services/diagnostic_logger.dart';
+import 'services/profile_session_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -47,7 +48,13 @@ Future<void> main() async {
       );
     }
 
-    await Supabase.initialize(url: url, publishableKey: anonKey);
+    final profileStorage = ProfileSessionStorage();
+    ProfileSessionService.instance.configure(url: url, publishableKey: anonKey);
+    await Supabase.initialize(
+      url: url,
+      publishableKey: anonKey,
+      authOptions: FlutterAuthClientOptions(localStorage: profileStorage),
+    );
     runApp(const CosmeticosHGApp());
   } catch (error) {
     runApp(_ErrorConfiguracionApp(mensaje: error.toString()));

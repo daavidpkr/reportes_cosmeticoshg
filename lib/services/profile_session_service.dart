@@ -1,0 +1,281 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Secure, per-UID storage for remembered Supabase sessions.
+///
+/// The active Supabase client still has one session in memory. This service
+/// keeps the other sessions separate and only replaces that in-memory session
+/// after the selected refresh token has been validated by Supabase.
+class ProfileSessionStorage extends LocalStorage {
+  static const _activeUidKey = 'hg_profiles_active_uid';
+  static const _rememberKey = 'hg_profiles_remember_current';
+  static const _sessionPrefix = 'hg_profile_session_';
+  static const _metadataKey = 'hg_profiles_metadata';
+
+  final FlutterSecureStorage _secure = const FlutterSecureStorage();
+
+  static String _sessionKey(String uid) => '$_sessionPrefix$uid';
+
+  Future<bool> rememberCurrent() async =>
+      (await _secure.read(key: _rememberKey)) == 'true';
+
+  Future<void> setRememberCurrent(bool value) async {
+    await _secure.write(key: _rememberKey, value: value.toString());
+    if (!value) {
+      final uid = await _secure.read(key: _activeUidKey);
+      if (uid != null) await _secure.delete(key: _sessionKey(uid));
+    }
+  }
+
+  Future<void> saveSession(Session session, {required bool remember}) async {
+    await setRememberCurrent(remember);
+    if (!remember) return;
+    await _secure.write(
+      key: _sessionKey(session.user.id),
+      value: jsonEncode(session.toJson()),
+    );
+    await _secure.write(key: _activeUidKey, value: session.user.id);
+  }
+
+  Future<void> removeProfile(String uid) async {
+    await _secure.delete(key: _sessionKey(uid));
+    final active = await _secure.read(key: _activeUidKey);
+    if (active == uid) await _secure.delete(key: _activeUidKey);
+    final metadata = await profiles();
+    metadata.removeWhere((item) => item.uid == uid);
+    await _writeProfiles(metadata);
+  }
+
+  Future<Session?> readSession(String uid) async {
+    final raw = await _secure.read(key: _sessionKey(uid));
+    if (raw == null) return null;
+    try {
+      return Session.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<StoredProfile>> profiles() async {
+    final raw = await _secure.read(key: _metadataKey);
+    if (raw == null || raw.isEmpty) return <StoredProfile>[];
+    try {
+      return (jsonDecode(raw) as List<dynamic>)
+          .whereType<Map<String, dynamic>>()
+          .map(StoredProfile.fromJson)
+          .toList(growable: true);
+    } catch (_) {
+      return <StoredProfile>[];
+    }
+  }
+
+  Future<void> saveMetadata(StoredProfile profile) async {
+    final items = await profiles();
+    items.removeWhere((item) => item.uid == profile.uid);
+    items.add(profile);
+    await _writeProfiles(items);
+  }
+
+  Future<void> _writeProfiles(List<StoredProfile> items) async {
+    await _secure.write(
+      key: _metadataKey,
+      value: jsonEncode(items.map((item) => item.toJson()).toList()),
+    );
+  }
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<bool> hasAccessToken() async {
+    final uid = await _secure.read(key: _activeUidKey);
+    return uid != null && await _secure.containsKey(key: _sessionKey(uid));
+  }
+
+  @override
+  Future<String?> accessToken() async {
+    final uid = await _secure.read(key: _activeUidKey);
+    return uid == null ? null : _secure.read(key: _sessionKey(uid));
+  }
+
+  @override
+  Future<void> removePersistedSession() async {
+    final uid = await _secure.read(key: _activeUidKey);
+    if (uid != null) await _secure.delete(key: _sessionKey(uid));
+    await _secure.delete(key: _activeUidKey);
+  }
+
+  @override
+  Future<void> persistSession(String persistSessionString) async {
+    if (!(await rememberCurrent())) return;
+    final json = jsonDecode(persistSessionString) as Map<String, dynamic>;
+    final uid = (json['user'] as Map<String, dynamic>?)?['id']?.toString();
+    if (uid == null || uid.isEmpty) return;
+    await _secure.write(key: _sessionKey(uid), value: persistSessionString);
+    await _secure.write(key: _activeUidKey, value: uid);
+  }
+}
+
+class StoredProfile {
+  const StoredProfile({
+    required this.uid,
+    required this.email,
+    required this.organizationId,
+    required this.organizationName,
+    required this.environment,
+    required this.lastUsedAt,
+  });
+
+  final String uid;
+  final String email;
+  final String organizationId;
+  final String organizationName;
+  final String environment;
+  final DateTime lastUsedAt;
+
+  factory StoredProfile.fromJson(Map<String, dynamic> json) => StoredProfile(
+        uid: json['uid']?.toString() ?? '',
+        email: json['email']?.toString() ?? '',
+        organizationId: json['organization_id']?.toString() ?? '',
+        organizationName:
+            json['organization_name']?.toString() ?? 'No disponible',
+        environment: json['environment']?.toString() ?? 'No definido',
+        lastUsedAt: DateTime.tryParse(json['last_used_at']?.toString() ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'uid': uid,
+        'email': email,
+        'organization_id': organizationId,
+        'organization_name': organizationName,
+        'environment': environment,
+        'last_used_at': lastUsedAt.toIso8601String(),
+      };
+}
+
+class ProfileSessionService {
+  ProfileSessionService._();
+  static final instance = ProfileSessionService._();
+
+  final storage = ProfileSessionStorage();
+  String? _url;
+  String? _publishableKey;
+
+  void configure({required String url, required String publishableKey}) {
+    _url = url;
+    _publishableKey = publishableKey;
+  }
+
+  Future<String?> signInAdditional({
+    required String email,
+    required String password,
+    required bool remember,
+  }) async {
+    final url = _url;
+    final key = _publishableKey;
+    if (url == null || key == null) return 'No se pudo configurar el acceso.';
+    final candidate = SupabaseClient(
+      url,
+      key,
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+    );
+    try {
+      final response = await candidate.auth.signInWithPassword(
+        email: email.trim(),
+        password: password,
+      );
+      final session = response.session;
+      final user = response.user;
+      if (session == null || user == null)
+        return 'No se recibió una sesión válida.';
+      final profile = await resolveProfile(user);
+      if (profile == null || profile.organizationId.isEmpty) {
+        return 'El usuario no tiene una organización autorizada.';
+      }
+      await storage.saveSession(session, remember: remember);
+      if (remember) await storage.saveMetadata(profile);
+      return null;
+    } on AuthException catch (error) {
+      return error.statusCode == '400' || error.statusCode == '401'
+          ? 'Correo o contraseña incorrectos.'
+          : 'No se pudo agregar el perfil.';
+    } catch (_) {
+      return 'No se pudo agregar el perfil. Revisa tu conexión.';
+    } finally {
+      await candidate.dispose();
+    }
+  }
+
+  StoredProfile? profileFor(User user) {
+    final metadata = {...user.appMetadata, ...?user.userMetadata};
+    final organizationId = metadata['organization_id']?.toString() ?? '';
+    final environment = metadata['organization_environment']?.toString() ??
+        metadata['environment']?.toString() ??
+        (organizationId == '5d8b40ec-a782-47d5-bdd0-86bd70ff1a9c'
+            ? 'Producción'
+            : 'No definido');
+    return StoredProfile(
+      uid: user.id,
+      email: user.email ?? 'Sin correo',
+      organizationId: organizationId,
+      organizationName: metadata['organization_name']?.toString() ??
+          (organizationId == '5d8b40ec-a782-47d5-bdd0-86bd70ff1a9c'
+              ? 'Cosméticos HG'
+              : 'No disponible'),
+      environment: environment,
+      lastUsedAt: DateTime.now(),
+    );
+  }
+
+  Future<void> rememberCurrentSession() async {
+    final session = Supabase.instance.client.auth.currentSession;
+    final user = session?.user;
+    if (session == null || user == null) return;
+    final remember = await storage.rememberCurrent();
+    await storage.saveSession(session, remember: remember);
+    final profile = await resolveProfile(user);
+    if (remember && profile != null) await storage.saveMetadata(profile);
+  }
+
+  Future<StoredProfile?> resolveProfile(User user) async {
+    final fallback = profileFor(user);
+    if (fallback == null || fallback.organizationId.isEmpty) return fallback;
+    try {
+      final row = await Supabase.instance.client
+          .from('organizations')
+          .select('name, environment')
+          .eq('id', fallback.organizationId)
+          .maybeSingle();
+      if (row == null) return fallback;
+      return StoredProfile(
+        uid: fallback.uid,
+        email: fallback.email,
+        organizationId: fallback.organizationId,
+        organizationName: row['name']?.toString() ?? fallback.organizationName,
+        environment: row['environment']?.toString() == 'testing'
+            ? 'Pruebas'
+            : 'Producción',
+        lastUsedAt: DateTime.now(),
+      );
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  Future<void> forgetCurrentSession() async {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid != null) await storage.removeProfile(uid);
+    await storage.setRememberCurrent(false);
+  }
+
+  String environmentLabel(StoredProfile? profile) =>
+      profile?.environment.isNotEmpty == true
+          ? profile!.environment
+          : 'No definido';
+
+  bool get isWeb => kIsWeb;
+}

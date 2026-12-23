@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/profile_session_panel.dart';
 
 import 'report_navigation_widgets.dart';
 
@@ -29,6 +30,8 @@ class ReportMobileScaffold extends StatelessWidget {
     required this.onRefresh,
     required this.onToggleTheme,
     required this.onLogout,
+    required this.onProfileSwitch,
+    required this.onProfileLogout,
     required this.floatingActionButton,
     required this.showBackButton,
     required this.collectionsActive,
@@ -54,6 +57,8 @@ class ReportMobileScaffold extends StatelessWidget {
   final VoidCallback onRefresh;
   final VoidCallback onToggleTheme;
   final VoidCallback onLogout;
+  final ProfileAction onProfileSwitch;
+  final Future<void> Function() onProfileLogout;
   final Widget? floatingActionButton;
   final bool showBackButton;
   final bool collectionsActive;
@@ -109,7 +114,7 @@ class ReportMobileScaffold extends StatelessWidget {
                     case ReportMobileMenuAction.theme:
                       onToggleTheme();
                     case ReportMobileMenuAction.logout:
-                      onLogout();
+                      break;
                   }
                 },
                 itemBuilder: (_) => [
@@ -161,16 +166,21 @@ class ReportMobileScaffold extends StatelessWidget {
                       title: const Text('Cambiar tema'),
                     ),
                   ),
-                  const PopupMenuItem(
-                    value: ReportMobileMenuAction.logout,
-                    child: ListTile(
-                      leading: Icon(Icons.logout),
-                      title: Text('Cerrar sesión'),
+                  if (false)
+                    const PopupMenuItem(
+                      value: ReportMobileMenuAction.logout,
+                      child: ListTile(
+                        leading: Icon(Icons.logout),
+                        title: Text('Cerrar sesión'),
+                      ),
                     ),
-                  ),
                 ],
               ),
               const SizedBox(width: 8),
+              ProfileButton(
+                onSwitch: onProfileSwitch,
+                onLogout: onProfileLogout,
+              ),
             ],
           ),
           floatingActionButton: floatingActionButton,

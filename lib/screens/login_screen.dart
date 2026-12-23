@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../theme/hg_theme.dart';
+import '../services/profile_session_service.dart';
 
 typedef AutenticarUsuario = Future<void> Function(
     String correo, String contrasena);
@@ -28,7 +29,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _correoController = TextEditingController();
   final _contrasenaController = TextEditingController();
   bool _ocultarContrasena = true;
-  bool _guardarContrasena = true;
+  bool _guardarContrasena = false;
   bool _iniciandoSesion = false;
   String? _errorAcceso;
 
@@ -48,6 +49,8 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final correo = _correoController.text.trim();
       final contrasena = _contrasenaController.text;
+      await ProfileSessionService.instance.storage
+          .setRememberCurrent(_guardarContrasena);
       if (widget.autenticar != null) {
         await widget.autenticar!(correo, contrasena);
       } else {
@@ -56,6 +59,7 @@ class _LoginScreenState extends State<LoginScreen> {
           password: contrasena,
         );
       }
+      await ProfileSessionService.instance.rememberCurrentSession();
       TextInput.finishAutofillContext(shouldSave: _guardarContrasena);
     } on AuthException catch (error) {
       if (mounted) setState(() => _errorAcceso = _mensajeAuth(error));
@@ -197,7 +201,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     _buildPasswordField(),
                     const SizedBox(height: 6),
                     CheckboxListTile(
-                      key: const Key('guardarContrasena'),
+                      key: const Key('recordarPerfil'),
                       value: _guardarContrasena,
                       onChanged: _iniciandoSesion
                           ? null

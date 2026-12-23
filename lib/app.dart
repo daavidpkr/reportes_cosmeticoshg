@@ -14,6 +14,7 @@ import 'services/notification_open_request.dart';
 import 'theme/hg_theme.dart';
 import 'widgets/android_update_gate.dart';
 import 'services/diagnostic_logger.dart';
+import 'services/profile_session_service.dart';
 
 class CosmeticosHGApp extends StatefulWidget {
   const CosmeticosHGApp({super.key});
@@ -37,6 +38,7 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
   late final StreamSubscription<AuthState> _authSubscription;
   late final FcmDeviceCoordinator _deviceCoordinator;
   late bool _sesionIniciada;
+  bool _cambiandoPerfil = false;
   ThemeMode _themeMode = ThemeMode.light;
   NotificationOpenRequest? _calendarRequest;
   int _calendarRequestId = 0;
@@ -87,8 +89,35 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
   }
 
   Future<void> _cerrarSesion() async {
+    await ProfileSessionService.instance.forgetCurrentSession();
     await _deviceCoordinator.onSignedOut();
     await _auth.signOut();
+  }
+
+  Future<bool> _cambiarPerfil(StoredProfile profile) async {
+    if (_cambiandoPerfil) return false;
+    setState(() => _cambiandoPerfil = true);
+    try {
+      final stored =
+          await ProfileSessionService.instance.storage.readSession(profile.uid);
+      if (stored == null) return false;
+      final refreshToken = stored.refreshToken;
+      if (refreshToken == null || refreshToken.isEmpty) return false;
+      final response = await _auth.setSession(refreshToken);
+      if (response.user?.id != profile.uid) return false;
+      final resolved =
+          ProfileSessionService.instance.profileFor(response.user!);
+      if (resolved == null ||
+          resolved.organizationId != profile.organizationId) {
+        return false;
+      }
+      await ProfileSessionService.instance.rememberCurrentSession();
+      return true;
+    } on AuthException {
+      return false;
+    } finally {
+      if (mounted) setState(() => _cambiandoPerfil = false);
+    }
   }
 
   Future<void> _openNotification(NotificationOpenRequest request) async {
@@ -386,17 +415,21 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
         extensions: const [HgThemeColors.dark],
         useMaterial3: true,
       ),
-      home: _sesionIniciada
-          ? AndroidUpdateGate(
-              child: ReporteScreen(
-                initialCalendarDate: _calendarRequest?.localDate,
-                calendarRequestId: _calendarRequestId,
-                onCerrarSesion: _cerrarSesion,
-                onCambiarTema: _cambiarTema,
-                modoOscuro: _themeMode == ThemeMode.dark,
-              ),
-            )
-          : const LoginScreen(),
+      home: _cambiandoPerfil
+          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          : _sesionIniciada
+              ? AndroidUpdateGate(
+                  child: ReporteScreen(
+                    initialCalendarDate: _calendarRequest?.localDate,
+                    calendarRequestId: _calendarRequestId,
+                    onCerrarSesion: _cerrarSesion,
+                    onPerfilCambiar: _cambiarPerfil,
+                    onPerfilCerrar: _cerrarSesion,
+                    onCambiarTema: _cambiarTema,
+                    modoOscuro: _themeMode == ThemeMode.dark,
+                  ),
+                )
+              : const LoginScreen(),
     );
   }
 }

@@ -6,6 +6,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   app_links
   desktop_drop
   firebase_core
+  flutter_secure_storage_windows
   pdfx
   share_plus
   url_launcher_windows

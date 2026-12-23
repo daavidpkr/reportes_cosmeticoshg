@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/profile_session_panel.dart';
 
 class ReportDesktopTopBar extends StatelessWidget {
   const ReportDesktopTopBar({
@@ -12,6 +13,8 @@ class ReportDesktopTopBar extends StatelessWidget {
     required this.onToggleTheme,
     required this.darkMode,
     required this.onLogout,
+    required this.onProfileSwitch,
+    required this.onProfileLogout,
     super.key,
   });
 
@@ -25,6 +28,8 @@ class ReportDesktopTopBar extends StatelessWidget {
   final VoidCallback? onToggleTheme;
   final bool darkMode;
   final VoidCallback? onLogout;
+  final ProfileAction onProfileSwitch;
+  final Future<void> Function() onProfileLogout;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -82,9 +87,16 @@ class ReportDesktopTopBar extends StatelessWidget {
                   color: Colors.white70),
             ),
             IconButton(
-              tooltip: 'Cerrar sesión',
-              onPressed: onLogout,
-              icon: const Icon(Icons.logout, color: Colors.white70),
+              tooltip: 'Perfil',
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => ProfileSessionDialog(
+                  onSwitch: onProfileSwitch,
+                  onLogout: onProfileLogout,
+                ),
+              ),
+              icon: const Icon(Icons.account_circle_outlined,
+                  color: Colors.white70),
             ),
           ],
         ),

@@ -336,6 +336,8 @@ extension _ReporteScreenView on _ReporteScreenState {
         onToggleTheme: widget.onCambiarTema,
         darkMode: widget.modoOscuro,
         onLogout: widget.onCerrarSesion,
+        onProfileSwitch: widget.onPerfilCambiar ?? (_) async => false,
+        onProfileLogout: widget.onPerfilCerrar ?? () async {},
       );
 
   Widget _datoMovil(String etiqueta, String valor, {Color? color}) => SizedBox(
@@ -644,6 +646,8 @@ extension _ReporteScreenView on _ReporteScreenState {
         onRefresh: _actualizarDesdeSupabase,
         onToggleTheme: () => widget.onCambiarTema?.call(),
         onLogout: () => widget.onCerrarSesion?.call(),
+        onProfileSwitch: widget.onPerfilCambiar ?? (_) async => false,
+        onProfileLogout: widget.onPerfilCerrar ?? () async {},
         floatingActionButton: _vistaCobrosMensuales ||
                 _vistaEstadisticas ||
                 _vistaVendedores ||
