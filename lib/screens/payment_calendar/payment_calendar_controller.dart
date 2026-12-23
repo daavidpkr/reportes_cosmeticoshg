@@ -100,6 +100,8 @@ class PaymentCalendarController extends ChangeNotifier {
   Future<bool> recordPayment(PaymentCalendarEntry entry, double amount,
       {String comment = '',
       int? receiptNumber,
+      String paymentMethod = 'efectivo',
+      String? checkNumber,
       bool payInFull = false,
       DateTime? paymentDate}) async {
     if (repository is! CalendarPaymentDataSource) return false;
@@ -110,6 +112,8 @@ class PaymentCalendarController extends ChangeNotifier {
           amount: amount,
           comment: comment,
           receiptNumber: receiptNumber,
+          paymentMethod: paymentMethod,
+          checkNumber: checkNumber,
           payInFull: payInFull);
       if (paymentRepository is CalendarPaymentDateDataSource) {
         await (paymentRepository as CalendarPaymentDateDataSource)

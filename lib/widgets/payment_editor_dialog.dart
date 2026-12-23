@@ -40,11 +40,16 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   final commentController = TextEditingController(
     text: initialPayment.comentario,
   );
+  final checkNumberController = TextEditingController(
+    text: initialPayment.numeroCheque ?? '',
+  );
+  final commentFocusNode = FocusNode();
   final formKey = GlobalKey<FormState>();
   DateTime? paymentDate = initialPayment.fecha ??
       (defaultDateToToday ? fechaActualEcuador() : null);
   var fullPayment = initialFullPayment || lockFullPayment;
   String? paymentMethod = initialPayment.metodoPago;
+  var showComment = commentController.text.trim().isNotEmpty;
   if (fullPayment && availableBalance > .005) {
     amountController.text = availableBalance.toStringAsFixed(2);
   }
@@ -219,11 +224,64 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                           key: ValueKey('payment-method-$method'),
                           label: Text(etiquetaMetodoPago(method)),
                           selected: paymentMethod == method,
-                          onSelected: (_) =>
-                              update(() => paymentMethod = method),
+                          onSelected: (_) async {
+                            final checkNumber =
+                                checkNumberController.text.trim();
+                            if (method != 'cheque' &&
+                                paymentMethod == 'cheque' &&
+                                checkNumber.isNotEmpty) {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (context) => AlertDialog(
+                                  title: const Text('Cambiar método de pago'),
+                                  content: const Text(
+                                      'Se eliminará el número de cheque.'),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, false),
+                                      child: const Text('Cancelar'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, true),
+                                      child: const Text('Continuar'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed != true) return;
+                            }
+                            update(() {
+                              paymentMethod = method;
+                              if (method != 'cheque') {
+                                checkNumberController.clear();
+                              }
+                            });
+                          },
                         ),
                     ],
                   ),
+                  if (paymentMethod == 'cheque') ...[
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      key: const ValueKey('payment-check-number'),
+                      controller: checkNumberController,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: const InputDecoration(
+                        labelText: 'N.º de cheque',
+                        hintText: 'Ingresa el número de cheque',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: (value) {
+                        if (paymentMethod != 'cheque') return null;
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Ingresa el número de cheque.';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
                   if (paymentMethod == null)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
@@ -235,15 +293,74 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                       ),
                     ),
                   const SizedBox(height: 16),
-                  TextField(
-                    key: const ValueKey('payment-comment'),
-                    controller: commentController,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Comentario',
-                      border: OutlineInputBorder(),
+                  if (!showComment)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: const ValueKey('add-payment-comment'),
+                        onPressed: () {
+                          update(() => showComment = true);
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (context.mounted) {
+                              commentFocusNode.requestFocus();
+                            }
+                          });
+                        },
+                        icon: const Icon(Icons.add_comment_outlined),
+                        label: const Text('Añadir comentario'),
+                      ),
+                    )
+                  else ...[
+                    TextField(
+                      key: const ValueKey('payment-comment'),
+                      controller: commentController,
+                      focusNode: commentFocusNode,
+                      maxLines: 3,
+                      onChanged: (_) => update(() {}),
+                      decoration: const InputDecoration(
+                        labelText: 'Comentario',
+                        border: OutlineInputBorder(),
+                      ),
                     ),
-                  ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        key: const ValueKey('remove-payment-comment'),
+                        onPressed: () async {
+                          final hasText =
+                              commentController.text.trim().isNotEmpty;
+                          if (hasText) {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (context) => AlertDialog(
+                                title: const Text('Quitar comentario'),
+                                content: const Text(
+                                    'Se eliminará el comentario registrado.'),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(context, false),
+                                    child: const Text('Cancelar'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () =>
+                                        Navigator.pop(context, true),
+                                    child: const Text('Quitar'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed != true) return;
+                          }
+                          update(() {
+                            commentController.clear();
+                            showComment = false;
+                          });
+                        },
+                        child: const Text('Quitar comentario'),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -332,6 +449,9 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                     comentario: commentController.text.trim(),
                     fecha: paymentDate,
                     metodoPago: paymentMethod,
+                    numeroCheque: paymentMethod == 'cheque'
+                        ? checkNumberController.text.trim()
+                        : null,
                   ),
                 ),
               );
@@ -347,6 +467,8 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   amountController.dispose();
   receiptController.dispose();
   commentController.dispose();
+  checkNumberController.dispose();
+  commentFocusNode.dispose();
   return result;
 }
 

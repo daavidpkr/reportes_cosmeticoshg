@@ -38,7 +38,8 @@ bool _abonosIguales(Abono left, Abono right) =>
     left.numeroRecibo == right.numeroRecibo &&
     left.comentario.trim() == right.comentario.trim() &&
     _fechaAbono(left.fecha) == _fechaAbono(right.fecha) &&
-    left.metodoPago == right.metodoPago;
+    left.metodoPago == right.metodoPago &&
+    left.numeroCheque == right.numeroCheque;
 
 String? _fechaAbono(DateTime? value) =>
     value?.toIso8601String().substring(0, 10);
@@ -48,7 +49,8 @@ bool abonoCoincideCanonico(Abono actual, Abono esperado) =>
     actual.numeroRecibo == esperado.numeroRecibo &&
     actual.comentario.trim() == esperado.comentario.trim() &&
     _fechaAbono(actual.fecha) == _fechaAbono(esperado.fecha) &&
-    actual.metodoPago == esperado.metodoPago;
+    actual.metodoPago == esperado.metodoPago &&
+    actual.numeroCheque == esperado.numeroCheque;
 
 class ReportPaymentConflictException implements Exception {
   const ReportPaymentConflictException({required this.snapshot, this.cause});
@@ -94,6 +96,8 @@ Map<String, dynamic> construirParametrosGuardarFila({
             item.comentario.trim().isEmpty ? null : item.comentario.trim())
         .toList(),
     'p_payment_methods': payments.map((item) => item.metodoPago).toList(),
+    'p_check_numbers':
+        payments.map((item) => _numeroChequePersistible(item)).toList(),
   };
 }
 
@@ -115,6 +119,7 @@ Map<String, dynamic> construirParametrosEliminarAbono({
       'p_expected_comment': esperado.comentario.trim(),
       'p_expected_date': esperado.fecha?.toIso8601String().substring(0, 10),
       'p_expected_method': esperado.metodoPago,
+      'p_expected_check_number': _numeroChequePersistible(esperado),
     };
 
 Map<String, dynamic> construirParametrosGuardarAbono({
@@ -139,13 +144,30 @@ Map<String, dynamic> construirParametrosGuardarAbono({
       'p_expected_date':
           esNuevo ? null : anterior.fecha?.toIso8601String().substring(0, 10),
       'p_expected_method': esNuevo ? null : anterior.metodoPago,
+      'p_expected_check_number':
+          esNuevo ? null : _numeroChequePersistible(anterior),
       'p_new_amount': nuevo.valor,
       'p_new_receipt': nuevo.numeroRecibo,
       'p_new_comment':
           nuevo.comentario.trim().isEmpty ? null : nuevo.comentario.trim(),
       'p_new_date': nuevo.fecha?.toIso8601String().substring(0, 10),
       'p_new_method': nuevo.metodoPago,
+      'p_new_check_number': _numeroChequePersistible(nuevo),
     };
+
+String? _numeroChequePersistible(Abono payment) {
+  if (payment.metodoPago != 'cheque') return null;
+  final value = payment.numeroCheque?.trim();
+  return value == null || value.isEmpty ? null : value;
+}
+
+String? _numeroChequeAt(List values, int index, String? method) {
+  if (method != 'cheque' || index >= values.length || values[index] == null) {
+    return null;
+  }
+  final value = values[index].toString().trim();
+  return value.isEmpty ? null : value;
+}
 
 Map<String, dynamic> construirParametrosImportarFacturas({
   Iterable<Factura>? facturas,
@@ -336,6 +358,8 @@ Map<String, dynamic> _facturaJson(Factura factura,
         'comentarios_abonos': [
           payment.comentario.trim().isEmpty ? null : payment.comentario.trim(),
         ],
+        'metodos_pago_abonos': [payment.metodoPago],
+        'numeros_cheque_abonos': [_numeroChequePersistible(payment)],
       },
     };
 
@@ -656,6 +680,9 @@ List<FilaVenta> construirFilasConsolidadas({
     final metodos = dato['metodos_pago_abonos'] is List
         ? dato['metodos_pago_abonos'] as List
         : const [];
+    final numerosCheque = dato['numeros_cheque_abonos'] is List
+        ? dato['numeros_cheque_abonos'] as List
+        : const [];
     final pagos = List<Abono>.generate(abonos.length, (indice) {
       final pago = Abono(
         valor: (abonos[indice] as num?)?.toDouble() ?? 0,
@@ -669,6 +696,11 @@ List<FilaVenta> construirFilasConsolidadas({
                 metodosPagoPermitidos.contains(metodos[indice]?.toString())
             ? metodos[indice].toString()
             : null,
+        numeroCheque: _numeroChequeAt(
+          numerosCheque,
+          indice,
+          indice < metodos.length ? metodos[indice]?.toString() : null,
+        ),
       );
       if (indice < fechas.length && fechas[indice] != null) {
         pago.fecha = DateTime.tryParse(fechas[indice].toString());
@@ -769,6 +801,7 @@ InvoiceDetailSnapshot invoiceDetailSnapshotFromJson(Map<String, dynamic> data) {
     'numeros_recibo': data['payment_receipts'],
     'comentarios_abonos': data['payment_comments'],
     'metodos_pago_abonos': data['payment_methods'],
+    'numeros_cheque_abonos': data['check_numbers'],
     'plazo_pago_dias': data['payment_term_days'],
     'fecha_programada': data['scheduled_date'],
   });
@@ -810,6 +843,9 @@ GlobalInvoiceRow globalInvoiceRowFromJson(Map<String, dynamic> data) {
       : (data['payment_methods'] is List
           ? data['payment_methods'] as List
           : const []);
+  final checkNumbers = data['numeros_cheque_abonos'] is List
+      ? data['numeros_cheque_abonos'] as List
+      : const [];
   final payments = List<Abono>.generate(amounts.length, (index) {
     final payment = Abono(
       valor: (amounts[index] as num?)?.toDouble() ?? 0,
@@ -822,6 +858,11 @@ GlobalInvoiceRow globalInvoiceRowFromJson(Map<String, dynamic> data) {
               metodosPagoPermitidos.contains(methods[index]?.toString())
           ? methods[index].toString()
           : null,
+      numeroCheque: _numeroChequeAt(
+        checkNumbers,
+        index,
+        index < methods.length ? methods[index]?.toString() : null,
+      ),
     );
     if (index < dates.length && dates[index] != null) {
       payment.fecha = DateTime.tryParse(dates[index].toString());
@@ -1021,7 +1062,7 @@ class SupabaseReportesService {
             .from('reportes_ventas')
             .select(
               'mes_reporte,nro_fila,ref_fact,vendedor,esmaltes,abonos,'
-              'numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos',
+              'numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos',
             )
             .order('mes_reporte', ascending: false)
             .order('nro_fila', ascending: false)
@@ -1052,7 +1093,7 @@ class SupabaseReportesService {
     final rows = List<Map<String, dynamic>>.from(await _client
         .from('reportes_ventas')
         .select('mes_reporte,nro_fila,ref_fact,vendedor,esmaltes,abonos,'
-            'numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos')
+            'numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos')
         .inFilter('mes_reporte', meses)
         .order('mes_reporte')
         .order('nro_fila'));
@@ -1233,7 +1274,7 @@ class SupabaseReportesService {
     final persisted = await _client
         .from('reportes_ventas')
         .select('ref_fact,vendedor,nro_fila,abonos,numeros_recibo,'
-            'comentarios_abonos,fechas_abonos,metodos_pago_abonos')
+            'comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos')
         .eq('mes_reporte', reportName)
         .inFilter('ref_fact', references)
         .order('nro_fila', ascending: true);
@@ -1323,7 +1364,7 @@ class SupabaseReportesService {
     final persisted = await _client
         .from('reportes_ventas')
         .select(
-            'ref_fact,nro_fila,abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos')
+            'ref_fact,nro_fila,abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos')
         .eq('ref_fact', fila.referencia.trim())
         .eq('nro_fila', fila.numero)
         .eq('mes_reporte', mesReporte)
@@ -1339,6 +1380,8 @@ class SupabaseReportesService {
     final comentarios = persisted['comentarios_abonos'] as List? ?? const [];
     final fechas = persisted['fechas_abonos'] as List? ?? const [];
     final metodos = persisted['metodos_pago_abonos'] as List? ?? const [];
+    final numerosCheque =
+        persisted['numeros_cheque_abonos'] as List? ?? const [];
     final confirmada = FilaVenta.fromJson(fila.toJson());
     confirmada
       ..referencia = persisted['ref_fact']?.toString() ?? fila.referencia
@@ -1363,6 +1406,11 @@ class SupabaseReportesService {
                   metodosPagoPermitidos.contains(metodos[index]?.toString())
               ? metodos[index].toString()
               : null,
+          numeroCheque: _numeroChequeAt(
+            numerosCheque,
+            index,
+            index < metodos.length ? metodos[index]?.toString() : null,
+          ),
         );
         return payment;
       }));
@@ -1398,7 +1446,7 @@ class SupabaseReportesService {
     var persistida = await _client
         .from('reportes_ventas')
         .select(
-            'abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos')
+            'abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos')
         .eq('nro_fila', fila.numero)
         .eq('mes_reporte', mesReporte)
         .single();
@@ -1423,7 +1471,7 @@ class SupabaseReportesService {
     persistida = await _client
         .from('reportes_ventas')
         .select(
-            'abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos')
+            'abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos')
         .eq('nro_fila', fila.numero)
         .eq('mes_reporte', mesReporte)
         .single();
@@ -1432,6 +1480,8 @@ class SupabaseReportesService {
     final comentarios = persistida['comentarios_abonos'] as List? ?? const [];
     final fechas = persistida['fechas_abonos'] as List? ?? const [];
     final metodos = persistida['metodos_pago_abonos'] as List? ?? const [];
+    final numerosCheque =
+        persistida['numeros_cheque_abonos'] as List? ?? const [];
     final confirmada = FilaVenta.fromJson(fila.toJson());
     confirmada.abonos
       ..clear()
@@ -1448,6 +1498,11 @@ class SupabaseReportesService {
                   metodosPagoPermitidos.contains(metodos[indice]?.toString())
               ? metodos[indice].toString()
               : null,
+          numeroCheque: _numeroChequeAt(
+            numerosCheque,
+            indice,
+            indice < metodos.length ? metodos[indice]?.toString() : null,
+          ),
         );
         if (indice < fechas.length && fechas[indice] != null) {
           pago.fecha = DateTime.tryParse(fechas[indice].toString());

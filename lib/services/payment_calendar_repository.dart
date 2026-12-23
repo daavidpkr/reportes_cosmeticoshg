@@ -19,6 +19,8 @@ abstract interface class CalendarPaymentDataSource {
     required double amount,
     String comment,
     int? receiptNumber,
+    String paymentMethod,
+    String? checkNumber,
     bool payInFull,
   });
 }
@@ -146,6 +148,8 @@ class PaymentCalendarRepository
     required double amount,
     String comment = '',
     int? receiptNumber,
+    String paymentMethod = 'efectivo',
+    String? checkNumber,
     bool payInFull = false,
   }) async {
     await _ensureInvoiceMutable(entry.facturaId);
@@ -157,6 +161,9 @@ class PaymentCalendarRepository
         'p_amount': amount,
         'p_comment': comment.trim(),
         'p_receipt_number': receiptNumber,
+        'p_payment_method': paymentMethod,
+        'p_check_number':
+            paymentMethod == 'cheque' ? checkNumber?.trim() : null,
         'p_pay_in_full': payInFull,
       });
       final row = (rows as List).single as Map<String, dynamic>;
@@ -164,7 +171,10 @@ class PaymentCalendarRepository
       await _confirmCanonicalPayment(entry, remaining,
           expectedAmount: payInFull ? entry.balance : amount,
           expectedComment: comment,
-          expectedReceipt: receiptNumber);
+          expectedReceipt: receiptNumber,
+          expectedMethod: paymentMethod,
+          expectedCheckNumber:
+              paymentMethod == 'cheque' ? checkNumber?.trim() : null);
       return remaining;
     } catch (error, stackTrace) {
       // RPC may have committed before PostgREST reported a null/transport
@@ -175,6 +185,9 @@ class PaymentCalendarRepository
               amount: payInFull ? entry.balance : amount,
               comment: comment,
               receipt: receiptNumber,
+              method: paymentMethod,
+              checkNumber:
+                  paymentMethod == 'cheque' ? checkNumber?.trim() : null,
               expectedBalance:
                   (entry.balance - (payInFull ? entry.balance : amount))
                       .clamp(0, double.infinity)
@@ -235,7 +248,8 @@ class PaymentCalendarRepository
   Future<_CanonicalPayment?> _readCanonicalPayment(String facturaId) async {
     final rows = await _client
         .from('reportes_ventas')
-        .select('abonos,numeros_recibo,comentarios_abonos')
+        .select(
+            'abonos,numeros_recibo,comentarios_abonos,metodos_pago_abonos,numeros_cheque_abonos')
         .eq('ref_fact', facturaId.trim());
     final reportRows = List<Map<String, dynamic>>.from(rows);
     if (reportRows.isEmpty) return null;
@@ -248,6 +262,8 @@ class PaymentCalendarRepository
       final amounts = row['abonos'] as List? ?? const [];
       final receipts = row['numeros_recibo'] as List? ?? const [];
       final comments = row['comentarios_abonos'] as List? ?? const [];
+      final methods = row['metodos_pago_abonos'] as List? ?? const [];
+      final checkNumbers = row['numeros_cheque_abonos'] as List? ?? const [];
       return List.generate(
           amounts.length,
           (index) => (
@@ -258,6 +274,13 @@ class PaymentCalendarRepository
                 comment: index < comments.length
                     ? comments[index]?.toString() ?? ''
                     : '',
+                method: index < methods.length && methods[index] != null
+                    ? methods[index].toString()
+                    : 'efectivo',
+                checkNumber:
+                    index < checkNumbers.length && checkNumbers[index] != null
+                        ? checkNumbers[index].toString()
+                        : null,
               ));
     }).toList(growable: false);
     final paid = payments.fold<double>(0, (sum, item) => sum + item.amount);
@@ -273,19 +296,25 @@ class PaymentCalendarRepository
       {required double amount,
       required String comment,
       required int? receipt,
+      required String method,
+      required String? checkNumber,
       required double expectedBalance}) {
     return (canonical.balance - expectedBalance).abs() <= .005 &&
         canonical.payments.any((payment) =>
             (payment.amount - amount).abs() <= .005 &&
             payment.receipt == receipt &&
-            payment.comment.trim() == comment.trim());
+            payment.comment.trim() == comment.trim() &&
+            payment.method == method &&
+            payment.checkNumber == checkNumber);
   }
 
   Future<void> _confirmCanonicalPayment(
       PaymentCalendarEntry entry, double expectedBalance,
       {required double expectedAmount,
       required String expectedComment,
-      required int? expectedReceipt}) async {
+      required int? expectedReceipt,
+      required String expectedMethod,
+      required String? expectedCheckNumber}) async {
     final invoice = await _client
         .from('facturas_maestras')
         .select('ref_fact,nro_fact,venta,operational_status')
@@ -293,7 +322,8 @@ class PaymentCalendarRepository
         .single();
     final rows = await _client
         .from('reportes_ventas')
-        .select('ref_fact,mes_reporte,vendedor,abonos,numeros_recibo,comentarios_abonos')
+        .select(
+            'ref_fact,mes_reporte,vendedor,abonos,numeros_recibo,comentarios_abonos,metodos_pago_abonos,numeros_cheque_abonos')
         .eq('ref_fact', entry.facturaId);
     final reportRows = List<Map<String, dynamic>>.from(rows);
     if (invoice['ref_fact']?.toString() != entry.facturaId ||
@@ -317,6 +347,10 @@ class PaymentCalendarRepository
         .expand((row) => row['comentarios_abonos'] as List? ?? const []);
     final receipts =
         reportRows.expand((row) => row['numeros_recibo'] as List? ?? const []);
+    final methods = reportRows
+        .expand((row) => row['metodos_pago_abonos'] as List? ?? const []);
+    final checkNumbers = reportRows
+        .expand((row) => row['numeros_cheque_abonos'] as List? ?? const []);
     if (!List.generate(amounts.length, (index) => index).any((index) =>
         ((amounts.elementAt(index) as num).toDouble() - expectedAmount).abs() <=
             .005 &&
@@ -328,13 +362,27 @@ class PaymentCalendarRepository
                     ? ''
                     : comments.elementAt(index)?.toString() ?? '')
                 .trim() ==
-            expectedComment.trim())) {
+            expectedComment.trim() &&
+        (index >= methods.length
+                ? 'efectivo'
+                : methods.elementAt(index)?.toString() ?? 'efectivo') ==
+            expectedMethod &&
+        (index >= checkNumbers.length
+                ? null
+                : checkNumbers.elementAt(index)?.toString()) ==
+            expectedCheckNumber)) {
       throw StateError('canonical payment data was not confirmed');
     }
   }
 }
 
-typedef _CanonicalPaymentItem = ({double amount, int? receipt, String comment});
+typedef _CanonicalPaymentItem = ({
+  double amount,
+  int? receipt,
+  String comment,
+  String method,
+  String? checkNumber,
+});
 
 class _CanonicalPayment {
   const _CanonicalPayment({required this.balance, required this.payments});

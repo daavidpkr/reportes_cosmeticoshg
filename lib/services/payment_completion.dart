@@ -35,7 +35,7 @@ bool isFullPaymentTransition(FilaVenta before, FilaVenta after) {
 String paymentOperationKey(FilaVenta invoice) {
   final payments = invoice.abonos
       .map((payment) =>
-          '${moneyCents(payment.valor)}:${payment.numeroRecibo ?? ''}:${payment.fecha?.toIso8601String() ?? ''}:${payment.comentario}')
+          '${moneyCents(payment.valor)}:${payment.numeroRecibo ?? ''}:${payment.fecha?.toIso8601String() ?? ''}:${payment.metodoPago ?? ''}:${payment.numeroCheque ?? ''}:${payment.comentario}')
       .join('|');
   return '${invoice.referencia.trim()}|${moneyCents(invoice.venta)}|$payments';
 }

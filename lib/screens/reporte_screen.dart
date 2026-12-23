@@ -654,6 +654,7 @@ class _ReporteScreenState extends State<ReporteScreen>
         final numerosRecibo = dato['numeros_recibo'];
         final fechas = dato['fechas_abonos'];
         final metodos = dato['metodos_pago_abonos'];
+        final numerosCheque = dato['numeros_cheque_abonos'];
         fila.abonos
           ..clear()
           ..addAll(
@@ -676,6 +677,13 @@ class _ReporteScreenState extends State<ReporteScreen>
                         metodosPagoPermitidos
                             .contains(metodos[indice]?.toString())
                     ? metodos[indice].toString()
+                    : null,
+                numeroCheque: metodos is List &&
+                        indice < metodos.length &&
+                        metodos[indice]?.toString() == 'cheque' &&
+                        numerosCheque is List &&
+                        indice < numerosCheque.length
+                    ? numerosCheque[indice]?.toString().trim()
                     : null,
                 fecha: fechas is List &&
                         indice < fechas.length &&

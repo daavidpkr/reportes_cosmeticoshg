@@ -79,6 +79,7 @@ class Abono {
     this.comentario = '',
     this.fecha,
     this.metodoPago,
+    this.numeroCheque,
   });
 
   double valor;
@@ -86,6 +87,7 @@ class Abono {
   String comentario;
   DateTime? fecha;
   String? metodoPago;
+  String? numeroCheque;
 
   Map<String, dynamic> toJson() => {
         'valor': valor,
@@ -93,6 +95,7 @@ class Abono {
         'comentario': comentario,
         'fecha': fecha?.toIso8601String(),
         'metodoPago': metodoPago,
+        'numeroCheque': numeroCheque,
       };
   factory Abono.fromJson(Map<String, dynamic> json) => Abono(
         valor: (json['valor'] as num?)?.toDouble() ?? 0,
@@ -102,6 +105,9 @@ class Abono {
         metodoPago: metodosPagoPermitidos.contains(json['metodoPago'])
             ? json['metodoPago'] as String
             : null,
+        numeroCheque: json['numeroCheque']?.toString().trim().isEmpty ?? true
+            ? null
+            : json['numeroCheque'].toString().trim(),
       );
 }
 

@@ -728,13 +728,16 @@ class _PaymentLine extends StatelessWidget {
                   bottom: BorderSide(color: PaymentReceiptWidget._line))),
       child: LayoutBuilder(builder: (context, constraints) {
         final compact = constraints.maxWidth < 610;
+        final methodValue = payment.metodoPago == 'cheque' &&
+                payment.numeroCheque?.trim().isNotEmpty == true
+            ? 'Cheque · N.º ${payment.numeroCheque!.trim()}'
+            : etiquetaMetodoPago(payment.metodoPago);
         final fields = [
           _PaymentValue(
               'Fecha', payment.fecha == null ? '—' : _date(payment.fecha!)),
           _PaymentValue(
               'N.º de recibo', payment.numeroRecibo?.toString() ?? '—'),
-          _PaymentValue(
-              'Método de pago', etiquetaMetodoPago(payment.metodoPago)),
+          _PaymentValue('Método de pago', methodValue),
         ];
         final content = compact
             ? Wrap(spacing: 18, runSpacing: 12, children: fields)
@@ -761,9 +764,7 @@ class _PaymentLine extends StatelessWidget {
                 content,
                 if (payment.comentario.trim().isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Text(payment.comentario.trim(),
-                      style: const TextStyle(
-                          color: Color(0xFF6F636A), fontSize: 12)),
+                  _PaymentValue('Comentario', payment.comentario.trim()),
                 ],
               ])),
           const SizedBox(width: 12),
