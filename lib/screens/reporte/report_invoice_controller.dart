@@ -110,7 +110,10 @@ class ReportInvoiceController {
     String reportName,
   ) async {
     if (!row.tieneDatos) return row;
-    final key = '$reportName:${row.numero}';
+    final identity = row.referencia.trim().isEmpty
+        ? 'row:${row.numero}'
+        : row.referencia.trim();
+    final key = '$reportName:$identity';
     if (!_saving.add(key)) return null;
     try {
       return await service.saveRow(row, reportName);
@@ -181,7 +184,10 @@ class ReportInvoiceController {
         cancellation.status != InvoiceOperationalStatus.cancelled) {
       return false;
     }
-    final key = '$reportName:${row.numero}:cancel';
+    final identity = row.referencia.trim().isEmpty
+        ? 'row:${row.numero}'
+        : row.referencia.trim();
+    final key = '$reportName:$identity:cancel';
     if (!_saving.add(key)) return false;
     try {
       await service.cancelInvoice(

@@ -163,7 +163,10 @@ class ReportPaymentsController {
         message: 'Sobrepago o valor inválido',
       );
     }
-    final key = '$reportName:${row.numero}:$index';
+    final identity = row.referencia.trim().isEmpty
+        ? 'row:${row.numero}'
+        : row.referencia.trim();
+    final key = '$reportName:$identity:$index';
     if (!_pending.add(key)) {
       return const ReportPaymentResult(ReportPaymentStatus.busy);
     }
@@ -240,7 +243,10 @@ class ReportPaymentsController {
     if (row.anulada || index < 0 || index >= row.abonos.length) {
       return const ReportPaymentResult(ReportPaymentStatus.rejected);
     }
-    final key = '$reportName:${row.numero}:delete:$index';
+    final identity = row.referencia.trim().isEmpty
+        ? 'row:${row.numero}'
+        : row.referencia.trim();
+    final key = '$reportName:$identity:delete:$index';
     if (!_pending.add(key)) {
       return const ReportPaymentResult(ReportPaymentStatus.busy);
     }

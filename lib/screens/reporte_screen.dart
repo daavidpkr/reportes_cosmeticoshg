@@ -17,7 +17,6 @@ import '../services/customer_terms_repository.dart';
 import '../services/facturas_store.dart';
 import '../services/payment_calendar_refresh.dart';
 import '../services/payment_calendar_repository.dart';
-import '../services/report_filter_preferences.dart';
 import '../services/reporte_exporter.dart';
 import '../services/reportes_store.dart';
 import '../services/supabase_reportes_service.dart';
@@ -362,8 +361,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   @override
   void initState() {
     super.initState();
-    _filtersController =
-        ReportFiltersController(preferences: ReportFilterPreferencesStore());
+    _filtersController = ReportFiltersController();
     _navigationController = ReportNavigationController();
     _navigationController.addListener(_onNavigationChanged);
     _vendedores = widget.vendedoresStore ?? VendedoresStore();
@@ -466,7 +464,6 @@ class _ReporteScreenState extends State<ReporteScreen>
     _filtersController.setQuery(reference);
     _navigate(ReportDestination.sales);
     if (mounted) setState(() {});
-    unawaited(_guardarFiltros());
   }
 
   void _mostrarReporteVentas() => _navigate(ReportDestination.sales);
@@ -474,6 +471,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   void _mostrarClientes() => _navigate(ReportDestination.clients);
 
   Future<void> _inicializar() async {
+    await _limpiarPreferenciasTablaAntiguas();
     final prefs = await SharedPreferences.getInstance();
     if (mounted) {
       setState(
@@ -488,7 +486,6 @@ class _ReporteScreenState extends State<ReporteScreen>
     } else if (mounted) {
       _activarReporte(_reportes.activo, guardar: false);
     }
-    await _restaurarFiltros();
   }
 
   Future<void> _setMostrarResumen(bool value) async {
@@ -497,40 +494,34 @@ class _ReporteScreenState extends State<ReporteScreen>
     await prefs.setBool('report_show_summary', value);
   }
 
-  Future<void> _restaurarFiltros() async {
+  Future<void> _limpiarPreferenciasTablaAntiguas() async {
     try {
-      final userId = Supabase.instance.client.auth.currentUser?.id;
-      final organization =
-          await Supabase.instance.client.rpc('current_organization_id');
-      final organizationId = organization?.toString();
-      if (userId == null || organizationId == null || organizationId.isEmpty) {
-        return;
-      }
-      await _filtersController.restore(
-        userId: userId,
-        organizationId: organizationId,
-        validSellers: _vendedores.vendedores.map((seller) => seller.codigo),
-      );
-      if (mounted) {
-        setState(() => _busquedaController.text = _filtro);
+      final preferences = await SharedPreferences.getInstance();
+      final legacyKeys = preferences.getKeys().where(
+            (key) =>
+                key.startsWith('report_filters_v2:') ||
+                key.startsWith('report_filters:') ||
+                key.startsWith('report_table:') ||
+                key.startsWith('report_invoice_snapshot:'),
+          );
+      for (final key in legacyKeys) {
+        await preferences.remove(key);
       }
     } catch (_) {
-      // La configuración local nunca debe impedir cargar los datos remotos.
+      // Cleanup is best effort and must never prevent loading remote data.
     }
-  }
-
-  Future<void> _guardarFiltros() async {
-    await _filtersController.save();
   }
 
   void _actualizarFiltros(VoidCallback change) {
     setState(change);
-    unawaited(_guardarFiltros());
   }
 
-  Future<void> _limpiarFiltros() async {
-    await _filtersController.clear();
-    if (mounted) setState(_busquedaController.clear);
+  void _limpiarFiltros() {
+    _filtersController.clear();
+    if (mounted) {
+      _busquedaController.clear();
+      setState(() {});
+    }
   }
 
   Future<void> _cargarReportes() async {
@@ -588,7 +579,10 @@ class _ReporteScreenState extends State<ReporteScreen>
 
   void _activarReporte(ReporteMensual reporte, {bool guardar = true}) {
     unawaited(_periodController.activate(reporte, persist: false));
-    _filas = reporte.filas;
+    // Never reuse a row snapshot from a previous screen state or report.
+    reporte.filas = [];
+    reporte.facturas = [];
+    _filas = const [];
     _normalizarVendedores();
     _normalizarFilas();
     _facturas
@@ -601,7 +595,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   }
 
   void _escucharReporteActivo() {
-    unawaited(_realtimeController.listen(_realtimeTarget));
+    unawaited(_recuperarYEscucharReporteActivo());
   }
 
   ReportRealtimeTarget get _realtimeTarget => ReportRealtimeTarget(
@@ -627,17 +621,12 @@ class _ReporteScreenState extends State<ReporteScreen>
     ReporteMensual reporte,
   ) {
     if (!mounted || _reportes.activo.id != reporte.id) return;
-    final porNumero = <int, FilaVenta>{
-      for (final fila in _filas) fila.numero: fila,
-    };
+    final porNumero = <int, FilaVenta>{};
     for (final dato in datos) {
       final numero = (dato['nro_fila'] as num?)?.toInt();
       if (numero == null) continue;
-      final fila = porNumero.putIfAbsent(
-        numero,
-        () => FilaVenta(numero: numero),
-      );
-      final filaNueva = fila.referencia.isEmpty && fila.cliente.isEmpty;
+      final fila = FilaVenta(numero: numero);
+      porNumero[numero] = fila;
       final referenciaNube = dato['ref_fact']?.toString().trim() ?? '';
       final rawSeller = dato['vendedor']?.toString() ?? '';
       fila
@@ -697,7 +686,7 @@ class _ReporteScreenState extends State<ReporteScreen>
           fila.abonos.add(Abono());
         }
       }
-      if (fila.referencia.isNotEmpty && filaNueva) {
+      if (fila.referencia.isNotEmpty) {
         _completarFacturaNube(fila, fila.referencia);
       }
     }
@@ -727,8 +716,6 @@ class _ReporteScreenState extends State<ReporteScreen>
 
   Future<void> _guardarProgreso() async {
     if (_reportes.reportes.isEmpty) return;
-    _reportes.activo.filas = _filas;
-    _reportes.activo.facturas = _facturas.facturas;
     await _periodController.persistActive();
   }
 
@@ -882,7 +869,16 @@ class _ReporteScreenState extends State<ReporteScreen>
 
   void _normalizarFilas() {
     _filas = _invoiceController.normalizeRows(_filas);
-    _reportes.activo.filas = _filas;
+  }
+
+  Future<FilaVenta?> _resolverFilaCanonica(
+    FilaVenta fila, {
+    String? mesReporte,
+  }) {
+    return _supabaseReportes.obtenerFilaCanonica(
+      fila,
+      mesReporte ?? _reportes.activo.nombre,
+    );
   }
 
   void _normalizarVendedores() {
@@ -899,16 +895,22 @@ class _ReporteScreenState extends State<ReporteScreen>
   }
 
   Future<void> _actualizarVendedor(FilaVenta fila, String vendedor) async {
+    final canonica = await _resolverFilaCanonica(fila);
+    if (canonica == null) {
+      _mostrarErrorNube(
+          'La factura ya no está disponible. Actualiza e inténtalo nuevamente.');
+      return;
+    }
+    fila = canonica;
+    if (!mounted) return;
     if (vendedor.trim().toUpperCase() == _opcionAnul) {
       if (fila.anulada) return;
       final cancellation = await showInvoiceCancellationDialog(
         context,
         reference: fila.referencia,
       );
-      if (!mounted ||
-          cancellation?.status != InvoiceOperationalStatus.cancelled) {
-        return;
-      }
+      if (!mounted) return;
+      if (cancellation?.status != InvoiceOperationalStatus.cancelled) return;
       final anulada = await _invoiceController.cancelSeller(
           _filas, fila, cancellation!, _reportes.activo.nombre);
       if (!mounted) return;
@@ -916,8 +918,6 @@ class _ReporteScreenState extends State<ReporteScreen>
         _mostrarErrorNube('No se pudo anular la factura.');
         return;
       }
-      _reportes.activo.filas = _filas;
-      setState(() {});
       await _cargarReportes();
       await _actualizarConsumidoresDeAbonos();
       return;
@@ -956,8 +956,6 @@ class _ReporteScreenState extends State<ReporteScreen>
         _mostrarErrorNube('No se pudo reactivar la factura.');
         return;
       }
-      _reportes.activo.filas = _filas;
-      setState(() {});
       // Reload the joined operational status, aggregates, filters and
       // consumers in one complete snapshot; Realtime remains subscribed.
       await _cargarReportes();
@@ -971,16 +969,21 @@ class _ReporteScreenState extends State<ReporteScreen>
       _reportes.activo.nombre,
     );
     if (!mounted) return;
-    _reportes.activo.filas = _filas;
-    setState(() {});
     if (guardado) {
-      await _guardarProgreso();
+      await _cargarReportes();
     } else {
       _mostrarErrorNube('No se pudo guardar el vendedor.');
     }
   }
 
   Future<void> _actualizarEsmalte(FilaVenta fila, int esmalte) async {
+    final canonica = await _resolverFilaCanonica(fila);
+    if (canonica == null) {
+      _mostrarErrorNube(
+          'La factura ya no está disponible. Actualiza e inténtalo nuevamente.');
+      return;
+    }
+    fila = canonica;
     final guardado = await _invoiceController.updateNailPolish(
       _filas,
       fila,
@@ -988,10 +991,8 @@ class _ReporteScreenState extends State<ReporteScreen>
       _reportes.activo.nombre,
     );
     if (!mounted) return;
-    _reportes.activo.filas = _filas;
-    setState(() {});
     if (guardado) {
-      await _guardarProgreso();
+      await _cargarReportes();
     } else {
       _mostrarErrorNube('No se pudo guardar el esmalte.');
     }
@@ -1005,6 +1006,17 @@ class _ReporteScreenState extends State<ReporteScreen>
     String? mesReporte,
     bool pagoCompletoInicial = false,
   }) async {
+    final canonica = await _resolverFilaCanonica(
+      fila,
+      mesReporte: mesReporte,
+    );
+    if (canonica == null) {
+      _mostrarErrorNube(
+          'La factura ya no está disponible. Actualiza e inténtalo nuevamente.');
+      return false;
+    }
+    fila = canonica;
+    if (!mounted) return false;
     final esNuevoAbono = nuevo ||
         (indice >= 0 &&
             indice < fila.abonos.length &&
@@ -1143,16 +1155,14 @@ class _ReporteScreenState extends State<ReporteScreen>
     setState(() {
       if (mesReporte == null) _asegurarFilaVacia();
     });
-    if (mesReporte == null) {
-      await _guardarProgreso();
-      await _actualizarConsumidoresDeAbonos();
-    } else {
-      try {
-        await _cargarReportes();
-      } catch (_) {
-        // The canonical payment was confirmed; a list refresh is best effort.
-      }
-      if (mounted) setState(() => _versionCobrosMensuales++);
+    try {
+      await _cargarReportes();
+    } catch (_) {
+      // The canonical payment was confirmed; a list refresh is best effort.
+    }
+    await _actualizarConsumidoresDeAbonos();
+    if (mesReporte != null && mounted) {
+      setState(() => _versionCobrosMensuales++);
     }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1172,6 +1182,17 @@ class _ReporteScreenState extends State<ReporteScreen>
   }) async {
     if (_openingInvoiceDetail) return;
     _openingInvoiceDetail = true;
+    final canonica = await _resolverFilaCanonica(
+      fila,
+      mesReporte: mesReporte,
+    );
+    if (canonica == null) {
+      _openingInvoiceDetail = false;
+      _mostrarErrorNube(
+          'La factura ya no está disponible. Actualiza e inténtalo nuevamente.');
+      return;
+    }
+    fila = canonica;
     DateTime? scheduledDate;
     try {
       scheduledDate =
@@ -1464,6 +1485,16 @@ class _ReporteScreenState extends State<ReporteScreen>
     int indice, {
     String? mesReporte,
   }) async {
+    final canonica = await _resolverFilaCanonica(
+      fila,
+      mesReporte: mesReporte,
+    );
+    if (canonica == null) {
+      _mostrarErrorNube(
+          'La factura ya no está disponible. Actualiza e inténtalo nuevamente.');
+      return;
+    }
+    fila = canonica;
     final resultado = await _paymentsController.delete(
       row: fila,
       reportName: mesReporte ?? _reportes.activo.nombre,
@@ -1501,17 +1532,15 @@ class _ReporteScreenState extends State<ReporteScreen>
       }
       return;
     }
-    if (mesReporte == null) {
-      await _actualizarConsumidoresDeAbonos();
-    } else {
-      await _cargarReportes();
-      if (mounted) setState(() => _versionCobrosMensuales++);
+    await _cargarReportes();
+    await _actualizarConsumidoresDeAbonos();
+    if (mesReporte != null && mounted) {
+      setState(() => _versionCobrosMensuales++);
     }
     if (!mounted) return;
     setState(() {
       if (mesReporte == null) _asegurarFilaVacia();
     });
-    if (mesReporte == null) await _guardarProgreso();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Abono eliminado correctamente.')),
@@ -1920,17 +1949,21 @@ class _ReporteScreenState extends State<ReporteScreen>
     );
     if (confirmar != true || !mounted) return;
 
+    final canonica = await _resolverFilaCanonica(seleccionada);
+    if (canonica == null) {
+      _mostrarErrorNube(
+          'La factura ya no está disponible. Actualiza e inténtalo nuevamente.');
+      return;
+    }
+
     try {
       await _invoiceController.deleteInvoice(
         _filas,
-        seleccionada,
+        canonica,
         _reportes.activo.nombre,
       );
       if (!mounted) return;
-      setState(() {
-        _reportes.activo.filas = _filas;
-      });
-      await _guardarProgreso();
+      await _cargarReportes();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Se eliminó el reporte de $cliente.')),

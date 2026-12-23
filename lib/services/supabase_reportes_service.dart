@@ -1331,19 +1331,24 @@ class SupabaseReportesService {
       // arrive after PostgreSQL committed the mutation. Always read the
       // canonical row before classifying the operation as failed.
       final snapshot = await _leerFilaConPagos(fila, mesReporte);
-      if (_paymentMatchesAt(snapshot, paymentIndex, expectedCanonical)) {
+      if (snapshot != null &&
+          _paymentMatchesAt(snapshot, paymentIndex, expectedCanonical)) {
         return snapshot;
       }
       if (error is PostgrestException && _esConflictoAbono(error)) {
-        throw ReportPaymentConflictException(snapshot: snapshot, cause: error);
+        throw ReportPaymentConflictException(
+          snapshot: snapshot ?? fila,
+          cause: error,
+        );
       }
       Error.throwWithStackTrace(error, stackTrace);
     }
     final snapshot = await _leerFilaConPagos(fila, mesReporte);
-    if (_paymentMatchesAt(snapshot, paymentIndex, expectedCanonical)) {
+    if (snapshot != null &&
+        _paymentMatchesAt(snapshot, paymentIndex, expectedCanonical)) {
       return snapshot;
     }
-    throw ReportPaymentConflictException(snapshot: snapshot);
+    throw ReportPaymentConflictException(snapshot: snapshot ?? fila);
   }
 
   bool _paymentMatchesAt(FilaVenta row, int index, Abono expected) {
@@ -1360,16 +1365,19 @@ class SupabaseReportesService {
         text.contains('reload_and_confirm');
   }
 
-  Future<FilaVenta> _leerFilaConPagos(FilaVenta fila, String mesReporte) async {
+  Future<FilaVenta?> obtenerFilaCanonica(FilaVenta fila, String mesReporte) =>
+      _leerFilaConPagos(fila, mesReporte);
+
+  Future<FilaVenta?> _leerFilaConPagos(
+      FilaVenta fila, String mesReporte) async {
     final persisted = await _client
         .from('reportes_ventas')
         .select(
             'ref_fact,nro_fila,abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos')
         .eq('ref_fact', fila.referencia.trim())
-        .eq('nro_fila', fila.numero)
         .eq('mes_reporte', mesReporte)
         .maybeSingle();
-    if (persisted == null) return fila;
+    if (persisted == null) return null;
     final invoice = await _client
         .from('facturas_maestras')
         .select('venta,operational_status')
@@ -1427,12 +1435,19 @@ class SupabaseReportesService {
     if (referencia.isNotEmpty && date == null) {
       throw const FormatException('Fecha de factura inválida.');
     }
-    final anterior = await _client
-        .from('reportes_ventas')
-        .select('fechas_abonos')
-        .eq('nro_fila', fila.numero)
-        .eq('mes_reporte', mesReporte)
-        .maybeSingle();
+    final anterior = referencia.isNotEmpty
+        ? await _client
+            .from('reportes_ventas')
+            .select('fechas_abonos')
+            .eq('ref_fact', referencia)
+            .eq('mes_reporte', mesReporte)
+            .maybeSingle()
+        : await _client
+            .from('reportes_ventas')
+            .select('fechas_abonos')
+            .eq('nro_fila', fila.numero)
+            .eq('mes_reporte', mesReporte)
+            .maybeSingle();
     final fechasAnteriores = anterior?['fechas_abonos'] as List? ?? const [];
     await _client.rpc(
       'enterprise_save_report_row',
@@ -1443,13 +1458,21 @@ class SupabaseReportesService {
         invoiceDate: date,
       ),
     );
-    var persistida = await _client
-        .from('reportes_ventas')
-        .select(
-            'abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos')
-        .eq('nro_fila', fila.numero)
-        .eq('mes_reporte', mesReporte)
-        .single();
+    var persistida = referencia.isNotEmpty
+        ? await _client
+            .from('reportes_ventas')
+            .select(
+                'abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos')
+            .eq('ref_fact', referencia)
+            .eq('mes_reporte', mesReporte)
+            .single()
+        : await _client
+            .from('reportes_ventas')
+            .select(
+                'abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos')
+            .eq('nro_fila', fila.numero)
+            .eq('mes_reporte', mesReporte)
+            .single();
     final abonos = persistida['abonos'] as List? ?? const [];
     final proposedPayments =
         fila.abonos.where(_esAbonoCanonico).toList(growable: false);
@@ -1468,13 +1491,21 @@ class SupabaseReportesService {
       numeroFila: fila.numero,
       fechas: fechasDeseadas,
     );
-    persistida = await _client
-        .from('reportes_ventas')
-        .select(
-            'abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos')
-        .eq('nro_fila', fila.numero)
-        .eq('mes_reporte', mesReporte)
-        .single();
+    persistida = referencia.isNotEmpty
+        ? await _client
+            .from('reportes_ventas')
+            .select(
+                'abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos')
+            .eq('ref_fact', referencia)
+            .eq('mes_reporte', mesReporte)
+            .single()
+        : await _client
+            .from('reportes_ventas')
+            .select(
+                'abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos')
+            .eq('nro_fila', fila.numero)
+            .eq('mes_reporte', mesReporte)
+            .single();
     final persistedAmounts = persistida['abonos'] as List? ?? const [];
     final recibos = persistida['numeros_recibo'] as List? ?? const [];
     final comentarios = persistida['comentarios_abonos'] as List? ?? const [];
@@ -1569,7 +1600,7 @@ class SupabaseReportesService {
     if (indiceCanonico >= canonicos.length ||
         !_abonosIguales(canonicos[indiceCanonico], esperado)) {
       throw ReportPaymentConflictException(
-        snapshot: await _leerFilaConPagos(fila, mesReporte),
+        snapshot: await _leerFilaConPagos(fila, mesReporte) ?? fila,
       );
     }
 
@@ -1592,7 +1623,7 @@ class SupabaseReportesService {
     // The RPC returns void. PostgREST can still surface a transport/protocol
     // error after PostgreSQL has committed the delete, so this read is
     // mandatory on both the success and exception paths.
-    final confirmada = await _leerFilaConPagos(fila, mesReporte);
+    final confirmada = await _leerFilaConPagos(fila, mesReporte) ?? fila;
 
     final despuesCanonicos = confirmada.abonos.where(_esAbonoCanonico).toList();
     if (abonoEliminadoEnSnapshotCanonico(
