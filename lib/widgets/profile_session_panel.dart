@@ -111,6 +111,28 @@ class _ProfileSessionDialogState extends State<ProfileSessionDialog> {
           .showSnackBar(SnackBar(content: Text(result)));
   }
 
+  Future<void> _logout() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Cerrar sesión actual'),
+        content:
+            const Text('Se cerrará únicamente este perfil en el dispositivo.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Cerrar sesión')),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    Navigator.pop(context);
+    await widget.onLogout();
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = Supabase.instance.client.auth.currentUser!;
@@ -183,12 +205,7 @@ class _ProfileSessionDialogState extends State<ProfileSessionDialog> {
                   },
             child: const Text('Eliminar perfil de este dispositivo')),
         TextButton(
-            onPressed: _busy
-                ? null
-                : () async {
-                    Navigator.pop(context);
-                    await widget.onLogout();
-                  },
+            onPressed: _busy ? null : _logout,
             child: const Text('Cerrar sesión actual')),
       ],
     );
