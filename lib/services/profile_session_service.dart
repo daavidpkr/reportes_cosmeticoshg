@@ -30,14 +30,20 @@ class ProfileSessionStorage extends LocalStorage {
     }
   }
 
-  Future<void> saveSession(Session session, {required bool remember}) async {
+  Future<void> saveSession(
+    Session session, {
+    required bool remember,
+    bool makeActive = true,
+  }) async {
     await setRememberCurrent(remember);
     if (!remember) return;
     await _secure.write(
       key: _sessionKey(session.user.id),
       value: jsonEncode(session.toJson()),
     );
-    await _secure.write(key: _activeUidKey, value: session.user.id);
+    if (makeActive) {
+      await _secure.write(key: _activeUidKey, value: session.user.id);
+    }
   }
 
   Future<void> removeProfile(String uid) async {
@@ -196,7 +202,11 @@ class ProfileSessionService {
       if (profile == null || profile.organizationId.isEmpty) {
         return 'El usuario no tiene una organización autorizada.';
       }
-      await storage.saveSession(session, remember: remember);
+      await storage.saveSession(
+        session,
+        remember: remember,
+        makeActive: false,
+      );
       if (remember) await storage.saveMetadata(profile);
       return null;
     } on AuthException catch (error) {

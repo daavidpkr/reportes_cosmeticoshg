@@ -55,6 +55,7 @@ class _ProfileSessionDialogState extends State<ProfileSessionDialog> {
   bool _remember = false;
   bool _busy = false;
   List<StoredProfile> _profiles = const [];
+  StoredProfile? _active;
 
   @override
   void initState() {
@@ -65,10 +66,13 @@ class _ProfileSessionDialogState extends State<ProfileSessionDialog> {
   Future<void> _load() async {
     final remember = await _service.storage.rememberCurrent();
     final profiles = await _service.storage.profiles();
+    final user = Supabase.instance.client.auth.currentUser;
+    final active = user == null ? null : await _service.resolveProfile(user);
     if (mounted)
       setState(() {
         _remember = remember;
         _profiles = profiles;
+        _active = active;
       });
   }
 
@@ -110,7 +114,7 @@ class _ProfileSessionDialogState extends State<ProfileSessionDialog> {
   @override
   Widget build(BuildContext context) {
     final user = Supabase.instance.client.auth.currentUser!;
-    final active = _service.profileFor(user);
+    final active = _active ?? _service.profileFor(user);
     return AlertDialog(
       titlePadding: const EdgeInsets.fromLTRB(22, 20, 16, 8),
       contentPadding: const EdgeInsets.fromLTRB(22, 0, 22, 8),
