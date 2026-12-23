@@ -125,6 +125,9 @@ class DiagnosticLogEntry {
 class DiagnosticLogger {
   DiagnosticLogger._();
   static final instance = DiagnosticLogger._();
+  static const _injectedVersion = String.fromEnvironment('APP_VERSION');
+  static const _injectedBuildNumber =
+      String.fromEnvironment('APP_BUILD_NUMBER');
   static String appVersion = 'desconocida';
   static int build = 0;
   static const maxEntries = 500;
@@ -148,13 +151,28 @@ class DiagnosticLogger {
     if (_ready && packageInfoLoader == null) return;
     try {
       final info = await (packageInfoLoader ?? PackageInfo.fromPlatform)();
-      appVersion = info.version.trim().isEmpty ? 'desconocida' : info.version;
-      build = int.tryParse(info.buildNumber.trim()) ?? 0;
+      final packageVersion = info.version.trim();
+      final injectedVersion = _injectedVersion.trim();
+      appVersion = packageVersion.isNotEmpty
+          ? packageVersion
+          : injectedVersion.isNotEmpty
+              ? injectedVersion
+              : 'desconocida';
+      final packageBuild = int.tryParse(info.buildNumber.trim());
+      final injectedBuild = int.tryParse(_injectedBuildNumber.trim());
+      build = packageBuild != null && packageBuild > 0
+          ? packageBuild
+          : injectedBuild != null && injectedBuild > 0
+              ? injectedBuild
+              : 0;
     } catch (_) {
       // Metadata is diagnostic-only. Never prevent the application from
       // starting and never pretend that an old hard-coded version is current.
-      appVersion = 'desconocida';
-      build = 0;
+      appVersion = _injectedVersion.trim().isEmpty
+          ? 'desconocida'
+          : _injectedVersion.trim();
+      final injectedBuild = int.tryParse(_injectedBuildNumber.trim());
+      build = injectedBuild != null && injectedBuild > 0 ? injectedBuild : 0;
     }
     try {
       _preferences = await SharedPreferences.getInstance();

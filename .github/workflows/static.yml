@@ -59,7 +59,16 @@ jobs:
       - name: Compilar Flutter Web
         # Retira el service worker anterior para impedir que sirva un bundle
         # obsoleto. La caché privada de catálogos usa CacheStorage aparte.
-        run: flutter build web --release --base-href "/reportes_cosmeticoshg/" --pwa-strategy=none --no-wasm-dry-run
+        run: |
+          declared="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' pubspec.yaml)"
+          version="${declared%%+*}"
+          build="${declared##*+}"
+          flutter build web --release \
+            --base-href "/reportes_cosmeticoshg/" \
+            --pwa-strategy=none \
+            --no-wasm-dry-run \
+            --dart-define="APP_VERSION=${version}" \
+            --dart-define="APP_BUILD_NUMBER=${build}"
 
       - name: Versionar bundles web con el commit
         run: |
