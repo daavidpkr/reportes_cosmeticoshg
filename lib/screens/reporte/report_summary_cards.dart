@@ -205,19 +205,19 @@ class ReportMobileSummary extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(17),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [context.hg.plum, context.hg.burgundy],
+            gradient: const LinearGradient(
+              colors: [Color(0xFF482232), Color(0xFF2F1F38)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(21),
-            border: Border.all(color: context.hg.plum.withValues(alpha: .45)),
+            border: Border.all(color: const Color(0xFF5A3A50)),
           ),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(
-                  child: Text(labels[3],
+                  child: Text('Ventas del mes',
                       style: TextStyle(
                           color: Colors.white.withValues(alpha: .78),
                           fontSize: 12.5))),
@@ -244,18 +244,19 @@ class ReportMobileSummary extends StatelessWidget {
                 child: LinearProgressIndicator(
                     value: ratio,
                     minHeight: 9,
-                    backgroundColor: context.hg.warning,
-                    valueColor: AlwaysStoppedAnimation(context.hg.positive))),
+                    backgroundColor: const Color(0xFFD4AC5B),
+                    valueColor:
+                        const AlwaysStoppedAnimation(Color(0xFF72B88A)))),
             const SizedBox(height: 10),
             Row(children: [
               Expanded(
                   child: _splitValue('Cobrado · ${(ratio * 100).round()}%',
-                      monthlyValues[1], context.hg.positive)),
+                      monthlyValues[1], const Color(0xFF72B88A))),
               Expanded(
                   child: _splitValue(
                       'Por cobrar · ${((1 - ratio) * 100).round()}%',
                       monthlyValues[2],
-                      context.hg.warning,
+                      const Color(0xFFD4AC5B),
                       right: true)),
             ]),
           ]),
@@ -264,29 +265,28 @@ class ReportMobileSummary extends StatelessWidget {
         Container(
           padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
           decoration: BoxDecoration(
-              color: context.hg.panel,
-              borderRadius: BorderRadius.circular(17),
-              border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant)),
+              color: const Color(0xFF251C26),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFF493A49))),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Histórico',
+            const Text('Histórico',
                 style: TextStyle(
-                    color: context.hg.mutedText,
+                    color: Color(0xFFBBAFBA),
                     fontSize: 11,
                     fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Row(children: [
-              _historyValue(
-                  context,
-                  '\$${historicalAggregates.historicalSales.toStringAsFixed(2)}',
-                  labels[0]),
-              _historyValue(
-                  context,
-                  '\$${historicalAggregates.totalReceivable.toStringAsFixed(2)}',
-                  labels[1]),
               _historyValue(context,
-                  '${historicalAggregates.historicalNailPolish}', labels[2]),
+                  _formatMoney(historicalAggregates.historicalSales), 'Ventas'),
+              _historyValue(
+                  context,
+                  _formatMoney(historicalAggregates.totalReceivable),
+                  'Por cobrar'),
+              _historyValue(
+                  context,
+                  _formatCount(historicalAggregates.historicalNailPolish),
+                  'Esmaltes'),
             ]),
           ]),
         ),
@@ -296,6 +296,10 @@ class ReportMobileSummary extends StatelessWidget {
 
   double _money(String value) =>
       double.tryParse(value.replaceAll(RegExp(r'[^0-9.-]'), '')) ?? 0;
+  String _formatMoney(double value) =>
+      '\$${value.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},')}';
+  String _formatCount(int value) => value.toString().replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},');
   Widget _splitValue(String label, String value, Color color,
           {bool right = false}) =>
       Column(
@@ -313,10 +317,11 @@ class ReportMobileSummary extends StatelessWidget {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(value,
-            style: TextStyle(
-                color: context.hg.warning,
+            style: const TextStyle(
+                color: Color(0xFFD4AC5B),
                 fontSize: 16,
                 fontWeight: FontWeight.w700)),
-        Text(label, style: TextStyle(color: context.hg.mutedText, fontSize: 11))
+        Text(label,
+            style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 11))
       ]));
 }

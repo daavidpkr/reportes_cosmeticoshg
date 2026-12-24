@@ -318,30 +318,30 @@ class _MonthlyMobileViewState extends State<_MonthlyMobileView> {
         Text('Ventas y cartera pendiente por mes',
             style: TextStyle(color: context.hg.mutedText, fontSize: 13)),
         const SizedBox(height: 14),
+        _kpi(
+            context,
+            'Total de ventas',
+            _formatMoney(widget.resumen.totalVentas),
+            '${months.length} meses',
+            const Color(0xFFF5EFF4)),
+        const SizedBox(height: 8),
         Row(children: [
-          Expanded(
-              child: _kpi(
-                  context,
-                  'Total de ventas',
-                  _formatMoney(widget.resumen.totalVentas),
-                  '${months.length} meses',
-                  context.hg.warning)),
-          const SizedBox(width: 8),
           Expanded(
               child: _kpi(
                   context,
                   'Cobrado',
                   _formatMoney(collected.clamp(0, double.infinity).toDouble()),
                   '${(ratio * 100).round()}% de las ventas',
-                  context.hg.positive)),
+                  const Color(0xFF72B88A))),
+          const SizedBox(width: 8),
+          Expanded(
+              child: _kpi(
+                  context,
+                  'Total por cobrar',
+                  _formatMoney(widget.resumen.totalPorCobrar),
+                  '${((1 - ratio).clamp(0, 1) * 100).round()}% de las ventas',
+                  const Color(0xFFD4AC5B))),
         ]),
-        const SizedBox(height: 8),
-        _kpi(
-            context,
-            'Total por cobrar',
-            _formatMoney(widget.resumen.totalPorCobrar),
-            '${((1 - ratio).clamp(0, 1) * 100).round()}% de las ventas',
-            context.hg.warning),
         const SizedBox(height: 12),
         _chartCard(context, months),
         const SizedBox(height: 12),
@@ -355,18 +355,18 @@ class _MonthlyMobileViewState extends State<_MonthlyMobileView> {
       Container(
         padding: const EdgeInsets.fromLTRB(13, 11, 13, 12),
         decoration: BoxDecoration(
-            color: context.hg.panel,
+            color: const Color(0xFF251C26),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-                color: Theme.of(context).colorScheme.outlineVariant)),
+            border: Border.all(color: const Color(0xFF493A49))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title,
-              style: TextStyle(color: context.hg.mutedText, fontSize: 12.5)),
+              style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12.5)),
           const SizedBox(height: 3),
           Text(value,
               style: TextStyle(
                   color: color, fontSize: 22, fontWeight: FontWeight.w700)),
-          Text(sub, style: TextStyle(color: context.hg.mutedText, fontSize: 11))
+          Text(sub,
+              style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 11))
         ]),
       );
 

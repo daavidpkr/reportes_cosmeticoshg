@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/hg_theme.dart';
-
 class ReportMobileFilterControls extends StatelessWidget {
   const ReportMobileFilterControls({
     required this.search,
@@ -25,34 +23,15 @@ class ReportMobileFilterControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: context.hg.panel,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                    color: Color(0x0A3D1A4A),
-                    blurRadius: 12,
-                    offset: Offset(0, 4)),
-              ],
-            ),
-            child: search,
-          ),
+          search,
           const SizedBox(height: 12),
           status,
           const SizedBox(height: 8),
-          Row(children: [Expanded(child: seller)]),
-          const SizedBox(height: 8),
-          paymentTerm,
-          const SizedBox(height: 12),
-          monthlyReportAction,
-          const SizedBox(height: 8),
-          clearAction,
-          const SizedBox(height: 8),
-          deleteCustomerAction,
+          Row(children: [
+            Expanded(child: seller),
+            const SizedBox(width: 8),
+            Expanded(child: paymentTerm),
+          ]),
         ],
       );
 }

@@ -134,70 +134,93 @@ class ReportMobileHeader extends StatelessWidget {
   final VoidCallback onImportInvoices;
 
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Reporte de ventas',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 2),
-          Text('Facturas, abonos y saldos por cliente',
-              style: TextStyle(color: context.hg.mutedText, fontSize: 11)),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerRight,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 298),
-              child: Row(children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: activeReportId,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.calendar_month_outlined, size: 17),
-                      prefixIconConstraints: BoxConstraints(minWidth: 34),
-                      contentPadding:
-                          EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-                      isDense: true,
-                    ),
-                    items: reports
-                        .map((report) => DropdownMenuItem(
-                            value: report.id, child: Text(report.nombre)))
-                        .toList(),
-                    onChanged: onReportChanged,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Tooltip(
-                  message: showSummary ? 'Ocultar resumen' : 'Mostrar resumen',
-                  child: Switch(value: showSummary, onChanged: onToggleSummary),
-                ),
-                const SizedBox(width: 6),
-                OutlinedButton(
-                  onPressed: onCreateMonth,
-                  style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10))),
-                  child: const Tooltip(
-                      message: 'Nuevo mes',
-                      child: Icon(Icons.add_box_outlined, size: 19)),
-                ),
-                const SizedBox(width: 6),
-                OutlinedButton(
-                  onPressed: onImportInvoices,
-                  style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10))),
-                  child: const Tooltip(
-                      message: 'Subir facturas',
-                      child: Icon(Icons.upload_file, size: 19)),
-                ),
-              ]),
+  Widget build(BuildContext context) {
+    const darkCard = Color(0xFF251C26);
+    const line = Color(0xFF493A49);
+    return Row(
+      children: [
+        Expanded(
+          child: Container(
+            height: 46,
+            padding: const EdgeInsets.only(left: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF2D232E),
+              border: Border.all(color: line),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: activeReportId,
+                isExpanded: true,
+                icon: const Icon(Icons.keyboard_arrow_down,
+                    color: Color(0xFFC9A8D4)),
+                dropdownColor: darkCard,
+                style: const TextStyle(
+                    color: Color(0xFFF5EFF4),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600),
+                items: reports
+                    .map((report) => DropdownMenuItem(
+                          value: report.id,
+                          child: Row(children: [
+                            const Icon(Icons.calendar_month_outlined,
+                                size: 20, color: Color(0xFFC9A8D4)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                                child: Text(report.nombre,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis)),
+                          ]),
+                        ))
+                    .toList(),
+                onChanged: onReportChanged,
+              ),
             ),
           ),
-        ],
+        ),
+        const SizedBox(width: 8),
+        _squareButton(
+          context,
+          icon: Icons.add,
+          onPressed: onCreateMonth,
+          background: darkCard,
+          tooltip: 'Nuevo mes',
+        ),
+        const SizedBox(width: 8),
+        _squareButton(
+          context,
+          icon: Icons.file_upload_outlined,
+          onPressed: onImportInvoices,
+          background: const Color(0xFFA84D70),
+          foreground: Colors.white,
+          tooltip: 'Subir facturas',
+        ),
+      ],
+    );
+  }
+
+  Widget _squareButton(
+    BuildContext context, {
+    required IconData icon,
+    required VoidCallback onPressed,
+    required Color background,
+    required String tooltip,
+    Color foreground = const Color(0xFFC9A8D4),
+  }) =>
+      SizedBox(
+        width: 46,
+        height: 46,
+        child: IconButton(
+          tooltip: tooltip,
+          onPressed: onPressed,
+          style: IconButton.styleFrom(
+            backgroundColor: background,
+            foregroundColor: foreground,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            side: const BorderSide(color: Color(0xFF493A49)),
+          ),
+          icon: Icon(icon, size: 20),
+        ),
       );
 }

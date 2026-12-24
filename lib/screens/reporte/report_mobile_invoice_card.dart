@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/hg_theme.dart';
 import 'report_invoice_table.dart';
+
+const _mobileCard = Color(0xFF251C26);
+const _mobileText = Color(0xFFF5EFF4);
+const _mobileMuted = Color(0xFFCDC2CC);
 
 @immutable
 class ReportMobileInvoiceCardData {
@@ -11,6 +14,7 @@ class ReportMobileInvoiceCardData {
     required this.reference,
     required this.invoiceNumber,
     required this.balance,
+    this.sale = 0,
     required this.cancelled,
     required this.paid,
     required this.partialPayment,
@@ -28,6 +32,7 @@ class ReportMobileInvoiceCardData {
   final String reference;
   final String invoiceNumber;
   final double balance;
+  final double sale;
   final bool cancelled;
   final bool paid;
   final bool partialPayment;
@@ -52,26 +57,6 @@ class ReportMobileInvoiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final statusColor = data.cancelled
-        ? context.hg.danger
-        : data.paid
-            ? context.hg.positive
-            : data.partialPayment
-                ? context.hg.warning
-                : null;
-    final statusBorderColor = data.cancelled
-        ? const Color(0xFFFF1744)
-        : data.paid
-            ? const Color(0xFF00E676)
-            : data.partialPayment
-                ? brightness == Brightness.dark
-                    ? const Color(0xFFFFFF00)
-                    : const Color(0xFFFFC400)
-                : Theme.of(context).colorScheme.outlineVariant;
-    final sellerValues = data.sellers.map((seller) => seller.value).toSet();
-    final selectedSeller =
-        sellerValues.contains(data.seller) ? data.seller : null;
     final status = data.cancelled
         ? 'Anulada'
         : data.paid
@@ -79,225 +64,182 @@ class ReportMobileInvoiceCard extends StatelessWidget {
             : data.partialPayment
                 ? 'Abono'
                 : (data.statusLabel ?? 'Pendiente');
+    final overdue = status == 'Atrasada' || status == 'Vencida';
+    final color = data.cancelled
+        ? const Color(0xFFFF1744)
+        : data.paid
+            ? const Color(0xFF00E676)
+            : data.partialPayment
+                ? const Color(0xFFFFFF00)
+                : overdue
+                    ? const Color(0xFF00B7FF)
+                    : const Color(0xFF493A49);
+    final background = data.cancelled
+        ? const Color(0xFF4B2632)
+        : data.paid
+            ? const Color(0xFF2F3F34)
+            : data.partialPayment
+                ? const Color(0xFF433722)
+                : overdue
+                    ? const Color(0xFF173142)
+                    : _mobileCard;
+    final selectedSeller = data.cancelled ? '' : data.seller;
     return Container(
       decoration: BoxDecoration(
-        color: statusColor?.withValues(
-              alpha: brightness == Brightness.dark ? .28 : .24,
-            ) ??
-            context.hg.panel,
-        borderRadius: BorderRadius.circular(14),
+        color: background,
         border: Border.all(
-          color: statusBorderColor,
-          width: statusColor == null ? 1 : 1.4,
-        ),
+            color: color,
+            width: data.cancelled || data.paid || data.partialPayment || overdue
+                ? 1.4
+                : 1),
+        borderRadius: BorderRadius.circular(16),
       ),
-      child: Column(
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: onOpenDetail,
-            child: Padding(
-              padding: const EdgeInsets.all(13),
-              child: Row(
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 26,
-                        height: 26,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color:
-                              Theme.of(context).colorScheme.secondaryContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '${data.number}',
-                          style: TextStyle(
-                            color: context.hg.plum,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                    ],
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpenDetail,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    color: const Color(0xFF3A293E),
+                    borderRadius: BorderRadius.circular(8)),
+                child: Text('${data.number}',
+                    style: const TextStyle(
+                        color: Color(0xFFC9A8D4),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      data.customerName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: _mobileText,
+                          fontSize: 13.5,
+                          height: 1.3,
+                          fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 5,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                              color: color,
+                              borderRadius: BorderRadius.circular(99)),
+                          child: Text(status,
+                              style: const TextStyle(
+                                  color: Color(0xFF171217),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                        if (data.cancelled)
+                          const Text('Vendedor: ANULADA',
+                              style: TextStyle(
+                                  color: _mobileMuted, fontSize: 11.5))
+                        else if (data.onSellerChanged != null)
+                          _sellerDropdown(context, selectedSeller)
+                        else if (data.sellerDisplay?.isNotEmpty == true)
+                          Text(data.sellerDisplay!,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: _mobileMuted, fontSize: 11.5)),
                         Text(
-                          data.customerName,
+                          'Ref. ${visibleTableReference(data.reference)} · Esmaltes: ${data.nailPolish}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 9, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: statusColor ?? context.hg.mutedText,
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                              child: Text(status,
-                                  style: const TextStyle(
-                                      color: Colors.black87,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700)),
-                            ),
-                            if (data.sellerDisplay?.isNotEmpty == true)
-                              Tooltip(
-                                message:
-                                    data.sellerTooltip ?? data.sellerDisplay!,
-                                child: Text(data.sellerDisplay!,
-                                    style: TextStyle(
-                                        color: context.hg.mutedText,
-                                        fontSize: 11.5)),
-                              ),
-                            if (data.nailPolish.isNotEmpty)
-                              Text('Esmaltes: ${data.nailPolish}',
-                                  style: TextStyle(
-                                      color: context.hg.mutedText,
-                                      fontSize: 11.5)),
-                          ],
-                        ),
-                        if (data.onSellerChanged != null) ...[
-                          const SizedBox(height: 6),
-                          if (data.onSellerChanged != null)
-                            DropdownButton<String>(
-                              value: selectedSeller,
-                              isDense: true,
-                              isExpanded: true,
-                              underline: const SizedBox.shrink(),
-                              selectedItemBuilder: (_) => [
-                                DropdownMenuItem<String>(
-                                  value: data.cancelled ? '' : 'ANULADA',
-                                  child: const Text('Vendedor: ANULADA'),
-                                ),
-                                ...data.sellers.map(
-                                  (seller) => DropdownMenuItem<String>(
-                                    value: seller.value,
-                                    child: Tooltip(
-                                      message: 'Vendedor: ${seller.label}',
-                                      child: Text(
-                                        'Vendedor: ${seller.selectedLabel}',
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              items: [
-                                DropdownMenuItem<String>(
-                                  value: data.cancelled ? '' : 'ANULADA',
-                                  child: const Text('Vendedor: ANULADA'),
-                                ),
-                                ...data.sellers
-                                    .map((seller) => DropdownMenuItem<String>(
-                                          value: seller.value,
-                                          child:
-                                              Text('Vendedor: ${seller.label}'),
-                                        )),
-                              ],
-                              onChanged: (value) =>
-                                  data.onSellerChanged!(value ?? ''),
-                            )
-                          else
-                            Tooltip(
-                              message: data.sellerTooltip ??
-                                  data.sellerDisplay ??
-                                  data.seller,
-                              child: Text(
-                                'Vendedor: ${data.sellerDisplay ?? data.seller}',
-                                style: TextStyle(
-                                    color: context.hg.mutedText, fontSize: 11),
-                              ),
-                            ),
-                        ],
-                        const SizedBox(height: 1),
-                        Semantics(
-                          button: true,
-                          label: 'Abrir detalle de factura',
-                          child: InkWell(
-                            key: ValueKey(
-                              'mobile-invoice-reference-${data.number}',
-                            ),
-                            borderRadius: BorderRadius.circular(6),
-                            onTap: onOpenDetail,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 40),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  [
-                                    if (data.reference.isNotEmpty)
-                                      'Ref. ${visibleTableReference(data.reference)}',
-                                    if (data.invoiceNumber.isNotEmpty)
-                                      data.invoiceNumber,
-                                  ].join(' · '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: context.hg.mutedText,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                              color: _mobileMuted, fontSize: 11.5),
                         ),
                       ],
                     ),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            data.cancelled
-                                ? 'ANULADA'
-                                : '\$${data.balance.toStringAsFixed(2)}',
-                            style: TextStyle(
-                              color: context.hg.burgundy,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Text(
-                            'saldo',
-                            style: TextStyle(
-                              color: context.hg.mutedText,
-                              fontSize: 10.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(width: 6),
-                      Icon(
-                        Icons.chevron_right,
-                        size: 22,
-                        color: context.hg.mutedText,
-                      ),
-                    ],
-                  ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(data.cancelled ? 'ANULADA' : _money(data.balance),
+                      style: const TextStyle(
+                          color: _mobileText,
+                          fontSize: 20,
+                          height: 1.1,
+                          fontWeight: FontWeight.w700)),
+                  const Text('saldo',
+                      style: TextStyle(color: _mobileMuted, fontSize: 11)),
+                  Text('de ${data.cancelled ? '—' : _money(data.sale)}',
+                      style:
+                          const TextStyle(color: _mobileMuted, fontSize: 11)),
                 ],
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
+
+  Widget _sellerDropdown(BuildContext context, String selected) {
+    final values = data.sellers.map((seller) => seller.value).toSet();
+    final value = values.contains(selected) ? selected : null;
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 105),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: .25),
+          borderRadius: BorderRadius.circular(99)),
+      child: DropdownButton<String>(
+        value: value,
+        isDense: true,
+        isExpanded: true,
+        underline: const SizedBox.shrink(),
+        icon: const Icon(Icons.keyboard_arrow_down,
+            size: 14, color: _mobileMuted),
+        dropdownColor: _mobileCard,
+        style: const TextStyle(color: _mobileText, fontSize: 11.5),
+        hint: Text(data.sellerDisplay ?? 'Vendedor',
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: _mobileMuted, fontSize: 11.5)),
+        selectedItemBuilder: (_) => [
+          const Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Vendedor: ANULADA',
+                  maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ...data.sellers.map((seller) => Align(
+              alignment: Alignment.centerLeft,
+              child: Text(seller.selectedLabel,
+                  maxLines: 1, overflow: TextOverflow.ellipsis))),
+        ],
+        items: [
+          const DropdownMenuItem<String>(
+              value: 'ANULADA', child: Text('Vendedor: ANULADA')),
+          ...data.sellers.map((seller) => DropdownMenuItem<String>(
+                value: seller.value,
+                child:
+                    Text(seller.selectedLabel, overflow: TextOverflow.ellipsis),
+              )),
+        ],
+        onChanged: (value) => data.onSellerChanged?.call(value ?? ''),
+      ),
+    );
+  }
+
+  String _money(double value) =>
+      '\$${value.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},')}';
 }

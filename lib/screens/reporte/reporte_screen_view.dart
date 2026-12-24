@@ -173,12 +173,14 @@ extension _ReporteScreenView on _ReporteScreenState {
           isExpanded: true,
           initialValue: _filtroPlazo,
           decoration: InputDecoration(
-            labelText: 'Días de pago',
             isDense: compact,
-            border: const OutlineInputBorder(),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(11)),
           ),
           items: [
-            const DropdownMenuItem(value: '', child: Text('Todos')),
+            const DropdownMenuItem(
+                value: '', child: Text('Días de pago: todos', maxLines: 1)),
             const DropdownMenuItem(
                 value: 'sin_establecer', child: Text('Sin establecer')),
             ..._plazosDisponibles.map((days) => DropdownMenuItem(
@@ -481,6 +483,7 @@ extension _ReporteScreenView on _ReporteScreenState {
         reference: fila.referencia,
         invoiceNumber: fila.numeroFactura,
         balance: fila.saldo,
+        sale: fila.venta,
         cancelled: fila.anulada,
         paid: fila.pagada,
         partialPayment: fila.abonoParcial,
@@ -513,6 +516,54 @@ extension _ReporteScreenView on _ReporteScreenState {
       itemBuilder: (context, fila) => _tarjetaFilaMovil(fila),
     );
   }
+
+  Widget _filaAccionesMovil() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+        child: Row(
+          children: [
+            const Text('Clientes',
+                style: TextStyle(
+                    color: Color(0xFFC9A8D4),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600)),
+            const SizedBox(width: 6),
+            Text('${_filasVisibles.length} registros',
+                style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
+            const Spacer(),
+            _accionCompactaMovil(
+                Icons.bar_chart_outlined, 'Reporte', _guardarResumenMensual),
+            const SizedBox(width: 6),
+            _accionCompactaMovil(Icons.download_outlined, 'PDF', _guardar),
+            const SizedBox(width: 2),
+            IconButton(
+              tooltip: 'Eliminar cliente',
+              onPressed: _eliminarReporteCliente,
+              icon: const Icon(Icons.delete_outline, size: 18),
+              color: const Color(0xFFC9A8D4),
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ),
+      );
+
+  Widget _accionCompactaMovil(
+          IconData icon, String label, VoidCallback onPressed) =>
+      TextButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 16),
+        label: Text(label),
+        style: TextButton.styleFrom(
+          foregroundColor: const Color(0xFFC9A8D4),
+          backgroundColor: const Color(0xFF3A293E),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+          textStyle:
+              const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+        ),
+      );
 
   Widget _filtroEstadoMovil() {
     const options = [
@@ -557,12 +608,14 @@ extension _ReporteScreenView on _ReporteScreenState {
         isExpanded: true,
         initialValue: _filtroVendedor,
         decoration: InputDecoration(
-          labelText: 'Vendedor',
           isDense: true,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(999)),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(11)),
         ),
         items: [
-          const DropdownMenuItem(value: '', child: Text('Todos')),
+          const DropdownMenuItem(
+              value: '', child: Text('Vendedor: todos', maxLines: 1)),
           ..._vendedores.vendedores.map(
             (v) => DropdownMenuItem(
               value: v.codigo,
@@ -598,12 +651,18 @@ extension _ReporteScreenView on _ReporteScreenState {
                   icon: const Icon(Icons.close_rounded, size: 18),
                 ),
           filled: true,
-          fillColor: context.hg.input,
+          fillColor: const Color(0xFF2D232E),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 14),
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
+          border: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(14)),
+              borderSide: BorderSide(color: Color(0xFF493A49))),
+          enabledBorder: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(14)),
+              borderSide: BorderSide(color: Color(0xFF493A49))),
+          focusedBorder: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(14)),
+              borderSide: BorderSide(color: Color(0xFFC9A8D4))),
         ),
       );
 
@@ -670,27 +729,7 @@ extension _ReporteScreenView on _ReporteScreenState {
         onLogout: () => widget.onCerrarSesion?.call(),
         onProfileSwitch: widget.onPerfilCambiar ?? (_) async => false,
         onProfileLogout: widget.onPerfilCerrar ?? () async {},
-        floatingActionButton: _vistaCobrosMensuales ||
-                _vistaEstadisticas ||
-                _vistaVendedores ||
-                _vistaClientes ||
-                _vistaBusquedaGeneral ||
-                _vistaCalendario ||
-                _vistaCargaFacturas ||
-                _vistaCatalogos ||
-                _vistaDiagnostico
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: _guardar,
-                backgroundColor: context.hg.burgundy,
-                foregroundColor: Colors.white,
-                elevation: 5,
-                icon: const Icon(Icons.download, size: 19),
-                label: const Text(
-                  'PDF',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
+        floatingActionButton: null,
         showBackButton: !isPrimaryReportDestination(_destination),
         collectionsActive: _vistaCobrosMensuales,
         catalogsActive: _vistaCatalogos,
@@ -765,7 +804,8 @@ extension _ReporteScreenView on _ReporteScreenState {
                                                       status:
                                                           _filtroEstadoMovil(),
                                                       paymentTerm:
-                                                          _filtroPlazoWidget(),
+                                                          _filtroPlazoWidget(
+                                                              compact: true),
                                                       monthlyReportAction: Row(
                                                         children: [
                                                           Expanded(
@@ -837,30 +877,7 @@ extension _ReporteScreenView on _ReporteScreenState {
                                                         ),
                                                       ),
                                                     ),
-                                                    const SizedBox(height: 16),
-                                                    Row(
-                                                      children: [
-                                                        Text(
-                                                          'Clientes',
-                                                          style: TextStyle(
-                                                            color:
-                                                                context.hg.plum,
-                                                            fontSize: 13,
-                                                            fontWeight:
-                                                                FontWeight.w700,
-                                                          ),
-                                                        ),
-                                                        const Spacer(),
-                                                        Text(
-                                                          '${_filasVisibles.length} registros',
-                                                          style: TextStyle(
-                                                            color: context
-                                                                .hg.mutedText,
-                                                            fontSize: 11,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
+                                                    _filaAccionesMovil(),
                                                     if (_descripcionFiltro
                                                         .isNotEmpty) ...[
                                                       const SizedBox(height: 4),
@@ -877,11 +894,6 @@ extension _ReporteScreenView on _ReporteScreenState {
                                                 ),
                                               ),
                                               _listaMovil(),
-                                              ReportMobileDeleteFooter(
-                                                onDelete: _reiniciar,
-                                                backgroundColor:
-                                                    context.hg.danger,
-                                              ),
                                             ],
                                           ),
                                         );

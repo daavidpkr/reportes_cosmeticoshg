@@ -288,128 +288,174 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
     );
   }
 
-  Widget _detail(String label, String value, {bool emphasized = false}) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(
-            width: 116,
-            child: Text(label,
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-          ),
-          Expanded(
-            child: Text(value.isEmpty ? '—' : value,
-                style: emphasized
-                    ? const TextStyle(fontWeight: FontWeight.bold)
-                    : null),
-          ),
-        ]),
-      );
-
-  Widget _mobileCustomerDetail(
-      GlobalInvoiceRow invoice, String label, String value) {
-    final enabled = invoice.row.customerId?.trim().isNotEmpty == true &&
-        widget.onOpenCustomerProfile != null;
-    return Semantics(
-      button: enabled,
-      label: enabled ? 'Abrir perfil por $label: $value' : '$label: $value',
-      child: Tooltip(
-        message: enabled ? 'Abrir perfil del cliente' : value,
-        child: InkWell(
-          onTap: enabled ? () => widget.onOpenCustomerProfile!(invoice) : null,
-          borderRadius: BorderRadius.circular(8),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: _detail(label, value),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _mobileCard(BuildContext context, GlobalInvoiceRow invoice) {
     final row = invoice.row;
     final semanticStatus =
         invoiceStatus(row, scheduledDate: invoice.paymentDate);
     final status = invoiceDisplayStatus(row, semanticStatus).toUpperCase();
-    final statusColor = invoiceStatusForeground(context, semanticStatus);
-    final brightness = Theme.of(context).brightness;
-    final cardColor = semanticStatus == InvoiceStatus.pending
-        ? context.hg.panel
-        : invoiceStatusBackground(context, semanticStatus);
-    final borderColor = invoiceStatusBorder(brightness, semanticStatus);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final statusColor = switch (semanticStatus) {
+      InvoiceStatus.paid => const Color(0xFF00E676),
+      InvoiceStatus.partial =>
+        isDark ? const Color(0xFFFFFF00) : const Color(0xFFFFC400),
+      InvoiceStatus.overdue => const Color(0xFF00B7FF),
+      InvoiceStatus.cancelled => const Color(0xFFFF1744),
+      InvoiceStatus.pending => const Color(0xFF81747F),
+    };
+    final cardColor = switch (semanticStatus) {
+      InvoiceStatus.paid => const Color(0xFF2F3F34),
+      InvoiceStatus.partial =>
+        (isDark ? HgThemeColors.dark.warning : HgThemeColors.light.warning)
+            .withValues(alpha: isDark ? .28 : .24),
+      InvoiceStatus.overdue => const Color(0xFF173142),
+      InvoiceStatus.cancelled => const Color(0xFF4B2632),
+      InvoiceStatus.pending => const Color(0xFF251C26),
+    };
     return Card(
       key: ValueKey(
           'global-card-${invoice.reportMonth}-${row.numero}-${row.referencia}'),
       margin: const EdgeInsets.only(bottom: 9),
       color: cardColor,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: borderColor, width: 1.4),
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: statusColor, width: 1.4),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    color: const Color(0xFF3A293E),
+                    borderRadius: BorderRadius.circular(8)),
+                child: Text('${row.numero}',
+                    style: const TextStyle(
+                        color: Color(0xFFC9A8D4),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700))),
+            const SizedBox(width: 9),
+            Expanded(
+                child: InkWell(
+              onTap: widget.onOpenDetail == null
+                  ? null
+                  : () => widget.onOpenDetail!(invoice),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(row.cliente,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Color(0xFFF5EFF4),
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700)),
+                    if (row.nombreComercial.trim().isNotEmpty)
+                      Text(row.nombreComercial,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Color(0xFFCDC2CC), fontSize: 11.5)),
+                  ]),
+            )),
+            const SizedBox(width: 8),
+            Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                    color: statusColor,
+                    borderRadius: BorderRadius.circular(99)),
+                child: Text(status,
+                    style: const TextStyle(
+                        color: Color(0xFF171217),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700))),
+          ]),
+          const SizedBox(height: 10),
+          Wrap(spacing: 12, runSpacing: 7, children: [
+            _searchField('Factura', row.numeroFactura),
+            _searchField(
+              'Referencia',
+              'Ref. ${visibleTableReference(row.referencia)}',
+              onTap: widget.onOpenDetail == null
+                  ? null
+                  : () => widget.onOpenDetail!(invoice),
+            ),
+            _searchField('Fecha', row.fecha),
+            _searchField('Vendedor', row.vendedorVisible),
+            _searchField('Esmaltes', row.esmalteVisible),
+          ]),
+          const Divider(height: 18, color: Color(0x33493A49)),
+          Row(children: [
+            _searchMoney('Venta', row.anulada ? 'ANULADA' : _money(row.venta)),
+            _searchMoney('Total abonado',
+                row.anulada ? 'ANULADA' : _money(row.totalAbonos)),
+            _searchMoney('Saldo', row.anulada ? 'ANULADA' : _money(row.saldo),
+                emphasized: true),
+          ]),
+          const SizedBox(height: 8),
           Row(children: [
             Expanded(
-              child: InkWell(
-                onTap: widget.onOpenDetail == null
-                    ? null
-                    : () => widget.onOpenDetail!(invoice),
-                child: Text('Ref. ${visibleTableReference(row.referencia)}',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold)),
-              ),
-            ),
-            Chip(
-              visualDensity: VisualDensity.compact,
-              label: Text(status),
-              side: BorderSide(color: statusColor),
-            ),
+                child: Text(
+                    row.abonos.isEmpty
+                        ? 'Sin abonos todavía'
+                        : row.abonos
+                            .asMap()
+                            .entries
+                            .map((entry) =>
+                                'Abono ${entry.key + 1} · ${_money(entry.value.valor)}')
+                            .join('  '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: Color(0xFFCDC2CC), fontSize: 11))),
+            _paymentButton(invoice, 0, .82),
+            const SizedBox(width: 4),
+            _paymentButton(invoice, 1, .82),
+            const SizedBox(width: 4),
+            _additionalButton(invoice, scale: .82),
           ]),
-          Text('${invoice.reportMonth} · Fila ${row.numero}',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: context.hg.mutedText)),
-          const Divider(height: 18),
-          _mobileCustomerDetail(invoice, 'Cliente', row.cliente),
-          _mobileCustomerDetail(
-              invoice, 'Nombre comercial', row.nombreComercial),
-          _detail('Fecha', row.fecha),
-          _detail('Nro. factura', row.numeroFactura),
-          _detail('Vendedor', row.vendedorVisible),
-          _detail('Esmaltes', row.esmalteVisible),
-          _detail('Venta',
-              row.anulada ? 'ANULADA' : '\$${row.venta.toStringAsFixed(2)}'),
-          const SizedBox(height: 4),
-          Text('Abonos', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _paymentButton(invoice, 0, 1),
-              _paymentButton(invoice, 1, 1),
-              _additionalButton(invoice),
-            ],
-          ),
-          const Divider(height: 24),
-          _detail(
-              'Total abonado',
-              row.anulada
-                  ? 'ANULADA'
-                  : '\$${row.totalAbonos.toStringAsFixed(2)}'),
-          _detail('Saldo',
-              row.anulada ? 'ANULADA' : '\$${row.saldo.toStringAsFixed(2)}',
-              emphasized: true),
         ]),
       ),
     );
   }
+
+  Widget _searchField(String label, String value, {VoidCallback? onTap}) {
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 10.5)),
+        Text(value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Color(0xFFF5EFF4), fontSize: 12)),
+      ],
+    );
+    return SizedBox(
+      width: 145,
+      child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+    );
+  }
+
+  Widget _searchMoney(String label, String value, {bool emphasized = false}) =>
+      Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label,
+            style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 10.5)),
+        Text(value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                color: const Color(0xFFF5EFF4),
+                fontSize: emphasized ? 16 : 13,
+                fontWeight: FontWeight.w700)),
+      ]));
+
+  String _money(double value) =>
+      '\$${value.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},')}';
 
   Widget? get _footer => _hasMore || _error != null
       ? Padding(
@@ -462,7 +508,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
           final layout = ReportResponsiveLayout.forWidth(constraints.maxWidth);
           final geometry = layout.table;
           return Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Búsqueda general',
@@ -476,8 +522,12 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
                 controller: _controller,
                 onChanged: _onChanged,
                 decoration: InputDecoration(
-                  hintText: 'Buscar uno o varios términos separados por comas',
-                  prefixIcon: const Icon(Icons.search),
+                  hintText: 'Factura, cliente o nombre comercial',
+                  prefixIcon: const Icon(Icons.search, size: 21),
+                  hintStyle:
+                      const TextStyle(color: Color(0xFFBBAFBA), fontSize: 14),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   filled: true,
                   fillColor: context.hg.input,
                   border: OutlineInputBorder(
