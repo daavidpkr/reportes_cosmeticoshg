@@ -98,6 +98,8 @@ class PaymentCalendarView extends StatefulWidget {
 class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
+  final ScrollController _calendarScrollController = ScrollController();
+  final GlobalKey _detailKey = GlobalKey();
   Timer? _searchDebounce;
   int _searchGeneration = 0;
   List<_CalendarSearchHit> _searchResults = const [];
@@ -132,6 +134,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     controller.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
+    _calendarScrollController.dispose();
     _searchDebounce?.cancel();
     super.dispose();
   }
@@ -143,7 +146,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   Widget _calendarGrid(bool mobile) {
     return CalendarGrid(
       month: controller.visibleMonth,
-      grouped: _visibleGrouped(),
+      grouped: controller.grouped,
       selected: controller.selectedDay,
       onSelect: _select,
       onAdd: _scheduleOnDay,
@@ -531,36 +534,52 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
           padding: const EdgeInsets.all(16),
           child: LayoutBuilder(builder: (context, constraints) {
             final mobile = constraints.maxWidth < 760;
-            final detail = _detailPanel(context);
+            if (mobile) {
+              return RefreshIndicator(
+                onRefresh: () => controller.load(refresh: true),
+                child: SingleChildScrollView(
+                  controller: _calendarScrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Column(children: [
+                    _calendarHead(context, true),
+                    const SizedBox(height: 12),
+                    if (controller.loading)
+                      const SizedBox(
+                        height: 300,
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (controller.error != null)
+                      SizedBox(height: 300, child: _errorState())
+                    else ...[
+                      _calendarGrid(true),
+                      const SizedBox(height: 14),
+                      _detailPanel(context, mobile: true),
+                    ],
+                  ]),
+                ),
+              );
+            }
             return Column(children: [
-              _calendarHead(context, mobile),
+              _calendarHead(context, false),
               const SizedBox(height: 12),
               Expanded(
                 child: controller.loading
                     ? const Center(child: CircularProgressIndicator())
                     : controller.error != null
                         ? _errorState()
-                        : mobile
-                            ? RefreshIndicator(
-                                onRefresh: () => controller.load(refresh: true),
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: _calendarGrid(false)),
+                              const SizedBox(width: 16),
+                              SizedBox(
+                                width: 390,
                                 child: SingleChildScrollView(
-                                  physics:
-                                      const AlwaysScrollableScrollPhysics(),
-                                  child: Column(children: [
-                                    _calendarGrid(true),
-                                    const SizedBox(height: 14),
-                                    SizedBox(height: 560, child: detail),
-                                  ]),
+                                  child: _detailPanel(context, mobile: false),
                                 ),
-                              )
-                            : Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Expanded(child: _calendarGrid(false)),
-                                  const SizedBox(width: 16),
-                                  SizedBox(width: 390, child: detail),
-                                ],
                               ),
+                            ],
+                          ),
               ),
             ]);
           })));
@@ -683,29 +702,21 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     if (!mounted) return;
     controller.select(hit.entry.reminderDate);
     setState(() => _highlightedHit = hit);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _detailKey.currentContext;
+      if (!mounted || target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.08,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOut,
+      );
+    });
     Future<void>.delayed(const Duration(seconds: 5), () {
       if (mounted && identical(_highlightedHit, hit)) {
         setState(() => _highlightedHit = null);
       }
     });
-  }
-
-  Map<DateTime, List<PaymentCalendarEntry>> _visibleGrouped() {
-    final result = <DateTime, List<PaymentCalendarEntry>>{};
-    for (final entry in controller.entries) {
-      result.putIfAbsent(dateOnly(entry.reminderDate), () => []).add(entry);
-    }
-    final historical = _highlightedHit?.entry;
-    if (historical != null &&
-        historical.reminderDate.year == controller.visibleMonth.year &&
-        historical.reminderDate.month == controller.visibleMonth.month &&
-        !result.values.any((items) =>
-            items.any((item) => item.facturaId == historical.facturaId))) {
-      result
-          .putIfAbsent(dateOnly(historical.reminderDate), () => [])
-          .add(historical);
-    }
-    return result;
   }
 
   void _scheduleGlobalSearch(String query) {
@@ -728,7 +739,10 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
         for (final row in rows) {
           final scheduled = row.paymentDate;
           final reference = row.row.referencia.trim();
-          if (scheduled == null || reference.isEmpty || row.row.anulada) {
+          if (scheduled == null ||
+              reference.isEmpty ||
+              row.row.anulada ||
+              row.row.saldo <= .005) {
             continue;
           }
           if (!seen.add(reference)) continue;
@@ -743,14 +757,16 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     });
   }
 
-  Widget _detailPanel(BuildContext context) {
+  Widget _detailPanel(BuildContext context, {required bool mobile}) {
     final day = controller.selectedDay ?? dateOnly(fechaActualEcuador());
     final entries =
-        _visibleGrouped()[dateOnly(day)] ?? const <PaymentCalendarEntry>[];
+        controller.grouped[dateOnly(day)] ?? const <PaymentCalendarEntry>[];
     final pending = entries.where((e) => e.balance > .005).toList();
     final total = pending.fold<double>(0, (sum, e) => sum + e.balance);
     return Card(
+      key: _detailKey,
       clipBehavior: Clip.antiAlias,
+      margin: mobile ? EdgeInsets.zero : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: const EdgeInsets.all(16),
@@ -766,37 +782,37 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
           ]),
         ),
         const Divider(height: 1),
-        Expanded(
-          child: entries.isEmpty
-              ? const Center(child: Text('No hay facturas para este día.'))
-              : ListView.separated(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: entries.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) => PendingInvoiceCard(
-                    key: ValueKey('calendar-card-${entries[i].facturaId}'),
-                    entry: entries[i],
-                    highlighted: _highlightedHit?.entry.facturaId ==
-                        entries[i].facturaId,
-                    onEdit: entries[i].balance > .005
-                        ? () => _edit(entries[i])
-                        : null,
-                    onHistory: () => _history(entries[i], day),
-                    onOpenDetail: () => _openInvoiceDetail(entries[i]),
-                    onPayment: entries[i].balance > .005
-                        ? () => _payment(entries[i])
-                        : null,
-                    onPaid: entries[i].balance > .005
-                        ? () => _paid(entries[i])
-                        : null,
-                  ),
-                ),
-        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: FilledButton(
-            onPressed: _canSchedule(day) ? () => _addInvoiceToDay(day) : null,
-            child: const Text('+ Añadir factura'),
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < entries.length; i++) ...[
+                if (i > 0) const SizedBox(height: 8),
+                PendingInvoiceCard(
+                  key: ValueKey('calendar-card-${entries[i].facturaId}'),
+                  entry: entries[i],
+                  highlighted:
+                      _highlightedHit?.entry.facturaId == entries[i].facturaId,
+                  onEdit: () => _edit(entries[i]),
+                  onHistory: () => _history(entries[i], day),
+                  onOpenDetail: () => _openInvoiceDetail(entries[i]),
+                  onPayment: () => _payment(entries[i]),
+                  onPaid: () => _paid(entries[i]),
+                ),
+              ],
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed:
+                    _canSchedule(day) ? () => _addInvoiceToDay(day) : null,
+                child: const Text('+ Añadir factura'),
+              ),
+              if (entries.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 10),
+                  child: Text('No hay facturas para este día.'),
+                ),
+            ],
           ),
         ),
       ]),
@@ -818,7 +834,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
 }
 
 class _CalendarSearchHit {
-  const _CalendarSearchHit({required this.entry, required this.reportMonth});
+  const _CalendarSearchHit({required this.entry});
 
   factory _CalendarSearchHit.fromGlobalRow(
       GlobalInvoiceRow row, DateTime scheduled) {
@@ -834,10 +850,8 @@ class _CalendarSearchHit {
         reminderDate: scheduled,
         balance: row.row.saldo.clamp(0, double.infinity).toDouble(),
       ),
-      reportMonth: row.reportMonth,
     );
   }
 
   final PaymentCalendarEntry entry;
-  final String reportMonth;
 }
