@@ -107,6 +107,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   String? _searchError;
   Future<List<_CalendarSearchHit>>? _activeSearch;
   String _activeSearchQuery = '';
+  bool _searchDropdownOpen = false;
   _CalendarSearchHit? _highlightedHit;
   final Map<String, GlobalKey> _invoiceKeys = {};
   late final CustomerTermsDataSource _customerTerms =
@@ -636,7 +637,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
         ),
       ]),
       const SizedBox(height: 8),
-      Stack(children: [
+      Stack(clipBehavior: Clip.none, children: [
         TextField(
           controller: _searchController,
           focusNode: _searchFocus,
@@ -664,7 +665,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
               hintText: 'Buscar factura o cliente',
               isDense: true),
         ),
-        if (_searchFocus.hasFocus && query.length >= 2)
+        if (_searchDropdownOpen && query.length >= 2)
           Positioned(
             top: 48,
             left: 0,
@@ -746,6 +747,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     _searchResults = const [];
     _searchError = null;
     _searchLoading = false;
+    _searchDropdownOpen = false;
     _activeSearch = null;
     _activeSearchQuery = '';
     _searchGeneration++;
@@ -795,12 +797,14 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     if (trimmed.length < 2) {
       _activeSearch = null;
       _activeSearchQuery = '';
+      _searchDropdownOpen = false;
       setState(() {
         _searchResults = const [];
         _searchLoading = false;
       });
       return;
     }
+    _searchDropdownOpen = true;
     setState(() => _searchLoading = true);
     _searchDebounce = Timer(const Duration(milliseconds: 300), () {
       _runGlobalSearch(trimmed, generation: generation);
@@ -826,6 +830,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     _searchResults = const [];
     _searchError = null;
     _searchLoading = false;
+    _searchDropdownOpen = false;
     _searchFocus.unfocus();
     setState(() {});
   }
@@ -866,7 +871,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
 
   Future<List<_CalendarSearchHit>> _fetchGlobalSearch(String query) async {
     final rows = await SupabaseReportesService()
-        .buscarFilasGlobales(query, offset: 0, limit: 50);
+        .buscarFilasCalendario(query, offset: 0, limit: 50);
     final hits = <_CalendarSearchHit>[];
     final seen = <String>{};
     for (final row in rows) {

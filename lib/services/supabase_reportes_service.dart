@@ -934,9 +934,34 @@ class SupabaseReportesService {
     String query, {
     required int offset,
     int limit = 50,
+  }) =>
+      _buscarFilas(
+        'enterprise_search_invoice_rows',
+        query,
+        offset: offset,
+        limit: limit,
+      );
+
+  Future<List<GlobalInvoiceRow>> buscarFilasCalendario(
+    String query, {
+    required int offset,
+    int limit = 50,
+  }) =>
+      _buscarFilas(
+        'enterprise_search_calendar_invoice_rows',
+        query,
+        offset: offset,
+        limit: limit,
+      );
+
+  Future<List<GlobalInvoiceRow>> _buscarFilas(
+    String rpc,
+    String query, {
+    required int offset,
+    required int limit,
   }) async {
     final response = await _client.rpc(
-      'enterprise_search_invoice_rows',
+      rpc,
       params: {
         'p_search': query.trim(),
         'p_offset': offset,
