@@ -99,7 +99,10 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   final ScrollController _calendarScrollController = ScrollController();
+  final LayerLink _searchLayerLink = LayerLink();
+  final GlobalKey _searchFieldKey = GlobalKey();
   final GlobalKey _detailKey = GlobalKey();
+  OverlayEntry? _searchOverlay;
   Timer? _searchDebounce;
   int _searchGeneration = 0;
   List<_CalendarSearchHit> _searchResults = const [];
@@ -143,6 +146,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     _searchFocus.dispose();
     _calendarScrollController.dispose();
     _searchDebounce?.cancel();
+    _removeSearchOverlay();
     _searchFocus.removeListener(_searchFocusChanged);
     super.dispose();
   }
@@ -612,9 +616,6 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
         .toList();
     final total = monthEntries.fold<double>(0, (sum, e) => sum + e.balance);
     final overdueTotal = overdue.fold<double>(0, (sum, e) => sum + e.balance);
-    final query = _searchController.text.trim();
-    final results =
-        query.length < 2 ? const <_CalendarSearchHit>[] : _searchResults;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         _headButton(Icons.chevron_left, 'Mes anterior', () => _moveMonth(-1)),
@@ -637,89 +638,41 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
         ),
       ]),
       const SizedBox(height: 8),
-      Stack(clipBehavior: Clip.none, children: [
-        TextField(
-          controller: _searchController,
-          focusNode: _searchFocus,
-          onChanged: (value) {
-            setState(() {});
-            _scheduleGlobalSearch(value);
-          },
-          textInputAction: TextInputAction.search,
-          onSubmitted: (_) => _submitGlobalSearch(),
-          decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: query.isEmpty
-                  ? (_searchLoading
-                      ? const Padding(
-                          padding: EdgeInsets.all(12),
-                          child: SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2)))
-                      : null)
-                  : IconButton(
-                      tooltip: 'Limpiar búsqueda',
-                      icon: const Icon(Icons.close),
-                      onPressed: _clearGlobalSearch),
-              hintText: 'Buscar factura o cliente',
-              isDense: true),
-        ),
-        if (_searchDropdownOpen && query.length >= 2)
-          Positioned(
-            top: 48,
-            left: 0,
-            right: 0,
-            child: Material(
-              elevation: 8,
-              borderRadius: BorderRadius.circular(14),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 330),
-                child: _searchLoading && results.isEmpty
-                    ? const Padding(
-                        padding: EdgeInsets.all(14),
-                        child: Row(children: [
-                          SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2)),
-                          SizedBox(width: 10),
-                          Text('Buscando…'),
-                        ]))
-                    : _searchError != null
-                        ? Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Row(children: [
-                              Expanded(child: Text(_searchError!)),
-                              IconButton(
-                                tooltip: 'Reintentar',
-                                onPressed: () => _runGlobalSearch(query),
-                                icon: const Icon(Icons.refresh),
-                              ),
-                            ]))
-                        : results.isEmpty
-                            ? const Padding(
-                                padding: EdgeInsets.all(14),
-                                child: Text(
-                                    'No se encontraron facturas pendientes.'))
-                            : ListView.separated(
-                                shrinkWrap: true,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 4),
-                                itemCount: results.length,
-                                separatorBuilder: (_, __) =>
-                                    const SizedBox(height: 4),
-                                itemBuilder: (_, index) =>
-                                    _CalendarSuggestionCard(
-                                  hit: results[index],
-                                  onTap: () =>
-                                      _goToSearchResult(results[index]),
-                                ),
-                              ),
-              ),
-            ),
+      CompositedTransformTarget(
+        link: _searchLayerLink,
+        child: KeyedSubtree(
+          key: _searchFieldKey,
+          child: TextField(
+            controller: _searchController,
+            focusNode: _searchFocus,
+            onTap: _reopenSearchDropdown,
+            onChanged: (value) {
+              setState(() {});
+              _scheduleGlobalSearch(value);
+            },
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _submitGlobalSearch(),
+            decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchController.text.trim().isEmpty
+                    ? (_searchLoading
+                        ? const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: SizedBox(
+                                width: 16,
+                                height: 16,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2)))
+                        : null)
+                    : IconButton(
+                        tooltip: 'Limpiar búsqueda',
+                        icon: const Icon(Icons.close),
+                        onPressed: _clearGlobalSearch),
+                hintText: 'Buscar factura o cliente',
+                isDense: true),
           ),
-      ]),
+        ),
+      ),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 8, children: [
         _stat('\$${total.toStringAsFixed(2)}',
@@ -740,6 +693,215 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
         side: BorderSide(color: danger ? Colors.lightBlue : Colors.transparent),
       );
 
+  void _reopenSearchDropdown() {
+    final query = _searchController.text.trim();
+    if (query.length < 2) return;
+    _searchDropdownOpen = true;
+    _scheduleSearchOverlay();
+    if (_searchResults.isEmpty && _activeSearch == null && !_searchLoading) {
+      _runGlobalSearch(query);
+    } else {
+      _searchOverlay?.markNeedsBuild();
+    }
+  }
+
+  void _scheduleSearchOverlay() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final valid =
+          _searchDropdownOpen && _searchController.text.trim().length >= 2;
+      if (valid) {
+        _ensureSearchOverlay();
+      } else {
+        _removeSearchOverlay();
+      }
+    });
+  }
+
+  void _ensureSearchOverlay() {
+    if (!mounted) return;
+    if (_searchOverlay != null) {
+      _searchOverlay!.markNeedsBuild();
+      return;
+    }
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final entry = OverlayEntry(builder: _buildSearchOverlay);
+    _searchOverlay = entry;
+    overlay.insert(entry);
+  }
+
+  void _removeSearchOverlay() {
+    final entry = _searchOverlay;
+    _searchOverlay = null;
+    entry?.remove();
+  }
+
+  Widget _buildSearchOverlay(BuildContext overlayContext) {
+    final target = _searchFieldKey.currentContext?.findRenderObject();
+    final targetBox = target is RenderBox && target.attached ? target : null;
+    final media = MediaQuery.of(overlayContext);
+    final targetOffset = targetBox?.localToGlobal(Offset.zero);
+    final targetTop = targetOffset?.dy ?? -1;
+    final targetLeft = targetOffset?.dx ?? -1;
+    final targetBottom =
+        targetBox == null ? -1 : targetTop + targetBox.size.height;
+    final visibleBottom =
+        media.size.height - media.viewInsets.bottom - media.padding.bottom;
+    final availableHeight = visibleBottom - targetBottom - 8;
+    if (targetBox == null ||
+        targetBottom <= 0 ||
+        targetTop >= visibleBottom ||
+        availableHeight < 72) {
+      return const SizedBox.shrink();
+    }
+
+    final query = _searchController.text.trim();
+    final results =
+        query.length < 2 ? const <_CalendarSearchHit>[] : _searchResults;
+    final maxHeight = availableHeight.clamp(72.0, 360.0).toDouble();
+    final surface = Theme.of(overlayContext).colorScheme.surface;
+
+    return Stack(children: [
+      ..._searchDismissRegions(
+        targetTop: targetTop,
+        targetLeft: targetLeft,
+        targetWidth: targetBox.size.width,
+        targetHeight: targetBox.size.height,
+        screenWidth: media.size.width,
+        screenHeight: media.size.height,
+      ),
+      CompositedTransformFollower(
+        link: _searchLayerLink,
+        showWhenUnlinked: false,
+        targetAnchor: Alignment.bottomLeft,
+        followerAnchor: Alignment.topLeft,
+        offset: const Offset(0, 8),
+        child: SizedBox(
+          width: targetBox.size.width,
+          child: Material(
+            color: surface,
+            elevation: 12,
+            shadowColor: Colors.black54,
+            borderRadius: BorderRadius.circular(14),
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: _buildSearchOverlayContent(query, results),
+            ),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  List<Widget> _searchDismissRegions({
+    required double targetTop,
+    required double targetLeft,
+    required double targetWidth,
+    required double targetHeight,
+    required double screenWidth,
+    required double screenHeight,
+  }) {
+    final targetRight = targetLeft + targetWidth;
+    final targetBottom = targetTop + targetHeight;
+    Widget dismissRegion(Widget child) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _closeSearchDropdown,
+          child: child,
+        );
+
+    return [
+      if (targetTop > 0)
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: targetTop,
+          child: dismissRegion(const SizedBox.expand()),
+        ),
+      if (targetLeft > 0 && targetBottom > targetTop)
+        Positioned(
+          top: targetTop,
+          left: 0,
+          width: targetLeft,
+          height: targetHeight,
+          child: dismissRegion(const SizedBox.expand()),
+        ),
+      if (targetRight < screenWidth && targetBottom > targetTop)
+        Positioned(
+          top: targetTop,
+          left: targetRight,
+          right: 0,
+          height: targetHeight,
+          child: dismissRegion(const SizedBox.expand()),
+        ),
+      if (targetBottom < screenHeight)
+        Positioned(
+          top: targetBottom,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: dismissRegion(const SizedBox.expand()),
+        ),
+    ];
+  }
+
+  Widget _buildSearchOverlayContent(
+      String query, List<_CalendarSearchHit> results) {
+    if (_searchLoading && results.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(14),
+        child: Row(children: [
+          SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2)),
+          SizedBox(width: 10),
+          Text('Buscando…'),
+        ]),
+      );
+    }
+    if (_searchError != null) {
+      return Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(children: [
+          Expanded(child: Text(_searchError!)),
+          IconButton(
+            tooltip: 'Reintentar',
+            onPressed: () => _runGlobalSearch(query),
+            icon: const Icon(Icons.refresh),
+          ),
+        ]),
+      );
+    }
+    if (results.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(14),
+        child: Text('No se encontraron facturas pendientes.'),
+      );
+    }
+    return ListView.separated(
+      shrinkWrap: true,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      itemCount: results.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 4),
+      itemBuilder: (_, index) => _CalendarSuggestionCard(
+        hit: results[index],
+        onTap: () => _goToSearchResult(results[index]),
+      ),
+    );
+  }
+
+  void _closeSearchDropdown() {
+    _searchDebounce?.cancel();
+    _searchGeneration++;
+    _activeSearch = null;
+    _activeSearchQuery = '';
+    _searchDropdownOpen = false;
+    _removeSearchOverlay();
+    if (mounted) setState(() {});
+  }
+
   Future<void> _goToSearchResult(_CalendarSearchHit hit) async {
     _searchDebounce?.cancel();
     _searchFocus.unfocus();
@@ -748,6 +910,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     _searchError = null;
     _searchLoading = false;
     _searchDropdownOpen = false;
+    _removeSearchOverlay();
     _activeSearch = null;
     _activeSearchQuery = '';
     _searchGeneration++;
@@ -786,6 +949,9 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   }
 
   void _searchFocusChanged() {
+    if (_searchFocus.hasFocus) {
+      _reopenSearchDropdown();
+    }
     if (mounted) setState(() {});
   }
 
@@ -802,10 +968,12 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
         _searchResults = const [];
         _searchLoading = false;
       });
+      _removeSearchOverlay();
       return;
     }
     _searchDropdownOpen = true;
     setState(() => _searchLoading = true);
+    _scheduleSearchOverlay();
     _searchDebounce = Timer(const Duration(milliseconds: 300), () {
       _runGlobalSearch(trimmed, generation: generation);
     });
@@ -853,6 +1021,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
         _searchLoading = false;
         _searchError = null;
       });
+      _searchOverlay?.markNeedsBuild();
       return hits;
     } catch (_) {
       if (mounted && currentGeneration == _searchGeneration) {
@@ -862,6 +1031,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
           _searchError =
               'No se pudo buscar. Comprueba la conexión e inténtalo de nuevo.';
         });
+        _searchOverlay?.markNeedsBuild();
       }
       return const [];
     } finally {
