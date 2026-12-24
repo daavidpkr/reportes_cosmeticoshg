@@ -44,13 +44,13 @@ class CalendarDayCell extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: selected
-                ? colors.primaryContainer
+                ? const Color(0xff482232)
                 : weekend
                     ? colors.surfaceContainerHighest.withValues(alpha: .45)
                     : colors.surface,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: today ? colors.primary : colors.outlineVariant,
+              color: today ? const Color(0xffc9a8d4) : colors.outlineVariant,
               width: today ? 2 : 1,
             ),
           ),

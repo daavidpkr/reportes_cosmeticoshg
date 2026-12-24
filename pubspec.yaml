@@ -1,7 +1,7 @@
 name: cosmeticos_hg_reportes
 description: "Sistema de reportes de ventas para Cosméticos HG."
 publish_to: 'none'
-version: 2.13.3+77
+version: 2.14.0+78
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../models/payment_calendar_entry.dart';
+import '../../../models/fila_venta.dart';
 import '../../../models/invoice_status.dart';
 
 String calendarDate(DateTime date) =>
@@ -21,34 +22,43 @@ class PendingInvoiceCard extends StatelessWidget {
       this.onOpenDetail,
       this.onPayment,
       this.onPaid,
+      this.highlighted = false,
       super.key});
   final PaymentCalendarEntry entry;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
   final VoidCallback? onHistory;
   final VoidCallback? onOpenDetail;
   final VoidCallback? onPayment, onPaid;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
     final status = invoiceStatusFromValues(
       cancelled: false,
-      paid: false,
+      paid: entry.balance <= .005,
       balance: entry.balance,
-      hasPayments: false,
+      hasPayments: entry.balance <= .005,
       dueDate: entry.reminderDate,
     );
+    final overdue = entry.reminderDate.isBefore(fechaActualEcuador());
+    final accent = highlighted
+        ? const Color(0xffc9a8d4)
+        : status == InvoiceStatus.paid
+            ? const Color(0xff00e676)
+            : overdue
+                ? const Color(0xff00b7ff)
+                : const Color(0xffa84d70);
     return Card(
       clipBehavior: Clip.antiAlias,
-      color: status == InvoiceStatus.pending
-          ? null
-          : invoiceStatusBackground(context, status),
+      margin: EdgeInsets.zero,
+      color: status == InvoiceStatus.paid
+          ? const Color(0xff2f3f34)
+          : overdue
+              ? const Color(0xff173142)
+              : null,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: status == InvoiceStatus.pending
-              ? Theme.of(context).colorScheme.outlineVariant
-              : invoiceStatusBorder(Theme.of(context).brightness, status),
-        ),
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: accent.withValues(alpha: .75)),
       ),
       child: InkWell(
         onTap: onOpenDetail,
@@ -56,61 +66,72 @@ class PendingInvoiceCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('FACTURA PROGRAMADA',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              letterSpacing: 1.1,
-                              fontWeight: FontWeight.w900,
-                              color: Theme.of(context).colorScheme.primary,
-                            )),
-                    const SizedBox(height: 3),
-                    Text('REF. ${visibleInvoiceReference(entry.facturaId)}',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w800)),
+                    Text(entry.cliente,
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w700)),
+                    if (entry.nombreComercial.trim().isNotEmpty)
+                      Text(entry.nombreComercial,
+                          style: const TextStyle(
+                              color: Color(0xffc9a8d4), fontSize: 12)),
                   ],
                 ),
               ),
-              Chip(
-                label: Text(entry.reminderDate.isBefore(DateTime.now())
-                    ? 'Atrasada'
-                    : 'Pendiente'),
-                visualDensity: VisualDensity.compact,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                    color: accent, borderRadius: BorderRadius.circular(99)),
+                child: Text(
+                  status == InvoiceStatus.paid
+                      ? 'Pagada'
+                      : overdue
+                          ? 'Vencida'
+                          : 'Pendiente',
+                  style: const TextStyle(
+                      fontSize: 11, fontWeight: FontWeight.w700),
+                ),
               ),
             ]),
-            const SizedBox(height: 8),
-            _line(
-                'Nro. factura',
-                visibleInvoiceReference(entry.invoiceNumber.isEmpty
-                    ? entry.facturaId
-                    : entry.invoiceNumber)),
-            _line('Cliente', entry.cliente),
-            _line('Nombre comercial', entry.nombreComercial),
-            _line('Fecha de factura', calendarDate(entry.invoiceDate)),
-            _line('Saldo pendiente', '\$${entry.balance.toStringAsFixed(2)}'),
-            _line('Fecha de recordatorio', calendarDate(entry.reminderDate)),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              const Text('Saldo pendiente', style: TextStyle(fontSize: 12)),
+              Text('\$${entry.balance.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                      fontSize: 22, fontWeight: FontWeight.w700)),
+            ]),
+            const Divider(height: 16),
+            Row(children: [
+              Expanded(
+                  child: _line(
+                      'Factura',
+                      visibleInvoiceReference(entry.invoiceNumber.isEmpty
+                          ? entry.facturaId
+                          : entry.invoiceNumber))),
+              Expanded(
+                  child: _line(
+                      'Fecha de factura', calendarDate(entry.invoiceDate))),
+            ]),
             _line('Comentario',
                 entry.comment.isEmpty ? 'Sin comentario' : entry.comment),
             const SizedBox(height: 10),
             LayoutBuilder(builder: (context, constraints) {
               // Four icon buttons need roughly 145 logical pixels each.
               final wide = constraints.maxWidth >= 580;
-              final buttons = <Widget>[
-                _action('Registrar abono', 'Abono', Icons.payments_outlined,
-                    onPayment),
-                _action('Reprogramar factura', 'Reprogramar',
-                    Icons.event_repeat_outlined, onEdit),
-                _action('Marcar como pagada', 'Marcar pagada', Icons.task_alt,
-                    onPaid,
-                    filled: true),
-                _action('Ver historial del cliente', 'Historial', Icons.history,
-                    onHistory),
-              ];
+              final buttons = <Widget>[];
+              if (entry.balance > .005) {
+                buttons.add(_action('Registrar abono', 'Abono',
+                    Icons.payments_outlined, onPayment));
+                buttons.add(_action('Reprogramar factura', 'Reprogramar',
+                    Icons.event_repeat_outlined, onEdit));
+                buttons.add(_action('Marcar como pagada', 'Marcar pagada',
+                    Icons.task_alt, onPaid,
+                    filled: true));
+              }
+              buttons.add(_action('Ver historial del cliente', 'Historial',
+                  Icons.history, onHistory));
               if (wide) {
                 return Row(
                     key: const ValueKey('invoice-actions-row'),
@@ -123,10 +144,10 @@ class PendingInvoiceCard extends StatelessWidget {
               }
               return GridView.count(
                 key: const ValueKey('invoice-actions-grid'),
-                crossAxisCount: 2,
+                crossAxisCount: buttons.length == 1 ? 1 : 2,
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
-                childAspectRatio: 3.2,
+                childAspectRatio: buttons.length == 1 ? 5.5 : 3.2,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 children: buttons,

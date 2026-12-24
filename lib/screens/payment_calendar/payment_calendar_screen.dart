@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
@@ -17,7 +19,7 @@ import 'dialogs/reschedule_reminder_dialog.dart';
 import 'dialogs/schedule_invoice_dialog.dart';
 import 'payment_calendar_controller.dart';
 import 'widgets/calendar_grid.dart';
-import 'widgets/calendar_header.dart';
+import 'widgets/pending_invoice_card.dart';
 import '../../models/fila_venta.dart';
 import '../../widgets/payment_editor_dialog.dart';
 
@@ -94,10 +96,12 @@ class PaymentCalendarView extends StatefulWidget {
 }
 
 class _PaymentCalendarViewState extends State<PaymentCalendarView> {
-  static const double _minScale = .75;
-  static const double _maxScale = 2;
-  final TransformationController _transformation = TransformationController();
-  bool _transforming = false;
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  Timer? _searchDebounce;
+  int _searchGeneration = 0;
+  List<_CalendarSearchHit> _searchResults = const [];
+  _CalendarSearchHit? _highlightedHit;
   late final CustomerTermsDataSource _customerTerms =
       widget.customerTermsRepository ?? CustomerTermsRepository();
   late final PaymentCalendarController controller = PaymentCalendarController(
@@ -110,6 +114,9 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     super.initState();
     paymentCalendarRefresh.addListener(_externalRefresh);
     controller.load();
+    if (controller.selectedDay == null) {
+      controller.select(fechaActualEcuador());
+    }
   }
 
   void _externalRefresh() => controller.load(refresh: true);
@@ -123,96 +130,30 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     paymentCalendarRefresh.removeListener(_externalRefresh);
     controller.removeListener(_changed);
     controller.dispose();
-    _transformation.dispose();
+    _searchController.dispose();
+    _searchFocus.dispose();
+    _searchDebounce?.cancel();
     super.dispose();
   }
 
-  double get _scale => _transformation.value.getMaxScaleOnAxis();
-
-  void _setScale(double value) {
-    final next = value.clamp(_minScale, _maxScale).toDouble();
-    _transformation.value = Matrix4.diagonal3Values(next, next, 1);
-    setState(() {});
-  }
-
-  void _fitGrid() {
-    _transformation.value = Matrix4.identity();
-    setState(() {});
-  }
-
   void _moveMonth(int offset) {
-    _fitGrid();
     controller.moveMonth(offset);
   }
 
-  Widget _zoomControls() => Semantics(
-        label: 'Controles de zoom del calendario',
-        child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          IconButton.outlined(
-            key: const ValueKey('calendar-zoom-out'),
-            tooltip: 'Reducir zoom',
-            onPressed:
-                _scale <= _minScale ? null : () => _setScale(_scale - .25),
-            icon: const Icon(Icons.remove),
-          ),
-          SizedBox(
-            width: 48,
-            child:
-                Text('${(_scale * 100).round()}%', textAlign: TextAlign.center),
-          ),
-          IconButton.outlined(
-            key: const ValueKey('calendar-zoom-in'),
-            tooltip: 'Aumentar zoom',
-            onPressed:
-                _scale >= _maxScale ? null : () => _setScale(_scale + .25),
-            icon: const Icon(Icons.add),
-          ),
-          const SizedBox(width: 4),
-          TextButton(
-            key: const ValueKey('calendar-zoom-fit'),
-            onPressed: _fitGrid,
-            child: const Text('Ajustar'),
-          ),
-        ]),
-      );
-
   Widget _calendarGrid(bool mobile) {
-    final grid = CalendarGrid(
+    return CalendarGrid(
       month: controller.visibleMonth,
-      grouped: controller.grouped,
+      grouped: _visibleGrouped(),
       selected: controller.selectedDay,
-      onSelect: _transforming ? (_) {} : _select,
-      onAdd: _transforming ? (_) {} : _scheduleOnDay,
+      onSelect: _select,
+      onAdd: _scheduleOnDay,
       showAddButtons: !mobile,
       showEntryText: kIsWeb || defaultTargetPlatform != TargetPlatform.android,
-    );
-    if (!mobile) return grid;
-    return InteractiveViewer(
-      key: const ValueKey('payment-calendar-zoom'),
-      transformationController: _transformation,
-      minScale: _minScale,
-      maxScale: _maxScale,
-      panEnabled: _scale > 1,
-      boundaryMargin: const EdgeInsets.all(80),
-      onInteractionStart: (_) => setState(() => _transforming = true),
-      onInteractionUpdate: (_) => setState(() {}),
-      onInteractionEnd: (_) {
-        Future<void>.delayed(const Duration(milliseconds: 120), () {
-          if (mounted) setState(() => _transforming = false);
-        });
-      },
-      child: grid,
     );
   }
 
   Future<void> _select(DateTime day) async {
     controller.select(day);
-    final entries =
-        controller.grouped[dateOnly(day)] ?? const <PaymentCalendarEntry>[];
-    await showDayInvoicesDialog(context, day, entries, _edit, _payment, _paid,
-        (entry) => _history(entry, day),
-        onOpenDetail: _openInvoiceDetail,
-        onAdd: _canSchedule(day) ? () => _addInvoiceToDay(day) : null);
   }
 
   bool _canSchedule(DateTime day) =>
@@ -243,22 +184,22 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   Future<void> _scheduleOnDay(DateTime day) async {
     final refreshed = await _addInvoiceToDay(day);
     if (refreshed == null || !mounted) return;
-    await showDayInvoicesDialog(context, day, refreshed, _edit, _payment, _paid,
-        (entry) => _history(entry, day),
-        onOpenDetail: _openInvoiceDetail,
-        onAdd: _canSchedule(day) ? () => _addInvoiceToDay(day) : null);
+    controller.select(day);
   }
 
   Future<void> _openInvoiceDetail(PaymentCalendarEntry entry) async {
     final callback = widget.onOpenInvoiceDetail;
     if (callback == null) return;
     BillingCustomer? customer;
+    InvoiceDetailSnapshot? snapshot;
     try {
       final source = controller.repository;
       if (source is CalendarCustomerDataSource) {
         customer = await (source as CalendarCustomerDataSource)
             .resolveCustomer(entry.facturaId);
       }
+      snapshot = await SupabaseReportesService()
+          .obtenerDetalleFactura(entry.facturaId);
     } catch (_) {
       customer = null;
     }
@@ -270,24 +211,48 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
       }
       return;
     }
-    await callback(
-      CustomerHistoryInvoice(
-        reference: entry.facturaId,
-        invoiceNumber: entry.invoiceNumber,
-        date: entry.invoiceDate,
-        seller: '',
-        reportMonth: '',
-        sale: entry.balance,
-        paid: 0,
-        balance: entry.balance,
-        cancelled: false,
-        overdue: entry.reminderDate.isBefore(DateTime.now()),
-        reminderDate: entry.reminderDate,
-        calendarComment: entry.comment,
-        payments: const [],
-      ),
-      customer,
-    );
+    final invoice = snapshot?.invoice;
+    final detailInvoice = invoice == null
+        ? CustomerHistoryInvoice(
+            reference: entry.facturaId,
+            invoiceNumber: entry.invoiceNumber,
+            date: entry.invoiceDate,
+            seller: '',
+            reportMonth: '',
+            sale: entry.balance,
+            paid: 0,
+            balance: entry.balance,
+            cancelled: false,
+            overdue: entry.reminderDate.isBefore(fechaActualEcuador()),
+            reminderDate: entry.reminderDate,
+            calendarComment: entry.comment,
+            payments: const [],
+          )
+        : CustomerHistoryInvoice(
+            reference: invoice.referencia,
+            invoiceNumber: invoice.numeroFactura,
+            date: DateTime.tryParse(invoice.fecha) ?? entry.invoiceDate,
+            seller: invoice.vendedor,
+            reportMonth: snapshot!.reportMonth,
+            sale: invoice.venta,
+            paid: invoice.totalAbonos,
+            balance: invoice.saldo.clamp(0, double.infinity).toDouble(),
+            cancelled: invoice.anulada,
+            overdue: snapshot.overdue,
+            operationalStatus: invoice.operationalStatus,
+            reminderDate: snapshot.scheduledDate,
+            calendarComment: entry.comment,
+            scheduleSource: snapshot.scheduleSource,
+            payments: invoice.abonos
+                .where(esAbonoCanonico)
+                .map((payment) => CustomerHistoryPayment(
+                      amount: payment.valor,
+                      receiptNumber: payment.numeroRecibo,
+                      comment: payment.comentario,
+                    ))
+                .toList(growable: false),
+          );
+    await callback(detailInvoice, customer);
     if (mounted) await controller.load(refresh: true);
   }
 
@@ -563,67 +528,316 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   @override
   Widget build(BuildContext context) => SafeArea(
       child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(16),
           child: LayoutBuilder(builder: (context, constraints) {
-            final mobile = constraints.maxWidth < 700;
+            final mobile = constraints.maxWidth < 760;
+            final detail = _detailPanel(context);
             return Column(children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Calendario de cobros',
-                        style: Theme.of(context).textTheme.headlineSmall),
-                    const Text(
-                        'Consulta y reprogramación de facturas pendientes'),
-                  ],
-                ),
-              ),
+              _calendarHead(context, mobile),
               const SizedBox(height: 12),
-              CalendarHeader(
-                  monthLabel:
-                      '${_monthNames[controller.visibleMonth.month - 1]} ${controller.visibleMonth.year}',
-                  onPrevious: () => _moveMonth(-1),
-                  onNext: () => _moveMonth(1),
-                  onToday: () {
-                    _fitGrid();
-                    controller.today();
-                  },
-                  onRefresh: () => controller.load(refresh: true)),
-              if (mobile) _zoomControls(),
-              const SizedBox(height: 8),
               Expanded(
-                  child: controller.loading
-                      ? const Center(
-                          child:
-                              Column(mainAxisSize: MainAxisSize.min, children: [
-                          CircularProgressIndicator(),
-                          SizedBox(height: 12),
-                          Text('Cargando facturas pendientes…')
-                        ]))
-                      : controller.error != null
-                          ? Center(
-                              child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                  Text(controller.error!,
-                                      textAlign: TextAlign.center),
-                                  const SizedBox(height: 12),
-                                  FilledButton.icon(
-                                      onPressed: () =>
-                                          controller.load(refresh: true),
-                                      icon: const Icon(Icons.refresh),
-                                      label: const Text('Reintentar'))
-                                ]))
-                          : SingleChildScrollView(
-                              child: Column(children: [
-                              _calendarGrid(mobile),
-                              if (controller.entries.isEmpty)
-                                const Padding(
-                                    padding: EdgeInsets.all(20),
-                                    child: Text(
-                                        'No hay facturas pendientes programadas para este mes.'))
-                            ]))),
+                child: controller.loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : controller.error != null
+                        ? _errorState()
+                        : mobile
+                            ? RefreshIndicator(
+                                onRefresh: () => controller.load(refresh: true),
+                                child: SingleChildScrollView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  child: Column(children: [
+                                    _calendarGrid(true),
+                                    const SizedBox(height: 14),
+                                    SizedBox(height: 560, child: detail),
+                                  ]),
+                                ),
+                              )
+                            : Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(child: _calendarGrid(false)),
+                                  const SizedBox(width: 16),
+                                  SizedBox(width: 390, child: detail),
+                                ],
+                              ),
+              ),
             ]);
           })));
+
+  Widget _errorState() => Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(controller.error!, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: () => controller.load(refresh: true),
+            icon: const Icon(Icons.refresh),
+            label: const Text('Reintentar'),
+          ),
+        ]),
+      );
+
+  Widget _calendarHead(BuildContext context, bool mobile) {
+    final month = controller.visibleMonth;
+    final monthEntries = controller.entries;
+    final overdue = monthEntries
+        .where((e) => e.reminderDate.isBefore(fechaActualEcuador()))
+        .toList();
+    final total = monthEntries.fold<double>(0, (sum, e) => sum + e.balance);
+    final overdueTotal = overdue.fold<double>(0, (sum, e) => sum + e.balance);
+    final query = _searchController.text.trim();
+    final results =
+        query.isEmpty ? const <_CalendarSearchHit>[] : _searchResults;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        _headButton(Icons.chevron_left, 'Mes anterior', () => _moveMonth(-1)),
+        Expanded(
+            child: Text('${_monthNames[month.month - 1]} ${month.year}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 24, fontWeight: FontWeight.w700))),
+        _headButton(Icons.chevron_right, 'Mes siguiente', () => _moveMonth(1)),
+        const SizedBox(width: 8),
+        OutlinedButton(
+            onPressed: () {
+              controller.today();
+            },
+            child: const Text('Hoy')),
+        IconButton(
+          tooltip: 'Actualizar calendario',
+          onPressed: () => controller.load(refresh: true),
+          icon: const Icon(Icons.refresh),
+        ),
+      ]),
+      const SizedBox(height: 8),
+      Stack(children: [
+        TextField(
+          controller: _searchController,
+          focusNode: _searchFocus,
+          onChanged: (value) {
+            setState(() {});
+            _scheduleGlobalSearch(value);
+          },
+          onSubmitted: (_) {
+            if (results.isNotEmpty) _goToSearchResult(results.first);
+          },
+          decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Buscar factura o cliente',
+              isDense: true),
+        ),
+        if (_searchFocus.hasFocus && query.isNotEmpty)
+          Positioned(
+            top: 48,
+            left: 0,
+            right: 0,
+            child: Material(
+              elevation: 8,
+              borderRadius: BorderRadius.circular(14),
+              child: results.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: Text('No se encontró esa factura.'))
+                  : Column(
+                      children: results
+                          .map((hit) => ListTile(
+                                dense: true,
+                                title: Text(
+                                    'Factura ${visibleInvoiceReference(hit.entry.invoiceNumber.isEmpty ? hit.entry.facturaId : hit.entry.invoiceNumber)}'),
+                                subtitle: Text(
+                                    '${hit.entry.cliente} · ${calendarDate(hit.entry.reminderDate)}'),
+                                onTap: () => _goToSearchResult(hit),
+                              ))
+                          .toList()),
+            ),
+          ),
+      ]),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        _stat('\$${total.toStringAsFixed(2)}',
+            '${monthEntries.length} por cobrar'),
+        _stat('\$${overdueTotal.toStringAsFixed(2)}',
+            '${overdue.length} vencidas',
+            danger: true),
+      ]),
+    ]);
+  }
+
+  Widget _headButton(IconData icon, String tooltip, VoidCallback onPressed) =>
+      IconButton.filledTonal(
+          tooltip: tooltip, onPressed: onPressed, icon: Icon(icon));
+
+  Widget _stat(String value, String label, {bool danger = false}) => Chip(
+        label: Text('$label · $value'),
+        side: BorderSide(color: danger ? Colors.lightBlue : Colors.transparent),
+      );
+
+  Future<void> _goToSearchResult(_CalendarSearchHit hit) async {
+    _searchFocus.unfocus();
+    _searchController.clear();
+    _searchResults = const [];
+    _searchGeneration++;
+    controller.visibleMonth =
+        DateTime(hit.entry.reminderDate.year, hit.entry.reminderDate.month);
+    await controller.load(refresh: true);
+    if (!mounted) return;
+    controller.select(hit.entry.reminderDate);
+    setState(() => _highlightedHit = hit);
+    Future<void>.delayed(const Duration(seconds: 5), () {
+      if (mounted && identical(_highlightedHit, hit)) {
+        setState(() => _highlightedHit = null);
+      }
+    });
+  }
+
+  Map<DateTime, List<PaymentCalendarEntry>> _visibleGrouped() {
+    final result = <DateTime, List<PaymentCalendarEntry>>{};
+    for (final entry in controller.entries) {
+      result.putIfAbsent(dateOnly(entry.reminderDate), () => []).add(entry);
+    }
+    final historical = _highlightedHit?.entry;
+    if (historical != null &&
+        historical.reminderDate.year == controller.visibleMonth.year &&
+        historical.reminderDate.month == controller.visibleMonth.month &&
+        !result.values.any((items) =>
+            items.any((item) => item.facturaId == historical.facturaId))) {
+      result
+          .putIfAbsent(dateOnly(historical.reminderDate), () => [])
+          .add(historical);
+    }
+    return result;
+  }
+
+  void _scheduleGlobalSearch(String query) {
+    _searchDebounce?.cancel();
+    final generation = ++_searchGeneration;
+    if (query.trim().isEmpty) {
+      setState(() => _searchResults = const []);
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () async {
+      try {
+        final rows = await SupabaseReportesService().buscarFilasGlobales(
+          query,
+          offset: 0,
+          limit: 30,
+        );
+        if (!mounted || generation != _searchGeneration) return;
+        final hits = <_CalendarSearchHit>[];
+        final seen = <String>{};
+        for (final row in rows) {
+          final scheduled = row.paymentDate;
+          final reference = row.row.referencia.trim();
+          if (scheduled == null || reference.isEmpty || row.row.anulada) {
+            continue;
+          }
+          if (!seen.add(reference)) continue;
+          hits.add(_CalendarSearchHit.fromGlobalRow(row, scheduled));
+        }
+        setState(() => _searchResults = hits);
+      } catch (_) {
+        if (mounted && generation == _searchGeneration) {
+          setState(() => _searchResults = const []);
+        }
+      }
+    });
+  }
+
+  Widget _detailPanel(BuildContext context) {
+    final day = controller.selectedDay ?? dateOnly(fechaActualEcuador());
+    final entries =
+        _visibleGrouped()[dateOnly(day)] ?? const <PaymentCalendarEntry>[];
+    final pending = entries.where((e) => e.balance > .005).toList();
+    final total = pending.fold<double>(0, (sum, e) => sum + e.balance);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_longDate(day),
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(pending.isEmpty
+                ? 'Sin cobros pendientes'
+                : '${pending.length} ${pending.length == 1 ? 'factura pendiente' : 'facturas pendientes'} · \$${total.toStringAsFixed(2)}'),
+          ]),
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: entries.isEmpty
+              ? const Center(child: Text('No hay facturas para este día.'))
+              : ListView.separated(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: entries.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) => PendingInvoiceCard(
+                    key: ValueKey('calendar-card-${entries[i].facturaId}'),
+                    entry: entries[i],
+                    highlighted: _highlightedHit?.entry.facturaId ==
+                        entries[i].facturaId,
+                    onEdit: entries[i].balance > .005
+                        ? () => _edit(entries[i])
+                        : null,
+                    onHistory: () => _history(entries[i], day),
+                    onOpenDetail: () => _openInvoiceDetail(entries[i]),
+                    onPayment: entries[i].balance > .005
+                        ? () => _payment(entries[i])
+                        : null,
+                    onPaid: entries[i].balance > .005
+                        ? () => _paid(entries[i])
+                        : null,
+                  ),
+                ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: FilledButton(
+            onPressed: _canSchedule(day) ? () => _addInvoiceToDay(day) : null,
+            child: const Text('+ Añadir factura'),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  String _longDate(DateTime date) {
+    const weekdays = [
+      'lunes',
+      'martes',
+      'miércoles',
+      'jueves',
+      'viernes',
+      'sábado',
+      'domingo'
+    ];
+    return '${weekdays[date.weekday - 1]}, ${date.day} de ${_monthNames[date.month - 1].toLowerCase()}';
+  }
+}
+
+class _CalendarSearchHit {
+  const _CalendarSearchHit({required this.entry, required this.reportMonth});
+
+  factory _CalendarSearchHit.fromGlobalRow(
+      GlobalInvoiceRow row, DateTime scheduled) {
+    final invoiceDate = DateTime.tryParse(row.row.fecha) ?? scheduled;
+    return _CalendarSearchHit(
+      entry: PaymentCalendarEntry(
+        reminderId: 'historical-${row.row.referencia}',
+        facturaId: row.row.referencia,
+        invoiceNumber: row.row.numeroFactura,
+        cliente: row.row.cliente,
+        nombreComercial: row.row.nombreComercial,
+        invoiceDate: invoiceDate,
+        reminderDate: scheduled,
+        balance: row.row.saldo.clamp(0, double.infinity).toDouble(),
+      ),
+      reportMonth: row.reportMonth,
+    );
+  }
+
+  final PaymentCalendarEntry entry;
+  final String reportMonth;
 }
