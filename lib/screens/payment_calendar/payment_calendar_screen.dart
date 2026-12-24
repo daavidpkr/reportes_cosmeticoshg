@@ -103,7 +103,12 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   Timer? _searchDebounce;
   int _searchGeneration = 0;
   List<_CalendarSearchHit> _searchResults = const [];
+  bool _searchLoading = false;
+  String? _searchError;
+  Future<List<_CalendarSearchHit>>? _activeSearch;
+  String _activeSearchQuery = '';
   _CalendarSearchHit? _highlightedHit;
+  final Map<String, GlobalKey> _invoiceKeys = {};
   late final CustomerTermsDataSource _customerTerms =
       widget.customerTermsRepository ?? CustomerTermsRepository();
   late final PaymentCalendarController controller = PaymentCalendarController(
@@ -114,6 +119,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   @override
   void initState() {
     super.initState();
+    _searchFocus.addListener(_searchFocusChanged);
     paymentCalendarRefresh.addListener(_externalRefresh);
     controller.load();
     if (controller.selectedDay == null) {
@@ -136,6 +142,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     _searchFocus.dispose();
     _calendarScrollController.dispose();
     _searchDebounce?.cancel();
+    _searchFocus.removeListener(_searchFocusChanged);
     super.dispose();
   }
 
@@ -606,7 +613,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     final overdueTotal = overdue.fold<double>(0, (sum, e) => sum + e.balance);
     final query = _searchController.text.trim();
     final results =
-        query.isEmpty ? const <_CalendarSearchHit>[] : _searchResults;
+        query.length < 2 ? const <_CalendarSearchHit>[] : _searchResults;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         _headButton(Icons.chevron_left, 'Mes anterior', () => _moveMonth(-1)),
@@ -637,15 +644,27 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
             setState(() {});
             _scheduleGlobalSearch(value);
           },
-          onSubmitted: (_) {
-            if (results.isNotEmpty) _goToSearchResult(results.first);
-          },
-          decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => _submitGlobalSearch(),
+          decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: query.isEmpty
+                  ? (_searchLoading
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2)))
+                      : null)
+                  : IconButton(
+                      tooltip: 'Limpiar búsqueda',
+                      icon: const Icon(Icons.close),
+                      onPressed: _clearGlobalSearch),
               hintText: 'Buscar factura o cliente',
               isDense: true),
         ),
-        if (_searchFocus.hasFocus && query.isNotEmpty)
+        if (_searchFocus.hasFocus && query.length >= 2)
           Positioned(
             top: 48,
             left: 0,
@@ -653,21 +672,50 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
             child: Material(
               elevation: 8,
               borderRadius: BorderRadius.circular(14),
-              child: results.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.all(14),
-                      child: Text('No se encontró esa factura.'))
-                  : Column(
-                      children: results
-                          .map((hit) => ListTile(
-                                dense: true,
-                                title: Text(
-                                    'Factura ${visibleInvoiceReference(hit.entry.invoiceNumber.isEmpty ? hit.entry.facturaId : hit.entry.invoiceNumber)}'),
-                                subtitle: Text(
-                                    '${hit.entry.cliente} · ${calendarDate(hit.entry.reminderDate)}'),
-                                onTap: () => _goToSearchResult(hit),
-                              ))
-                          .toList()),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 330),
+                child: _searchLoading && results.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: Row(children: [
+                          SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                          SizedBox(width: 10),
+                          Text('Buscando…'),
+                        ]))
+                    : _searchError != null
+                        ? Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Row(children: [
+                              Expanded(child: Text(_searchError!)),
+                              IconButton(
+                                tooltip: 'Reintentar',
+                                onPressed: () => _runGlobalSearch(query),
+                                icon: const Icon(Icons.refresh),
+                              ),
+                            ]))
+                        : results.isEmpty
+                            ? const Padding(
+                                padding: EdgeInsets.all(14),
+                                child: Text(
+                                    'No se encontraron facturas pendientes.'))
+                            : ListView.separated(
+                                shrinkWrap: true,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 4),
+                                itemCount: results.length,
+                                separatorBuilder: (_, __) =>
+                                    const SizedBox(height: 4),
+                                itemBuilder: (_, index) =>
+                                    _CalendarSuggestionCard(
+                                  hit: results[index],
+                                  onTap: () =>
+                                      _goToSearchResult(results[index]),
+                                ),
+                              ),
+              ),
             ),
           ),
       ]),
@@ -692,26 +740,23 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
       );
 
   Future<void> _goToSearchResult(_CalendarSearchHit hit) async {
+    _searchDebounce?.cancel();
     _searchFocus.unfocus();
     _searchController.clear();
     _searchResults = const [];
+    _searchError = null;
+    _searchLoading = false;
+    _activeSearch = null;
+    _activeSearchQuery = '';
     _searchGeneration++;
+    if (mounted) setState(() {});
     controller.visibleMonth =
         DateTime(hit.entry.reminderDate.year, hit.entry.reminderDate.month);
     await controller.load(refresh: true);
     if (!mounted) return;
     controller.select(hit.entry.reminderDate);
     setState(() => _highlightedHit = hit);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _detailKey.currentContext;
-      if (!mounted || target == null) return;
-      Scrollable.ensureVisible(
-        target,
-        alignment: 0.08,
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOut,
-      );
-    });
+    await _revealInvoiceCard(hit.entry.facturaId);
     Future<void>.delayed(const Duration(seconds: 5), () {
       if (mounted && identical(_highlightedHit, hit)) {
         setState(() => _highlightedHit = null);
@@ -719,42 +764,132 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     });
   }
 
+  GlobalKey _cardKey(String facturaId) =>
+      _invoiceKeys.putIfAbsent(facturaId, GlobalKey.new);
+
+  Future<void> _revealInvoiceCard(String facturaId) async {
+    await WidgetsBinding.instance.endOfFrame;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final target = _cardKey(facturaId).currentContext;
+    if (target == null) return;
+    if (!target.mounted) return;
+    await Scrollable.ensureVisible(
+      target,
+      alignment: .08,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOut,
+    );
+  }
+
+  void _searchFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
   void _scheduleGlobalSearch(String query) {
     _searchDebounce?.cancel();
     final generation = ++_searchGeneration;
-    if (query.trim().isEmpty) {
-      setState(() => _searchResults = const []);
+    final trimmed = query.trim();
+    _searchError = null;
+    if (trimmed.length < 2) {
+      _activeSearch = null;
+      _activeSearchQuery = '';
+      setState(() {
+        _searchResults = const [];
+        _searchLoading = false;
+      });
       return;
     }
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () async {
-      try {
-        final rows = await SupabaseReportesService().buscarFilasGlobales(
-          query,
-          offset: 0,
-          limit: 30,
-        );
-        if (!mounted || generation != _searchGeneration) return;
-        final hits = <_CalendarSearchHit>[];
-        final seen = <String>{};
-        for (final row in rows) {
-          final scheduled = row.paymentDate;
-          final reference = row.row.referencia.trim();
-          if (scheduled == null ||
-              reference.isEmpty ||
-              row.row.anulada ||
-              row.row.saldo <= .005) {
-            continue;
-          }
-          if (!seen.add(reference)) continue;
-          hits.add(_CalendarSearchHit.fromGlobalRow(row, scheduled));
-        }
-        setState(() => _searchResults = hits);
-      } catch (_) {
-        if (mounted && generation == _searchGeneration) {
-          setState(() => _searchResults = const []);
-        }
-      }
+    setState(() => _searchLoading = true);
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      _runGlobalSearch(trimmed, generation: generation);
     });
+  }
+
+  Future<void> _submitGlobalSearch() async {
+    final query = _searchController.text.trim();
+    if (query.length < 2) return;
+    _searchDebounce?.cancel();
+    final results = await _runGlobalSearch(query);
+    if (!mounted || _searchController.text.trim() != query) return;
+    final exact = results.where((hit) => hit.matchesExactly(query)).toList();
+    if (exact.length == 1) await _goToSearchResult(exact.single);
+  }
+
+  void _clearGlobalSearch() {
+    _searchDebounce?.cancel();
+    _searchGeneration++;
+    _activeSearch = null;
+    _activeSearchQuery = '';
+    _searchController.clear();
+    _searchResults = const [];
+    _searchError = null;
+    _searchLoading = false;
+    _searchFocus.unfocus();
+    setState(() {});
+  }
+
+  Future<List<_CalendarSearchHit>> _runGlobalSearch(String query,
+      {int? generation}) async {
+    final trimmed = query.trim();
+    final currentGeneration = generation ?? ++_searchGeneration;
+    if (_activeSearch != null && _activeSearchQuery == trimmed) {
+      return _activeSearch!;
+    }
+    _activeSearchQuery = trimmed;
+    final future = _fetchGlobalSearch(trimmed);
+    _activeSearch = future;
+    try {
+      final hits = await future;
+      if (!mounted || currentGeneration != _searchGeneration) return hits;
+      setState(() {
+        _searchResults = hits;
+        _searchLoading = false;
+        _searchError = null;
+      });
+      return hits;
+    } catch (_) {
+      if (mounted && currentGeneration == _searchGeneration) {
+        setState(() {
+          _searchResults = const [];
+          _searchLoading = false;
+          _searchError =
+              'No se pudo buscar. Comprueba la conexión e inténtalo de nuevo.';
+        });
+      }
+      return const [];
+    } finally {
+      if (identical(_activeSearch, future)) _activeSearch = null;
+    }
+  }
+
+  Future<List<_CalendarSearchHit>> _fetchGlobalSearch(String query) async {
+    final rows = await SupabaseReportesService()
+        .buscarFilasGlobales(query, offset: 0, limit: 50);
+    final hits = <_CalendarSearchHit>[];
+    final seen = <String>{};
+    for (final row in rows) {
+      final scheduled = row.paymentDate;
+      final reference = row.row.referencia.trim();
+      if (scheduled == null ||
+          reference.isEmpty ||
+          row.row.anulada ||
+          row.row.saldo <= .005) {
+        continue;
+      }
+      final key = '$reference|${dateOnly(scheduled).toIso8601String()}';
+      if (seen.add(key)) {
+        hits.add(_CalendarSearchHit.fromGlobalRow(row, scheduled));
+      }
+    }
+    hits.sort((a, b) {
+      final relevance = a.relevance(query).compareTo(b.relevance(query));
+      if (relevance != 0) return relevance;
+      final date = a.entry.reminderDate.compareTo(b.entry.reminderDate);
+      return date != 0 ? date : a.entry.facturaId.compareTo(b.entry.facturaId);
+    });
+    return hits;
   }
 
   Widget _detailPanel(BuildContext context, {required bool mobile}) {
@@ -790,7 +925,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
               for (var i = 0; i < entries.length; i++) ...[
                 if (i > 0) const SizedBox(height: 8),
                 PendingInvoiceCard(
-                  key: ValueKey('calendar-card-${entries[i].facturaId}'),
+                  key: _cardKey(entries[i].facturaId),
                   entry: entries[i],
                   highlighted:
                       _highlightedHit?.entry.facturaId == entries[i].facturaId,
@@ -854,4 +989,101 @@ class _CalendarSearchHit {
   }
 
   final PaymentCalendarEntry entry;
+
+  bool matchesExactly(String query) {
+    final normalizedQuery = _normalizeSearch(query);
+    return [_entryReference, entry.cliente, entry.nombreComercial]
+        .any((value) => _normalizeSearch(value) == normalizedQuery);
+  }
+
+  int relevance(String query) {
+    final q = _normalizeSearch(query);
+    final reference = _normalizeSearch(_entryReference);
+    if (reference == q) return 0;
+    if (reference.startsWith(q)) return 1;
+    if (reference.contains(q)) return 2;
+    if (_normalizeSearch(entry.cliente).contains(q)) return 3;
+    return 4;
+  }
+
+  String get _entryReference => entry.invoiceNumber.trim().isEmpty
+      ? entry.facturaId
+      : entry.invoiceNumber;
+}
+
+String _normalizeSearch(String value) => value
+    .trim()
+    .toLowerCase()
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .replaceAllMapped(RegExp('[áàäâã]'), (_) => 'a')
+    .replaceAllMapped(RegExp('[éèëê]'), (_) => 'e')
+    .replaceAllMapped(RegExp('[íìïî]'), (_) => 'i')
+    .replaceAllMapped(RegExp('[óòöôõ]'), (_) => 'o')
+    .replaceAllMapped(RegExp('[úùüû]'), (_) => 'u')
+    .replaceAll('ñ', 'n');
+
+class _CalendarSuggestionCard extends StatelessWidget {
+  const _CalendarSuggestionCard({required this.hit, required this.onTap});
+
+  final _CalendarSearchHit hit;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final overdue = hit.entry.reminderDate.isBefore(fechaActualEcuador());
+    final accent = overdue ? const Color(0xff00b7ff) : const Color(0xffa84d70);
+    final background =
+        overdue ? const Color(0xff173142) : const Color(0xff2d2435);
+    return Card(
+      margin: EdgeInsets.zero,
+      color: background,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: accent.withValues(alpha: .8)),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(hit.entry.cliente,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w700)),
+                    if (hit.entry.nombreComercial.trim().isNotEmpty)
+                      Text(hit.entry.nombreComercial,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xffc9a8d4))),
+                    Text(
+                      'Fact. ${visibleInvoiceReference(hit.entry.invoiceNumber.isEmpty ? hit.entry.facturaId : hit.entry.invoiceNumber)} · ${calendarDate(hit.entry.reminderDate)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10.5),
+                    ),
+                  ]),
+            ),
+            const SizedBox(width: 8),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text('\$${hit.entry.balance.toStringAsFixed(2)}',
+                  style: TextStyle(
+                      color: accent,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700)),
+              Text(overdue ? 'Vencida' : 'Pendiente',
+                  style: TextStyle(color: accent, fontSize: 10.5)),
+              const Icon(Icons.chevron_right, size: 17),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
 }
