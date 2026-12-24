@@ -155,6 +155,11 @@ class ReportLogoMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 360;
+    final logoSize = narrow ? 28.0 : (compact ? 32.0 : 34.0);
+    final titleSize = narrow ? 12.0 : 14.0;
+    final subtitleSize = narrow ? 7.0 : 8.0;
+
     return Semantics(
       button: true,
       label: 'Menú de Cosméticos HG',
@@ -214,14 +219,14 @@ class ReportLogoMenu extends StatelessWidget {
                 borderRadius: BorderRadius.circular(9),
                 child: Image.asset(
                   'web/icons/Icon-192.png',
-                  width: compact ? 32 : 34,
-                  height: compact ? 32 : 34,
+                  width: logoSize,
+                  height: logoSize,
                   fit: BoxFit.cover,
                 ),
               ),
               if (!compact) ...[
                 const SizedBox(width: 10),
-                const Column(
+                Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -230,15 +235,15 @@ class ReportLogoMenu extends StatelessWidget {
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                        fontSize: titleSize,
                       ),
                     ),
                     Text(
                       'P E R F E C T  N A I L S',
                       style: TextStyle(
-                        color: Color(0xFFF1E4C0),
-                        fontSize: 8,
-                        letterSpacing: .5,
+                        color: const Color(0xFFF1E4C0),
+                        fontSize: subtitleSize,
+                        letterSpacing: narrow ? .35 : .5,
                       ),
                     ),
                   ],

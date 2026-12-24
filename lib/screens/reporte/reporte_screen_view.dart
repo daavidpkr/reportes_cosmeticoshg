@@ -615,7 +615,6 @@ extension _ReporteScreenView on _ReporteScreenState {
         body: _vistaMovilBody(),
         selectedDestination: _destination,
         logoMenu: ReportLogoMenu(
-          compact: true,
           destination: _destination,
           onVerifyInvoices: _verificarFacturas,
           onSelected: (destination) {
