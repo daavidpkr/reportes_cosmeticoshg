@@ -72,6 +72,13 @@ class ReportMobileInvoiceCard extends StatelessWidget {
     final sellerValues = data.sellers.map((seller) => seller.value).toSet();
     final selectedSeller =
         sellerValues.contains(data.seller) ? data.seller : null;
+    final status = data.cancelled
+        ? 'Anulada'
+        : data.paid
+            ? 'Pagada'
+            : data.partialPayment
+                ? 'Abono'
+                : (data.statusLabel ?? 'Pendiente');
     return Container(
       decoration: BoxDecoration(
         color: statusColor?.withValues(
@@ -130,6 +137,41 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
+                        const SizedBox(height: 4),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 9, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: statusColor ?? context.hg.mutedText,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(status,
+                                  style: const TextStyle(
+                                      color: Colors.black87,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                            if (data.sellerDisplay?.isNotEmpty == true)
+                              Tooltip(
+                                message:
+                                    data.sellerTooltip ?? data.sellerDisplay!,
+                                child: Text(data.sellerDisplay!,
+                                    style: TextStyle(
+                                        color: context.hg.mutedText,
+                                        fontSize: 11.5)),
+                              ),
+                            if (data.nailPolish.isNotEmpty)
+                              Text('Esmaltes: ${data.nailPolish}',
+                                  style: TextStyle(
+                                      color: context.hg.mutedText,
+                                      fontSize: 11.5)),
+                          ],
+                        ),
                         if (data.onSellerChanged != null) ...[
                           const SizedBox(height: 6),
                           if (data.onSellerChanged != null)
@@ -181,9 +223,6 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                                     color: context.hg.mutedText, fontSize: 11),
                               ),
                             ),
-                          Text('Esmalte: ${data.nailPolish}',
-                              style: TextStyle(
-                                  color: context.hg.mutedText, fontSize: 11)),
                         ],
                         const SizedBox(height: 1),
                         Semantics(

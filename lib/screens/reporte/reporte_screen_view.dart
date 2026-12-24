@@ -484,6 +484,7 @@ extension _ReporteScreenView on _ReporteScreenState {
         cancelled: fila.anulada,
         paid: fila.pagada,
         partialPayment: fila.abonoParcial,
+        statusLabel: invoiceStatusLabel(invoiceStatus(fila)),
         seller: sellerCode ?? '',
         sellerDisplay: fila.anulada
             ? (seller?.etiquetaCompacta ?? 'No aplica')
@@ -513,23 +514,44 @@ extension _ReporteScreenView on _ReporteScreenState {
     );
   }
 
-  Widget _filtroEstadoMovil() => DropdownButtonFormField<String>(
-        isExpanded: true,
-        initialValue: _filtroEstado,
-        decoration: InputDecoration(
-          labelText: 'Estado',
-          isDense: true,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(999)),
-        ),
-        items: const [
-          DropdownMenuItem(value: 'todos', child: Text('Todos')),
-          DropdownMenuItem(value: 'pagados', child: Text('Pagados')),
-          DropdownMenuItem(value: 'pendientes', child: Text('Pendientes')),
-          DropdownMenuItem(value: 'anuladas', child: Text('Anuladas')),
+  Widget _filtroEstadoMovil() {
+    const options = [
+      ('todos', 'Todas'),
+      ('pendientes', 'Pendientes'),
+      ('abonos', 'Abono'),
+      ('vencidas', 'Vencidas'),
+      ('pagados', 'Pagadas'),
+      ('anuladas', 'Anuladas'),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          for (final option in options) ...[
+            ChoiceChip(
+              label: Text(option.$2),
+              selected: _filtroEstado == option.$1,
+              onSelected: (_) =>
+                  _actualizarFiltros(() => _filtroEstado = option.$1),
+              visualDensity: VisualDensity.compact,
+              labelStyle: TextStyle(
+                fontSize: 12,
+                fontWeight: _filtroEstado == option.$1
+                    ? FontWeight.w700
+                    : FontWeight.w400,
+              ),
+              side: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant),
+              selectedColor: context.hg.burgundy,
+              backgroundColor: Colors.transparent,
+            ),
+            const SizedBox(width: 7),
+          ],
         ],
-        onChanged: (v) =>
-            _actualizarFiltros(() => _filtroEstado = v ?? 'todos'),
-      );
+      ),
+    );
+  }
 
   Widget _filtroVendedorMovil() => DropdownButtonFormField<String>(
         isExpanded: true,
@@ -595,6 +617,7 @@ extension _ReporteScreenView on _ReporteScreenState {
         historicalColors: _historicalSummaryColors,
         monthlyColors: _monthlySummaryColors,
         labels: reportSummaryLabels,
+        onToggleDetail: () => _setMostrarResumen(false),
       );
 
   Widget _encabezadoMovil() => ReportMobileHeader(

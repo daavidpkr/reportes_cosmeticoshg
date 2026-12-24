@@ -1,4 +1,5 @@
 import '../../models/fila_venta.dart';
+import '../../models/invoice_status.dart';
 
 /// Criterios explícitos usados para filtrar y ordenar las filas del reporte.
 class ReportFilterCriteria {
@@ -64,10 +65,15 @@ class ReportFilterEngine {
           row.paymentTermDays?.toString() != criteria.paymentTerm) {
         return false;
       }
+      final status = invoiceStatus(row);
       return switch (criteria.status) {
-        'pagados' => row.pagada,
+        'pagados' => status == InvoiceStatus.paid,
+        // "Pendientes" is the existing broad bucket: it keeps the historical
+        // behavior and includes rows that are later refined as abono/vencida.
         'pendientes' => row.tieneDatos && !row.pagada && !row.anulada,
-        'anuladas' => row.anulada,
+        'abonos' => status == InvoiceStatus.partial,
+        'vencidas' => status == InvoiceStatus.overdue,
+        'anuladas' => status == InvoiceStatus.cancelled,
         _ => true,
       };
     }).where((item) {

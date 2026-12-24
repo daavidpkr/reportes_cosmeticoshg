@@ -12,6 +12,7 @@ class ReportSummaryCards extends StatelessWidget {
     required this.historicalColors,
     required this.monthlyColors,
     required this.labels,
+    this.onToggleDetail,
     super.key,
   });
 
@@ -21,6 +22,7 @@ class ReportSummaryCards extends StatelessWidget {
   final ({Color foreground, Color background}) historicalColors;
   final ({Color foreground, Color background}) monthlyColors;
   final List<String> labels;
+  final VoidCallback? onToggleDetail;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -182,6 +184,7 @@ class ReportMobileSummary extends StatelessWidget {
     required this.historicalColors,
     required this.monthlyColors,
     required this.labels,
+    this.onToggleDetail,
     super.key,
   });
 
@@ -190,100 +193,130 @@ class ReportMobileSummary extends StatelessWidget {
   final ({Color foreground, Color background}) historicalColors;
   final ({Color foreground, Color background}) monthlyColors;
   final List<String> labels;
+  final VoidCallback? onToggleDetail;
 
   @override
-  Widget build(BuildContext context) => GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 1.35,
-        children: [
-          _ReportMobileKpi(
-              labels[0],
-              '\$${historicalAggregates.historicalSales.toStringAsFixed(2)}',
-              Icons.payments_outlined,
-              historicalColors),
-          _ReportMobileKpi(
-              labels[1],
-              '\$${historicalAggregates.totalReceivable.toStringAsFixed(2)}',
-              Icons.account_balance_wallet_outlined,
-              historicalColors),
-          _ReportMobileKpi(
-              labels[2],
-              '${historicalAggregates.historicalNailPolish}',
-              Icons.brush_outlined,
-              historicalColors),
-          _ReportMobileKpi(labels[3], monthlyValues[0], Icons.payments_outlined,
-              monthlyColors),
-          _ReportMobileKpi(labels[4], monthlyValues[1],
-              Icons.check_circle_outline, monthlyColors),
-          _ReportMobileKpi(
-              labels[5], monthlyValues[2], Icons.schedule, monthlyColors),
-        ],
-      );
-}
-
-class _ReportMobileKpi extends StatelessWidget {
-  const _ReportMobileKpi(this.title, this.value, this.icon, this.colors);
-
-  final String title;
-  final String value;
-  final IconData icon;
-  final ({Color foreground, Color background}) colors;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
-        decoration: BoxDecoration(
-          color: colors.background,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.transparent),
+  Widget build(BuildContext context) {
+    final sales = _money(monthlyValues[0]);
+    final collected = _money(monthlyValues[1]);
+    final ratio = sales <= 0 ? 0.0 : (collected / sales).clamp(0.0, 1.0);
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(17),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [context.hg.plum, context.hg.burgundy],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(21),
+            border: Border.all(color: context.hg.plum.withValues(alpha: .45)),
+          ),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(
+                  child: Text(labels[3],
+                      style: TextStyle(
+                          color: Colors.white.withValues(alpha: .78),
+                          fontSize: 12.5))),
+              TextButton(
+                onPressed: onToggleDetail,
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white.withValues(alpha: .78),
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text('Ocultar detalle'),
+              ),
+            ]),
+            const SizedBox(height: 3),
+            Text(monthlyValues[0],
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 33,
+                    fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: LinearProgressIndicator(
+                    value: ratio,
+                    minHeight: 9,
+                    backgroundColor: context.hg.warning,
+                    valueColor: AlwaysStoppedAnimation(context.hg.positive))),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(
+                  child: _splitValue('Cobrado · ${(ratio * 100).round()}%',
+                      monthlyValues[1], context.hg.positive)),
+              Expanded(
+                  child: _splitValue(
+                      'Por cobrar · ${((1 - ratio) * 100).round()}%',
+                      monthlyValues[2],
+                      context.hg.warning,
+                      right: true)),
+            ]),
+          ]),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(title,
-                maxLines: 2,
-                textAlign: TextAlign.center,
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
+          decoration: BoxDecoration(
+              color: context.hg.panel,
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Histórico',
                 style: TextStyle(
                     color: context.hg.mutedText,
-                    fontSize: 12,
-                    height: 1.15,
+                    fontSize: 11,
                     fontWeight: FontWeight.w600)),
-            const SizedBox(height: 9),
-            Expanded(
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 25),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(value,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              color: colors.foreground,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700)),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Container(
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(
-                          color: colors.foreground.withValues(alpha: .10),
-                          borderRadius: BorderRadius.circular(8)),
-                      child: Icon(icon, size: 13, color: colors.foreground),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            const SizedBox(height: 8),
+            Row(children: [
+              _historyValue(
+                  context,
+                  '\$${historicalAggregates.historicalSales.toStringAsFixed(2)}',
+                  labels[0]),
+              _historyValue(
+                  context,
+                  '\$${historicalAggregates.totalReceivable.toStringAsFixed(2)}',
+                  labels[1]),
+              _historyValue(context,
+                  '${historicalAggregates.historicalNailPolish}', labels[2]),
+            ]),
+          ]),
         ),
-      );
+      ],
+    );
+  }
+
+  double _money(String value) =>
+      double.tryParse(value.replaceAll(RegExp(r'[^0-9.-]'), '')) ?? 0;
+  Widget _splitValue(String label, String value, Color color,
+          {bool right = false}) =>
+      Column(
+          crossAxisAlignment:
+              right ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Text(label,
+                style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            Text(value,
+                style: TextStyle(
+                    color: color, fontSize: 18, fontWeight: FontWeight.w700))
+          ]);
+  Widget _historyValue(BuildContext context, String value, String label) =>
+      Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value,
+            style: TextStyle(
+                color: context.hg.warning,
+                fontSize: 16,
+                fontWeight: FontWeight.w700)),
+        Text(label, style: TextStyle(color: context.hg.mutedText, fontSize: 11))
+      ]));
 }

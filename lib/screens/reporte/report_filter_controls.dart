@@ -42,11 +42,9 @@ class ReportMobileFilterControls extends StatelessWidget {
             child: search,
           ),
           const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: seller),
-            const SizedBox(width: 8),
-            Expanded(child: status)
-          ]),
+          status,
+          const SizedBox(height: 8),
+          Row(children: [Expanded(child: seller)]),
           const SizedBox(height: 8),
           paymentTerm,
           const SizedBox(height: 12),

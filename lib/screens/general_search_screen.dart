@@ -341,14 +341,14 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
     return Card(
       key: ValueKey(
           'global-card-${invoice.reportMonth}-${row.numero}-${row.referencia}'),
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 9),
       color: cardColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: borderColor, width: 1.4),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
@@ -370,8 +370,11 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
             ),
           ]),
           Text('${invoice.reportMonth} · Fila ${row.numero}',
-              style: Theme.of(context).textTheme.bodySmall),
-          const Divider(height: 24),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: context.hg.mutedText)),
+          const Divider(height: 18),
           _mobileCustomerDetail(invoice, 'Cliente', row.cliente),
           _mobileCustomerDetail(
               invoice, 'Nombre comercial', row.nombreComercial),
@@ -463,7 +466,10 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Búsqueda general',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 3),
+              Text('Busca una factura y registra sus abonos.',
+                  style: TextStyle(color: context.hg.mutedText, fontSize: 13)),
               const SizedBox(height: 12),
               TextField(
                 key: const ValueKey('global-search-field'),
@@ -472,7 +478,19 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
                 decoration: InputDecoration(
                   hintText: 'Buscar uno o varios términos separados por comas',
                   prefixIcon: const Icon(Icons.search),
-                  border: const OutlineInputBorder(),
+                  filled: true,
+                  fillColor: context.hg.input,
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant)),
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant)),
+                  focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: context.hg.plum)),
                   suffixIcon: _controller.text.isEmpty
                       ? null
                       : IconButton(
