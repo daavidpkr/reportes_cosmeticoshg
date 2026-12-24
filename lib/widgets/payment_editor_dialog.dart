@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/fila_venta.dart';
+import 'hg_dialog_tokens.dart';
 
 enum PaymentEditorAction { save, delete }
 
@@ -83,6 +84,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   DateTime? paymentDate = initialPayment.fecha ??
       (defaultDateToToday ? fechaActualEcuador() : null);
   var fullPayment = initialFullPayment || lockFullPayment;
+  var saving = false;
   String? paymentMethod = initialPayment.metodoPago;
   var showComment = commentController.text.trim().isNotEmpty;
   if (fullPayment && availableBalance > .005) {
@@ -93,6 +95,12 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, update) => AlertDialog(
+        backgroundColor: HgDialogTokens.panel(context),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(26),
+          side: BorderSide(color: HgDialogTokens.border(context)),
+        ),
         titlePadding: const EdgeInsets.fromLTRB(24, 22, 14, 10),
         contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
         actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
@@ -157,16 +165,21 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                       onChanged: (value) {
                         final amount =
                             double.tryParse(value.replaceAll(',', '.'));
-                        if (fullPayment &&
-                            (amount == null ||
-                                (amount - availableBalance).abs() > .005)) {
-                          update(() => fullPayment = false);
-                        }
+                        update(() {
+                          if (fullPayment &&
+                              (amount == null ||
+                                  (amount - availableBalance).abs() > .005)) {
+                            fullPayment = false;
+                          }
+                        });
                       },
-                      decoration: const InputDecoration(
-                        prefixText: '\$ ',
-                        border: OutlineInputBorder(),
-                      ),
+                      decoration: hgDialogInputDecoration(context,
+                          prefix: const Padding(
+                            padding: EdgeInsets.only(left: 14, right: 4),
+                            child: Text('\$',
+                                style: TextStyle(
+                                    fontSize: 26, fontWeight: FontWeight.w700)),
+                          )),
                       validator: (value) {
                         final message = validarValorAbono(value ?? '');
                         if (message != null) return message;
@@ -177,6 +190,32 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                         }
                         return null;
                       },
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 7),
+                      child: Text.rich(
+                          TextSpan(children: [
+                            const TextSpan(text: 'Saldo pendiente '),
+                            TextSpan(
+                                text:
+                                    '\$${availableBalance.toStringAsFixed(2)}',
+                                style: TextStyle(
+                                    color: HgDialogTokens.accent(context),
+                                    fontWeight: FontWeight.w700)),
+                            const TextSpan(text: ' · quedará '),
+                            TextSpan(
+                                text:
+                                    '\$${_remainingBalance(amountController.text, availableBalance).toStringAsFixed(2)}',
+                                style: TextStyle(
+                                    color: HgDialogTokens.accent(context),
+                                    fontWeight: FontWeight.w700)),
+                          ]),
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              color: HgDialogTokens.muted(context))),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -212,10 +251,8 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                       controller: receiptController,
                       keyboardType: TextInputType.number,
                       validator: (value) => validarNumeroRecibo(value ?? ''),
-                      decoration: const InputDecoration(
-                        hintText: 'Opcional',
-                        border: OutlineInputBorder(),
-                      ),
+                      decoration: hgDialogInputDecoration(context,
+                          hintText: 'Opcional'),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -471,34 +508,38 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
               ),
             ),
           FilledButton(
-            onPressed: () {
-              if (!(formKey.currentState?.validate() ?? false)) return;
-              if (!metodosPagoPermitidos.contains(paymentMethod)) {
-                update(() {});
-                return;
-              }
-              Navigator.pop(
-                context,
-                PaymentEditorResult.save(
-                  Abono(
-                    valor: double.tryParse(
-                          amountController.text.replaceAll(',', '.'),
-                        ) ??
-                        0,
-                    numeroRecibo: receiptController.text.trim().isEmpty
-                        ? null
-                        : int.parse(receiptController.text.trim()),
-                    comentario: commentController.text.trim(),
-                    fecha: paymentDate,
-                    metodoPago: paymentMethod,
-                    numeroCheque: paymentMethod == 'cheque'
-                        ? checkNumberController.text.trim()
-                        : null,
-                  ),
-                ),
-              );
-            },
-            child: const Text('Guardar'),
+            onPressed: saving
+                ? null
+                : () {
+                    if (!(formKey.currentState?.validate() ?? false)) return;
+                    if (!metodosPagoPermitidos.contains(paymentMethod)) {
+                      update(() {});
+                      return;
+                    }
+                    update(() => saving = true);
+                    Navigator.pop(
+                      context,
+                      PaymentEditorResult.save(
+                        Abono(
+                          valor: double.tryParse(
+                                amountController.text.replaceAll(',', '.'),
+                              ) ??
+                              0,
+                          numeroRecibo: receiptController.text.trim().isEmpty
+                              ? null
+                              : int.parse(receiptController.text.trim()),
+                          comentario: commentController.text.trim(),
+                          fecha: paymentDate,
+                          metodoPago: paymentMethod,
+                          numeroCheque: paymentMethod == 'cheque'
+                              ? checkNumberController.text.trim()
+                              : null,
+                        ),
+                      ),
+                    );
+                  },
+            child: Text(
+                saving ? 'Guardando...' : _saveLabel(amountController.text)),
           ),
         ],
       ),
@@ -516,3 +557,15 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
 
 String _formatDate(DateTime value) =>
     '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+
+double _remainingBalance(String raw, double available) {
+  final amount = double.tryParse(raw.trim().replaceAll(',', '.')) ?? 0;
+  return (available - amount).clamp(0, double.infinity).toDouble();
+}
+
+String _saveLabel(String raw) {
+  final amount = double.tryParse(raw.trim().replaceAll(',', '.'));
+  return amount != null && amount > 0
+      ? 'Guardar \$${amount.toStringAsFixed(2)}'
+      : 'Guardar abono';
+}

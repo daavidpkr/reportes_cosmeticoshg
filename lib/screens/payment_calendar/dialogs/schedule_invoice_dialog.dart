@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/payment_calendar_entry.dart';
 import '../../../services/payment_calendar_repository.dart';
+import '../../../widgets/hg_dialog_tokens.dart';
 import '../widgets/pending_invoice_card.dart';
 import 'day_invoices_dialog.dart';
 
@@ -78,6 +79,11 @@ class _ScheduleInvoiceDialogState extends State<_ScheduleInvoiceDialog> {
   @override
   Widget build(BuildContext context) => Dialog(
         insetPadding: const EdgeInsets.all(16),
+        backgroundColor: HgDialogTokens.panel(context),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: BorderSide(color: HgDialogTokens.border(context))),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720, maxHeight: 720),
           child: Padding(
@@ -86,34 +92,43 @@ class _ScheduleInvoiceDialogState extends State<_ScheduleInvoiceDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Programar factura',
-                            style: Theme.of(context).textTheme.headlineSmall),
-                        Text(longCalendarDate(widget.day)),
-                      ],
+                Container(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 14, 18),
+                  margin: const EdgeInsets.only(
+                      bottom: 16, left: -20, right: -20, top: -20),
+                  decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                          colors: [Color(0xFF591530), Color(0xFF3D1A4A)])),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Programar factura',
+                              style: TextStyle(
+                                  fontSize: 19, fontWeight: FontWeight.w700)),
+                          Text(longCalendarDate(widget.day),
+                              style: TextStyle(
+                                  color: HgDialogTokens.muted(context),
+                                  fontSize: 13)),
+                        ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Cerrar',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                ]),
-                const SizedBox(height: 12),
+                    IconButton(
+                      tooltip: 'Cerrar',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ]),
+                ),
                 TextField(
                   key: const ValueKey('schedule-invoice-search'),
                   controller: _search,
                   autofocus: true,
                   onChanged: _changed,
-                  decoration: const InputDecoration(
-                    labelText: 'Buscar factura o cliente',
-                    prefixIcon: Icon(Icons.search),
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: hgDialogInputDecoration(context,
+                      hintText: 'Buscar factura o cliente',
+                      prefix: const Icon(Icons.search)),
                 ),
                 const SizedBox(height: 12),
                 Flexible(
@@ -148,24 +163,36 @@ class _ScheduleInvoiceDialogState extends State<_ScheduleInvoiceDialog> {
                                       const Divider(height: 1),
                                   itemBuilder: (context, index) {
                                     final invoice = _invoices[index];
-                                    return ListTile(
-                                      key: ValueKey(
-                                          'schedulable-${invoice.facturaId}'),
-                                      title: Text(
-                                        'REF. ${visibleInvoiceReference(invoice.facturaId)} · ${invoice.cliente}',
+                                    return Card(
+                                      margin: EdgeInsets.zero,
+                                      color: HgDialogTokens.input(context),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(15),
+                                          side: BorderSide(
+                                              color: HgDialogTokens.border(
+                                                  context))),
+                                      child: ListTile(
+                                        key: ValueKey(
+                                            'schedulable-${invoice.facturaId}'),
+                                        title: Text(
+                                          'REF. ${visibleInvoiceReference(invoice.facturaId)} · ${invoice.cliente}',
+                                        ),
+                                        subtitle: Text([
+                                          if (invoice
+                                              .nombreComercial.isNotEmpty)
+                                            invoice.nombreComercial,
+                                          'Factura: ${invoice.invoiceNumber}',
+                                          'Saldo: \$${invoice.balance.toStringAsFixed(2)}',
+                                          if (invoice.reminderDate != null)
+                                            'Programada: ${calendarDate(invoice.reminderDate!)}',
+                                        ].join('\n')),
+                                        isThreeLine: true,
+                                        trailing:
+                                            const Icon(Icons.chevron_right),
+                                        onTap: () => Navigator.pop(
+                                            context, invoice.facturaId),
                                       ),
-                                      subtitle: Text([
-                                        if (invoice.nombreComercial.isNotEmpty)
-                                          invoice.nombreComercial,
-                                        'Factura: ${invoice.invoiceNumber}',
-                                        'Saldo: \$${invoice.balance.toStringAsFixed(2)}',
-                                        if (invoice.reminderDate != null)
-                                          'Programada: ${calendarDate(invoice.reminderDate!)}',
-                                      ].join('\n')),
-                                      isThreeLine: true,
-                                      trailing: const Icon(Icons.chevron_right),
-                                      onTap: () => Navigator.pop(
-                                          context, invoice.facturaId),
                                     );
                                   },
                                 ),
