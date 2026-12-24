@@ -16,7 +16,8 @@ language sql stable security definer set search_path = public, pg_temp
 as $$
   with input as (
     select translate(lower(trim(coalesce(p_search, ''))),
-      'áéíóúüñ', 'aeiouun') as q
+      chr(225) || chr(233) || chr(237) || chr(243) || chr(250) || chr(252) || chr(241),
+      'aeiouun') as q
   )
   select row.mes_reporte, row.nro_fila, invoice.ref_fact, invoice.cliente,
     invoice.nombre_comercial, invoice.fecha, invoice.nro_fact, row.vendedor,
@@ -25,7 +26,8 @@ as $$
     coalesce(row.comentarios_abonos, '[]'::jsonb), terms.payment_term_days,
     reminder.payment_date,
     case when invoice.operational_status = 'cancelled' then 'anulada'
-         when invoice.venta - payments.total <= .005 then 'pagada' else 'pendiente' end
+         when invoice.venta - payments.total <= .005 then 'pagada'
+         else 'pendiente' end
   from public.reportes_ventas row
   join public.facturas_maestras invoice
     on invoice.organization_id = row.organization_id
@@ -57,19 +59,19 @@ as $$
     and reminder.payment_date is not null
     and (
       input.q = ''
-      or translate(lower(coalesce(invoice.ref_fact, '')), 'áéíóúüñ', 'aeiouun') like '%' || input.q || '%'
-      or translate(lower(coalesce(invoice.nro_fact, '')), 'áéíóúüñ', 'aeiouun') like '%' || input.q || '%'
-      or translate(lower(coalesce(invoice.cliente, '')), 'áéíóúüñ', 'aeiouun') like '%' || input.q || '%'
-      or translate(lower(coalesce(invoice.nombre_comercial, '')), 'áéíóúüñ', 'aeiouun') like '%' || input.q || '%'
+      or translate(lower(coalesce(invoice.ref_fact, '')), chr(225) || chr(233) || chr(237) || chr(243) || chr(250) || chr(252) || chr(241), 'aeiouun') like '%' || input.q || '%'
+      or translate(lower(coalesce(invoice.nro_fact, '')), chr(225) || chr(233) || chr(237) || chr(243) || chr(250) || chr(252) || chr(241), 'aeiouun') like '%' || input.q || '%'
+      or translate(lower(coalesce(invoice.cliente, '')), chr(225) || chr(233) || chr(237) || chr(243) || chr(250) || chr(252) || chr(241), 'aeiouun') like '%' || input.q || '%'
+      or translate(lower(coalesce(invoice.nombre_comercial, '')), chr(225) || chr(233) || chr(237) || chr(243) || chr(250) || chr(252) || chr(241), 'aeiouun') like '%' || input.q || '%'
     )
   order by
-    case when translate(lower(coalesce(invoice.ref_fact, '')), 'áéíóúüñ', 'aeiouun') = input.q
-           or translate(lower(coalesce(invoice.nro_fact, '')), 'áéíóúüñ', 'aeiouun') = input.q then 0
-         when translate(lower(coalesce(invoice.ref_fact, '')), 'áéíóúüñ', 'aeiouun') like input.q || '%'
-           or translate(lower(coalesce(invoice.nro_fact, '')), 'áéíóúüñ', 'aeiouun') like input.q || '%' then 1
-         when translate(lower(coalesce(invoice.ref_fact, '')), 'áéíóúüñ', 'aeiouun') like '%' || input.q || '%'
-           or translate(lower(coalesce(invoice.nro_fact, '')), 'áéíóúüñ', 'aeiouun') like '%' || input.q || '%' then 2
-         when translate(lower(coalesce(invoice.cliente, '')), 'áéíóúüñ', 'aeiouun') like '%' || input.q || '%' then 3
+    case when translate(lower(coalesce(invoice.ref_fact, '')), chr(225) || chr(233) || chr(237) || chr(243) || chr(250) || chr(252) || chr(241), 'aeiouun') = input.q
+           or translate(lower(coalesce(invoice.nro_fact, '')), chr(225) || chr(233) || chr(237) || chr(243) || chr(250) || chr(252) || chr(241), 'aeiouun') = input.q then 0
+         when translate(lower(coalesce(invoice.ref_fact, '')), chr(225) || chr(233) || chr(237) || chr(243) || chr(250) || chr(252) || chr(241), 'aeiouun') like input.q || '%'
+           or translate(lower(coalesce(invoice.nro_fact, '')), chr(225) || chr(233) || chr(237) || chr(243) || chr(250) || chr(252) || chr(241), 'aeiouun') like input.q || '%' then 1
+         when translate(lower(coalesce(invoice.ref_fact, '')), chr(225) || chr(233) || chr(237) || chr(243) || chr(250) || chr(252) || chr(241), 'aeiouun') like '%' || input.q || '%'
+           or translate(lower(coalesce(invoice.nro_fact, '')), chr(225) || chr(233) || chr(237) || chr(243) || chr(250) || chr(252) || chr(241), 'aeiouun') like '%' || input.q || '%' then 2
+         when translate(lower(coalesce(invoice.cliente, '')), chr(225) || chr(233) || chr(237) || chr(243) || chr(250) || chr(252) || chr(241), 'aeiouun') like '%' || input.q || '%' then 3
          else 4 end,
     reminder.payment_date, invoice.ref_fact, row.mes_reporte, row.nro_fila
   offset greatest(coalesce(p_offset, 0), 0)
