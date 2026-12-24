@@ -78,7 +78,7 @@ class ReportMobileScaffold extends StatelessWidget {
             automaticallyImplyLeading: false,
             leading: showBackButton
                 ? IconButton(
-                    tooltip: 'Atrás',
+                    tooltip: 'AtrÃ¡s',
                     onPressed: onBack,
                     icon: const Icon(Icons.arrow_back),
                   )
@@ -97,7 +97,7 @@ class ReportMobileScaffold extends StatelessWidget {
             title: logoMenu,
             actions: [
               PopupMenuButton<ReportMobileMenuAction>(
-                tooltip: 'Abrir menú',
+                tooltip: 'Abrir menÃº',
                 icon: const Icon(Icons.menu),
                 onSelected: (action) {
                   switch (action) {
@@ -131,7 +131,7 @@ class ReportMobileScaffold extends StatelessWidget {
                     checked: catalogsActive,
                     child: const ListTile(
                       leading: Icon(Icons.auto_stories_outlined),
-                      title: Text('Catálogos'),
+                      title: Text('CatÃ¡logos'),
                     ),
                   ),
                   const PopupMenuDivider(),
@@ -166,14 +166,6 @@ class ReportMobileScaffold extends StatelessWidget {
                       title: const Text('Cambiar tema'),
                     ),
                   ),
-                  if (false)
-                    const PopupMenuItem(
-                      value: ReportMobileMenuAction.logout,
-                      child: ListTile(
-                        leading: Icon(Icons.logout),
-                        title: Text('Cerrar sesión'),
-                      ),
-                    ),
                 ],
               ),
               const SizedBox(width: 8),

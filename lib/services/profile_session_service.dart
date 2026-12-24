@@ -196,18 +196,21 @@ class ProfileSessionService {
       );
       final session = response.session;
       final user = response.user;
-      if (session == null || user == null)
+      if (session == null || user == null) {
         return 'No se recibió una sesión válida.';
+      }
       final profile = await resolveProfile(user);
       if (profile == null || profile.organizationId.isEmpty) {
         return 'El usuario no tiene una organización autorizada.';
       }
-      await storage.saveSession(
-        session,
-        remember: remember,
-        makeActive: false,
-      );
-      if (remember) await storage.saveMetadata(profile);
+      if (remember) {
+        await storage.saveSession(
+          session,
+          remember: true,
+          makeActive: false,
+        );
+        await storage.saveMetadata(profile);
+      }
       return null;
     } on AuthException catch (error) {
       return error.statusCode == '400' || error.statusCode == '401'
@@ -222,21 +225,14 @@ class ProfileSessionService {
 
   StoredProfile? profileFor(User user) {
     final metadata = {...user.appMetadata, ...?user.userMetadata};
-    final organizationId = metadata['organization_id']?.toString() ?? '';
-    final environment = metadata['organization_environment']?.toString() ??
-        metadata['environment']?.toString() ??
-        (organizationId == '5d8b40ec-a782-47d5-bdd0-86bd70ff1a9c'
-            ? 'Producción'
-            : 'No definido');
     return StoredProfile(
       uid: user.id,
       email: user.email ?? 'Sin correo',
-      organizationId: organizationId,
-      organizationName: metadata['organization_name']?.toString() ??
-          (organizationId == '5d8b40ec-a782-47d5-bdd0-86bd70ff1a9c'
-              ? 'Cosméticos HG'
-              : 'No disponible'),
-      environment: environment,
+      organizationId: metadata['organization_id']?.toString() ?? '',
+      organizationName: metadata['organization_name']?.toString() ?? '',
+      environment: metadata['organization_environment']?.toString() ??
+          metadata['environment']?.toString() ??
+          '',
       lastUsedAt: DateTime.now(),
     );
   }
@@ -252,28 +248,40 @@ class ProfileSessionService {
   }
 
   Future<StoredProfile?> resolveProfile(User user) async {
-    final fallback = profileFor(user);
-    if (fallback == null || fallback.organizationId.isEmpty) return fallback;
-    try {
-      final row = await Supabase.instance.client
-          .from('organizations')
-          .select('name, environment')
-          .eq('id', fallback.organizationId)
-          .maybeSingle();
-      if (row == null) return fallback;
-      return StoredProfile(
-        uid: fallback.uid,
-        email: fallback.email,
-        organizationId: fallback.organizationId,
-        organizationName: row['name']?.toString() ?? fallback.organizationName,
-        environment: row['environment']?.toString() == 'testing'
-            ? 'Pruebas'
-            : 'Producción',
-        lastUsedAt: DateTime.now(),
-      );
-    } catch (_) {
-      return fallback;
-    }
+    return _resolveProfileFromMembership(user);
+  }
+
+  Future<StoredProfile?> _resolveProfileFromMembership(User user) async {
+    final fallback = profileFor(user)!;
+    final client = Supabase.instance.client;
+    final membership = await client
+        .from('organization_members')
+        .select('organization_id')
+        .eq('user_id', user.id)
+        .eq('active', true)
+        .maybeSingle();
+    final organizationId =
+        membership?['organization_id']?.toString() ?? fallback.organizationId;
+    if (organizationId.isEmpty) return fallback;
+    final organization = await client
+        .from('organizations')
+        .select('name, environment')
+        .eq('id', organizationId)
+        .maybeSingle();
+    if (organization == null) return fallback;
+    final environment = organization['environment']?.toString();
+    return StoredProfile(
+      uid: user.id,
+      email: user.email ?? fallback.email,
+      organizationId: organizationId,
+      organizationName: organization['name']?.toString() ?? 'No disponible',
+      environment: environment == 'testing'
+          ? 'Pruebas'
+          : environment == 'production'
+              ? 'Producción'
+              : 'No definido',
+      lastUsedAt: DateTime.now(),
+    );
   }
 
   Future<void> forgetCurrentSession() async {

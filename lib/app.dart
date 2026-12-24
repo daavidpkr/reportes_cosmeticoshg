@@ -106,7 +106,7 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
       final response = await _auth.setSession(refreshToken);
       if (response.user?.id != profile.uid) return false;
       final resolved =
-          ProfileSessionService.instance.profileFor(response.user!);
+          await ProfileSessionService.instance.resolveProfile(response.user!);
       if (resolved == null ||
           resolved.organizationId != profile.organizationId) {
         return false;
