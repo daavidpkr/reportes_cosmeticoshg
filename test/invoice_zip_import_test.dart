@@ -560,7 +560,7 @@ void main() {
       _file('dos.xml', utf8.encode(_xml('022'))),
     ]);
     final review = const InvoiceBatchImporter().review(batch, store: store);
-    await tester.binding.setSurfaceSize(const Size(390, 844));
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(

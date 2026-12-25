@@ -101,32 +101,40 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
           borderRadius: BorderRadius.circular(26),
           side: BorderSide(color: HgDialogTokens.border(context)),
         ),
-        titlePadding: const EdgeInsets.fromLTRB(24, 22, 14, 10),
+        titlePadding: EdgeInsets.zero,
         contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
         actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
-        title: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('ABONO DE FACTURA',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        title: Container(
+          padding: const EdgeInsets.fromLTRB(22, 18, 14, 16),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xff591530), Color(0xff3d1a4a)],
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('ABONO DE FACTURA',
+                        style: TextStyle(
+                            color: Color(0xffc9a8d4),
+                            fontSize: 11,
                             letterSpacing: 1.4,
-                            fontWeight: FontWeight.w900,
-                            color: Theme.of(context).colorScheme.primary,
-                          )),
-                  const SizedBox(height: 4),
-                  Text(title),
-                ],
+                            fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 4),
+                    Text(title),
+                  ],
+                ),
               ),
-            ),
-            IconButton(
-              tooltip: 'Cerrar',
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close),
-            ),
-          ],
+              IconButton(
+                tooltip: 'Cerrar',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
         ),
         content: SizedBox(
           width: 520,
@@ -508,6 +516,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
               ),
             ),
           FilledButton(
+            key: const ValueKey('payment-save'),
             onPressed: saving
                 ? null
                 : () {

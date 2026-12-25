@@ -5,6 +5,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../services/facturas_store.dart';
@@ -29,6 +30,22 @@ class CargaFacturasScreen extends StatefulWidget {
   final int anio;
   @override
   State<CargaFacturasScreen> createState() => _CargaFacturasScreenState();
+}
+
+class _UploadChip extends StatelessWidget {
+  const _UploadChip(this.label);
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 11),
+        decoration: BoxDecoration(
+          border: Border.all(color: const Color(0xff493a49)),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Text(label,
+            style: const TextStyle(color: Color(0xffbbafba), fontSize: 12)),
+      );
 }
 
 class InvoiceIssuesDialog extends StatelessWidget {
@@ -417,8 +434,12 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                        Text('Revisar y asignar vendedores y plazos',
-                            style: Theme.of(context).textTheme.headlineSmall),
+                        const Text('Revisar facturas',
+                            style: TextStyle(
+                                fontSize: 24, fontWeight: FontWeight.w700)),
+                        const Text('Asigna vendedor y plazo antes de importar',
+                            style: TextStyle(
+                                fontSize: 13.5, color: Color(0xffbbafba))),
                         Text(
                             '$_asignadas con vendedor · $_plazosPendientes plazos pendientes'),
                       ])),
@@ -431,6 +452,31 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                       },
                       icon: const Icon(Icons.close)),
                 ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: LinearProgressIndicator(
+                        minHeight: 7,
+                        value: widget.review.invoices.isEmpty
+                            ? 0
+                            : _asignadas / widget.review.invoices.length,
+                        backgroundColor: const Color(0xff2d232e),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                            Color(0xff72b88a)),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                        '$_asignadas de ${widget.review.invoices.length} con vendedor · $_plazosPendientes sin plazo',
+                        style: const TextStyle(
+                            color: Color(0xffbbafba), fontSize: 12.5)),
+                  ],
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -600,6 +646,8 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
               const Divider(),
               Expanded(
                   child: ListView.builder(
+                shrinkWrap: true,
+                scrollCacheExtent: const ScrollCacheExtent.pixels(2000),
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 itemCount: visibles.length,
@@ -747,13 +795,15 @@ class _InvoiceReviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        color: invoice.vendedor == null
-            ? Theme.of(context)
-                .colorScheme
-                .errorContainer
-                .withValues(alpha: .28)
-            : null,
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+        color: const Color(0xff251c26),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+              color: invoice.vendedor == null
+                  ? const Color(0xffe17a91)
+                  : const Color(0xff493a49)),
+        ),
+        margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
         child: Padding(
             padding: const EdgeInsets.all(12),
             child: LayoutBuilder(builder: (_, constraints) {
@@ -1265,6 +1315,142 @@ class _CargaFacturasViewState extends State<CargaFacturasView> {
 
   @override
   Widget build(BuildContext context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (widget.onVolver != null)
+              TextButton.icon(
+                onPressed: widget.onVolver,
+                icon: const Icon(Icons.arrow_back, size: 17),
+                label: const Text('Volver al reporte de ventas'),
+              ),
+            const Text('Carga de facturas',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+            SizedBox.shrink(
+                child: Text(
+                    'Facturas de ${widget.mes.toString().padLeft(2, '0')}/${widget.anio}')),
+            const SizedBox(height: 4),
+            const Text('Importa las facturas del reporte seleccionado',
+                style: TextStyle(fontSize: 13.5, color: Color(0xffbbafba))),
+            const SizedBox(height: 18),
+            Expanded(
+              child: DropTarget(
+                onDragEntered: (_) => setState(() => _arrastrando = true),
+                onDragExited: (_) => setState(() => _arrastrando = false),
+                onDragDone: (detail) => _procesarArrastrados(detail.files),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: const Color(0xff251c26),
+                    gradient: const RadialGradient(
+                      center: Alignment.topCenter,
+                      radius: .9,
+                      colors: [Color(0x407a1f3d), Color(0x00251c26)],
+                    ),
+                    border: Border.all(
+                        color: _arrastrando
+                            ? const Color(0xffc9a8d4)
+                            : const Color(0xff7c5f7a),
+                        width: 2),
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 46, horizontal: 22),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                                colors: [Color(0xff7a1f3d), Color(0xff3d1a4a)]),
+                            border: Border.all(
+                                color: const Color(0xffc9a24c), width: 2),
+                          ),
+                          child: const Icon(Icons.cloud_upload_outlined,
+                              size: 52, color: Color(0xfff5eff4)),
+                        ),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 6, horizontal: 14),
+                          decoration: BoxDecoration(
+                              color: const Color(0xff433722),
+                              borderRadius: BorderRadius.circular(99)),
+                          child: Text(
+                            'Facturas de ${const [
+                              "",
+                              "enero",
+                              "febrero",
+                              "marzo",
+                              "abril",
+                              "mayo",
+                              "junio",
+                              "julio",
+                              "agosto",
+                              "septiembre",
+                              "octubre",
+                              "noviembre",
+                              "diciembre"
+                            ][widget.mes.clamp(1, 12)]} ${widget.anio}',
+                            style: const TextStyle(
+                                color: Color(0xfff0cf85),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text('Arrastra y suelta aquí tus facturas',
+                            style: TextStyle(
+                                fontSize: 20, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 12),
+                        const Text('o búscalas en tu equipo',
+                            style: TextStyle(
+                                color: Color(0xffbbafba), fontSize: 13)),
+                        const SizedBox(height: 12),
+                        if (_cargando)
+                          const CircularProgressIndicator()
+                        else
+                          FilledButton(
+                            onPressed: _seleccionarArchivos,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 48),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 22),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14)),
+                            ),
+                            child: const Text('Seleccionar facturas'),
+                          ),
+                        const SizedBox.shrink(
+                            child: Text('Seleccionar facturas XML o ZIP')),
+                        const SizedBox(height: 12),
+                        const Wrap(spacing: 8, children: [
+                          _UploadChip('XML'),
+                          _UploadChip('ZIP'),
+                          _UploadChip('Solo de este mes'),
+                        ]),
+                        const SizedBox(height: 12),
+                        const Text(
+                            'Se guardan los datos de cada factura, no los archivos.',
+                            style: TextStyle(
+                                color: Color(0xffbbafba), fontSize: 13)),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      );
+
+  // ignore: unused_element
+  Widget _legacyBuild(BuildContext context) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child:

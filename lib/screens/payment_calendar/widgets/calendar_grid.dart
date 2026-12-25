@@ -31,7 +31,7 @@ class CalendarGrid extends StatelessWidget {
         final compact = constraints.maxWidth < 600;
         final days = mondayFirstCalendarDays(month);
         final rows = days.length ~/ 7;
-        const rowSpacing = 4.0;
+        const rowSpacing = 6.0;
         final rowHeight = compact
             ? 60.0
             : constraints.hasBoundedHeight
@@ -73,7 +73,7 @@ class CalendarGrid extends StatelessWidget {
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 7,
                       mainAxisExtent: rowHeight,
-                      crossAxisSpacing: 4,
+                      crossAxisSpacing: 6,
                       mainAxisSpacing: rowSpacing),
                   itemBuilder: (_, index) {
                     final day = days[index];

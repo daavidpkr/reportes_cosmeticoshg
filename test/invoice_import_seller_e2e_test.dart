@@ -101,7 +101,7 @@ void main() {
         .onPressed!
         .call();
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Guardar'));
+    await tester.tap(find.byKey(const ValueKey('payment-save')));
     await tester.pumpAndSettle();
     expect(invoice.pago?.valor, 80);
 

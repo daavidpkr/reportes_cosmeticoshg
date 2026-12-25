@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/invoice_status.dart';
@@ -231,6 +230,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
         child: Text(value, maxLines: 1, style: style),
       );
 
+  // ignore: unused_element
   ReportInvoiceRow _row(BuildContext context, GlobalInvoiceRow invoice,
       ReportTableGeometry geometry, double scale) {
     final row = invoice.row;
@@ -474,31 +474,13 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
 
   Widget _results(BuildContext context, ReportResponsiveLayout layout,
       ReportTableGeometry geometry) {
-    final useMobileCards = widget.useMobileCards ??
-        (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
-    if (useMobileCards) {
-      return ListView(
-        key: const ValueKey('global-search-cards'),
-        children: [
-          ..._rows.map((invoice) => _mobileCard(context, invoice)),
-          if (_footer case final footer?) footer,
-        ],
-      );
-    }
-    return ReportTableContentFrame(
-      minimumWidth: geometry.tableWidth,
-      table: ReportInvoiceTable(
-        mode: ReportInvoiceTableMode.globalSearch,
-        geometry: geometry,
-        scale: layout.tableScale,
-        headingFontSize: layout.tableHeadingFontSize,
-        dataFontSize: layout.tableFontSize,
-        headerBuilder: (label, _) => Text(label),
-        rows: _rows
-            .map((item) => _row(context, item, geometry, layout.tableScale))
-            .toList(growable: false),
-      ),
-      footer: _footer,
+    return ListView(
+      key: const ValueKey('global-search-cards'),
+      padding: const EdgeInsets.only(bottom: 18),
+      children: [
+        ..._rows.map((invoice) => _mobileCard(context, invoice)),
+        if (_footer case final footer?) footer,
+      ],
     );
   }
 
@@ -508,7 +490,8 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
           final layout = ReportResponsiveLayout.forWidth(constraints.maxWidth);
           final geometry = layout.table;
           return Padding(
-            padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+            padding: EdgeInsets.fromLTRB(constraints.maxWidth <= 700 ? 12 : 20,
+                26, constraints.maxWidth <= 700 ? 12 : 20, 0),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Búsqueda general',

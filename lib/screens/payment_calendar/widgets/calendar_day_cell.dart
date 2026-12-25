@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../models/payment_calendar_entry.dart';
-import 'pending_invoice_card.dart';
 
 class CalendarDayCell extends StatelessWidget {
   const CalendarDayCell({
@@ -29,14 +28,15 @@ class CalendarDayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final weekend = day.weekday >= DateTime.saturday;
+    final overdue = day.isBefore(DateTime.now());
+    final hasInvoices = entries.isNotEmpty && onAdd == null;
     return Semantics(
       button: true,
       label: '${day.day}, ${entries.length} facturas pendientes',
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(13),
         child: AnimatedContainer(
           key: ValueKey('calendar-day-${day.toIso8601String()}'),
           duration: const Duration(milliseconds: 140),
@@ -46,128 +46,95 @@ class CalendarDayCell extends StatelessWidget {
             color: selected
                 ? const Color(0xff482232)
                 : weekend
-                    ? colors.surfaceContainerHighest.withValues(alpha: .45)
-                    : colors.surface,
-            borderRadius: BorderRadius.circular(10),
+                    ? const Color(0xff1d161e)
+                    : const Color(0xff251c26),
+            borderRadius: BorderRadius.circular(13),
             border: Border.all(
-              color: today ? const Color(0xffc9a8d4) : colors.outlineVariant,
-              width: today ? 2 : 1,
+              color:
+                  selected ? const Color(0xffc9a8d4) : const Color(0xff3a2e3b),
+              width: selected ? 1.5 : 1,
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Stack(
             children: [
-              SizedBox(
-                height: 36,
-                child: Stack(
-                  children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        '${day.day}',
-                        style: TextStyle(
-                          fontSize: compact ? 12 : null,
-                          fontWeight: today ? FontWeight.w800 : FontWeight.w600,
-                          color: currentMonth
-                              ? colors.onSurface
-                              : colors.onSurfaceVariant.withValues(alpha: .5),
-                        ),
-                      ),
-                    ),
-                    if (onAdd != null)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: IconButton(
-                          key: ValueKey(
-                            'calendar-add-${day.toIso8601String()}',
-                          ),
-                          tooltip: 'Programar factura el ${day.day}',
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          style: IconButton.styleFrom(
-                            backgroundColor: colors.primaryContainer,
-                            foregroundColor: colors.onPrimaryContainer,
-                          ),
-                          constraints: const BoxConstraints.tightFor(
-                            width: 36,
-                            height: 36,
-                          ),
-                          onPressed: onAdd,
-                          icon: const Icon(Icons.add, size: 18),
-                        ),
-                      )
-                    else if (entries.isNotEmpty)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Container(
-                          constraints:
-                              BoxConstraints(minWidth: compact ? 18 : 22),
-                          padding: EdgeInsets.symmetric(
-                            horizontal: compact ? 4 : 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: colors.primary,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            '${entries.length}',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: colors.onPrimary,
-                              fontSize: compact ? 10 : 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+              Positioned(
+                top: 0,
+                left: 0,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 24),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 3, horizontal: 5),
+                  alignment: Alignment.center,
+                  decoration: today
+                      ? const BoxDecoration(
+                          color: Color(0xfff5eff4), shape: BoxShape.circle)
+                      : null,
+                  child: Text('${day.day}',
+                      style: TextStyle(
+                        color: today
+                            ? const Color(0xff171217)
+                            : currentMonth
+                                ? const Color(0xfff5eff4)
+                                : const Color(0xfff5eff4)
+                                    .withValues(alpha: .35),
+                        fontSize: compact ? 12 : 13,
+                        fontWeight: FontWeight.w700,
+                      )),
                 ),
               ),
-              if (entries.isNotEmpty && onAdd != null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    '${entries.length}',
-                    style: TextStyle(
-                      color: colors.primary,
-                      fontSize: compact ? 10 : 11,
-                      fontWeight: FontWeight.bold,
+              if (hasInvoices && !compact)
+                Center(
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: overdue
+                          ? const Color(0xff00b7ff)
+                          : const Color(0xffa84d70),
+                      shape: BoxShape.circle,
                     ),
+                    child: Text('${entries.length}',
+                        style: TextStyle(
+                            color: overdue
+                                ? const Color(0xff08202c)
+                                : Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700)),
                   ),
                 ),
-              if (entries.isNotEmpty && showEntryText)
-                Expanded(
-                  child: ClipRect(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(height: compact ? 2 : 5),
-                        if (!compact)
-                          Text(
-                            '${entries.length} ${entries.length == 1 ? 'factura' : 'facturas'}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelSmall,
-                          ),
-                        for (final entry in entries.take(compact ? 1 : 2))
-                          Text(
-                            '${visibleInvoiceReference(entry.facturaId)} · ${entry.cliente}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        if (entries.length > (compact ? 1 : 2))
-                          Text(
-                            '+${entries.length - (compact ? 1 : 2)}',
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: colors.primary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                      ],
+              if (hasInvoices && compact)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    constraints:
+                        const BoxConstraints(minWidth: 28, minHeight: 28),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: overdue
+                          ? const Color(0xff00b7ff)
+                          : const Color(0xffa84d70),
+                      shape: BoxShape.circle,
                     ),
+                    child: Text('${entries.length}',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              if (onAdd != null)
+                Align(
+                  alignment: Alignment.bottomRight,
+                  child: IconButton(
+                    key: ValueKey('calendar-add-${day.toIso8601String()}'),
+                    tooltip: 'Programar factura el ${day.day}',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 30, height: 30),
+                    onPressed: onAdd,
+                    icon: const Icon(Icons.add, size: 18),
                   ),
                 ),
             ],

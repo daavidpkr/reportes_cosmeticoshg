@@ -532,7 +532,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
       child: Padding(
           padding: const EdgeInsets.all(16),
           child: LayoutBuilder(builder: (context, constraints) {
-            final mobile = constraints.maxWidth < 760;
+            final mobile = constraints.maxWidth <= 820;
             if (mobile) {
               return RefreshIndicator(
                 onRefresh: () => controller.load(refresh: true),
@@ -573,9 +573,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
                               const SizedBox(width: 16),
                               SizedBox(
                                 width: 390,
-                                child: SingleChildScrollView(
-                                  child: _detailPanel(context, mobile: false),
-                                ),
+                                child: _detailPanel(context, mobile: false),
                               ),
                             ],
                           ),
@@ -604,6 +602,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     final total = monthEntries.fold<double>(0, (sum, e) => sum + e.balance);
     final overdueTotal = overdue.fold<double>(0, (sum, e) => sum + e.balance);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox.shrink(child: Text('Calendario de cobros')),
       Row(children: [
         _headButton(Icons.chevron_left, 'Mes anterior', () => _moveMonth(-1)),
         Expanded(
