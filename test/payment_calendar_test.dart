@@ -278,14 +278,16 @@ void main() {
   });
 
   group('interfaz adaptable', () {
-    Future<void> pump(WidgetTester tester, Size size,
-        List<PaymentCalendarEntry> values) async {
+    Future<void> pump(
+        WidgetTester tester, Size size, List<PaymentCalendarEntry> values,
+        {DateTime? initialDate}) async {
       await tester.binding.setSurfaceSize(size);
       await tester.pumpWidget(MaterialApp(
           theme: ThemeData.dark(useMaterial3: true),
           home: PaymentCalendarScreen(
               repository: FakeCalendarRepository(values),
-              initialMonth: DateTime(2026, 8))));
+              initialMonth: DateTime(2026, 8),
+              initialDate: initialDate)));
       await tester.pumpAndSettle();
     }
 
@@ -332,8 +334,7 @@ void main() {
       expect(find.text('Hoy'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
-    testWidgets('móvil programa desde el modal y conserva mes, día y zoom',
-        (tester) async {
+    testWidgets('móvil programa desde el panel de detalle', (tester) async {
       final repository = SchedulingCalendarRepository([]);
       await tester.binding.setSurfaceSize(const Size(390, 844));
       await tester.pumpWidget(MaterialApp(
@@ -348,22 +349,24 @@ void main() {
       expect(find.byKey(const ValueKey('calendar-add-2026-08-16T00:00:00.000')),
           findsNothing);
 
-      await tester.tap(find.byKey(const ValueKey('calendar-zoom-in')));
-      await tester.pump();
       await tester.tap(
           find.byKey(const ValueKey('calendar-day-2026-08-17T00:00:00.000')));
       await tester.pumpAndSettle();
       expect(find.text('+ Añadir factura'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('day-add-invoice')));
+      await tester.drag(
+          find.byType(SingleChildScrollView).first, const Offset(0, -420));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, '+ Añadir factura'));
       await tester.pumpAndSettle();
       expect(find.text('Programar factura'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('schedulable-000000700')));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Programar'));
+      await tester.pumpAndSettle();
 
       expect(find.text('Agosto 2026'), findsOneWidget);
-      expect(find.text('125%'), findsOneWidget);
-      expect(find.text('Facturas pendientes'), findsOneWidget);
-      expect(find.text('REF. 700'), findsOneWidget);
+      expect(find.textContaining('Factura: 700'), findsOneWidget);
+      expect(find.text('Saldo pendiente'), findsOneWidget);
       expect(repository.values.single.reminderDate, DateTime(2026, 8, 17));
       expect(tester.takeException(), isNull);
     });
@@ -384,14 +387,15 @@ void main() {
           findsNothing);
       expect(tester.takeException(), isNull);
     });
-    testWidgets('móvil abre día vacío y popup con una factura', (tester) async {
+    testWidgets('móvil selecciona día y muestra el detalle inline',
+        (tester) async {
       await pump(tester, const Size(390, 844),
           [entry('684', DateTime(2026, 8, 17), comment: 'Llamar')]);
       await tester
           .tap(find.bySemanticsLabel(RegExp('17, 1 facturas pendientes')));
       await tester.pumpAndSettle();
-      expect(find.text('Facturas pendientes'), findsOneWidget);
-      expect(find.text('REF. 684'), findsOneWidget);
+      expect(find.byType(PendingInvoiceCard), findsOneWidget);
+      expect(find.textContaining('Factura: 684'), findsOneWidget);
       expect(find.textContaining('Llamar'), findsOneWidget);
       expect(find.text('Historial'), findsOneWidget);
       expect(
@@ -421,12 +425,15 @@ void main() {
       await tester
           .tap(find.bySemanticsLabel(RegExp('17, 1 facturas pendientes')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('REF. 684'));
+      await tester.drag(
+          find.byType(SingleChildScrollView).first, const Offset(0, -420));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(PendingInvoiceCard).first);
       await tester.pumpAndSettle();
 
       expect(opened?.reference, '684');
-      expect(find.text('Facturas pendientes'), findsNothing);
-      expect(find.text('Agosto 2026'), findsOneWidget);
+      expect(find.textContaining('Factura: 684'), findsOneWidget);
+      expect(find.byType(PendingInvoiceCard), findsOneWidget);
       expect(repository.resolvedInvoice, '684');
       expect(tester.takeException(), isNull);
     });
@@ -445,7 +452,7 @@ void main() {
       await tester
           .tap(find.bySemanticsLabel(RegExp('17, 4 facturas pendientes')));
       await tester.pumpAndSettle();
-      expect(find.text('REF. 684'), findsOneWidget);
+      expect(find.textContaining('Factura: 684'), findsOneWidget);
       expect(find.byType(PendingInvoiceCard), findsWidgets);
       expect(tester.takeException(), isNull);
     });
@@ -459,16 +466,21 @@ void main() {
           home: PaymentCalendarScreen(
               repository: repository, initialMonth: DateTime(2026, 8))));
       await tester.pumpAndSettle();
+      await tester.drag(
+          find.byType(SingleChildScrollView).first, const Offset(0, -420));
+      await tester.pumpAndSettle();
       await tester
           .tap(find.bySemanticsLabel(RegExp('17, 1 facturas pendientes')));
       await tester.pumpAndSettle();
       await tester.drag(
-          find.byType(PendingInvoiceCard).first, const Offset(0, -260));
+          find.byType(SingleChildScrollView).first, const Offset(0, -420));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Historial'));
+      await tester
+          .ensureVisible(find.widgetWithText(OutlinedButton, 'Historial'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Historial'));
       await tester.pumpAndSettle();
       expect(repository.resolvedInvoice, '684');
-      expect(find.text('Facturas pendientes'), findsOneWidget);
+      expect(find.textContaining('1 factura pendiente'), findsOneWidget);
       expect(find.textContaining('No se pudo identificar'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -490,78 +502,56 @@ void main() {
               historyRepository: history,
               initialMonth: DateTime(2026, 8))));
       await tester.pumpAndSettle();
+      await tester.drag(
+          find.byType(SingleChildScrollView).first, const Offset(0, -420));
+      await tester.pumpAndSettle();
       await tester
           .tap(find.bySemanticsLabel(RegExp('17, 1 facturas pendientes')));
       await tester.pumpAndSettle();
       await tester.drag(
-          find.byType(PendingInvoiceCard).first, const Offset(0, -260));
+          find.byType(SingleChildScrollView).first, const Offset(0, -420));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Historial'));
+      await tester
+          .ensureVisible(find.widgetWithText(OutlinedButton, 'Historial'));
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Historial'));
       await tester.pumpAndSettle();
       expect(repository.resolvedInvoice, '684');
       expect(history.customerId, 'customer-684');
       expect(find.text('Perfil del Cliente'), findsOneWidget);
       await tester.tap(find.byTooltip('Cerrar Perfil del Cliente'));
       await tester.pumpAndSettle();
-      expect(find.text('Facturas pendientes'), findsOneWidget);
+      expect(find.byType(PendingInvoiceCard), findsOneWidget);
       expect(find.text('Agosto 2026'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
-    testWidgets('móvil usa días abreviados y zoom con límites y ajuste',
+    testWidgets('móvil usa días abreviados y mantiene el contador',
         (tester) async {
       await pump(tester, const Size(320, 700), [
         entry('1', DateTime(2026, 8, 17)),
         entry('2', DateTime(2026, 8, 17)),
       ]);
+      await tester.drag(
+          find.byType(SingleChildScrollView).first, const Offset(0, -420));
+      await tester.pumpAndSettle();
       for (final label in ['L', 'M', 'X', 'J', 'V', 'S', 'D']) {
         expect(find.text(label), findsOneWidget);
       }
       expect(find.text('+1'), findsNothing);
-      final viewer = tester.widget<InteractiveViewer>(
-          find.byKey(const ValueKey('payment-calendar-zoom')));
-      final transformation = viewer.transformationController!;
-      expect(transformation.value.getMaxScaleOnAxis(), 1);
-
-      for (var i = 0; i < 6; i++) {
-        await tester.tap(find.byKey(const ValueKey('calendar-zoom-in')));
-        await tester.pump();
-      }
-      expect(transformation.value.getMaxScaleOnAxis(), 2);
-      expect(
-          tester
-              .widget<IconButton>(
-                  find.byKey(const ValueKey('calendar-zoom-in')))
-              .onPressed,
-          isNull);
-
-      await tester.tap(find.byKey(const ValueKey('calendar-zoom-fit')));
-      await tester.pump();
-      expect(transformation.value.getMaxScaleOnAxis(), 1);
+      await tester.tap(
+          find.byKey(const ValueKey('calendar-day-2026-08-17T00:00:00.000')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2 facturas pendientes'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('pellizcar amplía sin abrir accidentalmente el día',
+    testWidgets('desplazar el calendario no abre accidentalmente el día',
         (tester) async {
       await pump(
           tester, const Size(390, 844), [entry('1', DateTime(2026, 8, 17))]);
-      final center =
-          tester.getCenter(find.byKey(const ValueKey('payment-calendar-zoom')));
-      final first =
-          await tester.startGesture(center - const Offset(20, 0), pointer: 1);
-      final second =
-          await tester.startGesture(center + const Offset(20, 0), pointer: 2);
-      await first.moveTo(center - const Offset(70, 0));
-      await second.moveTo(center + const Offset(70, 0));
-      await tester.pump();
-      await first.up();
-      await second.up();
-      await tester.pump(const Duration(milliseconds: 150));
-
-      final viewer = tester.widget<InteractiveViewer>(
-          find.byKey(const ValueKey('payment-calendar-zoom')));
-      expect(viewer.transformationController!.value.getMaxScaleOnAxis(),
-          greaterThan(1));
-      expect(find.text('Facturas pendientes'), findsNothing);
+      await tester.drag(
+          find.byType(SingleChildScrollView).first, const Offset(0, -120));
+      await tester.pumpAndSettle();
+      expect(find.byType(PendingInvoiceCard), findsNothing);
       expect(tester.takeException(), isNull);
     });
     testWidgets(
@@ -581,29 +571,37 @@ void main() {
       await tester
           .tap(find.bySemanticsLabel(RegExp('6, 1 facturas pendientes')));
       await tester.pumpAndSettle();
-      expect(find.text('REF. 608'), findsOneWidget);
+      await tester.drag(
+          find.byType(SingleChildScrollView).first, const Offset(0, -420));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Factura: 608'), findsOneWidget);
+      await tester.ensureVisible(find.text('Abono'));
       await tester.tap(find.text('Abono'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('payment-amount')));
       await tester.enterText(
-          find.widgetWithText(TextField, 'Valor del abono'), '40');
-      await tester.tap(find.text('Guardar'));
+          find.byKey(const ValueKey('payment-amount')), '40');
+      await tester.pump();
+      expect(find.text(r'Guardar $40.00'), findsOneWidget);
+      await tester.tap(find.text(r'Guardar $40.00'));
       await tester.pumpAndSettle();
       expect(repository.payments, 1);
       expect(repository.values.single.balance, closeTo(316.35, .001));
       expect(refreshes, 1);
       expect(find.text('Abono registrado correctamente.'), findsOneWidget);
     });
-    testWidgets('popup lista varias facturas con datos completos',
+    testWidgets('panel lista varias facturas con datos completos',
         (tester) async {
-      await pump(tester, const Size(800, 900), [
-        entry('1', DateTime(2026, 8, 17)),
-        entry('2', DateTime(2026, 8, 17))
-      ]);
-      await tester
-          .tap(find.bySemanticsLabel(RegExp('17, 2 facturas pendientes')));
+      await pump(
+          tester,
+          const Size(800, 900),
+          [
+            entry('1', DateTime(2026, 8, 17)),
+            entry('2', DateTime(2026, 8, 17))
+          ],
+          initialDate: DateTime(2026, 8, 17));
       await tester.pumpAndSettle();
-      expect(find.text('REF. 1'), findsOneWidget);
-      expect(find.text('REF. 2'), findsOneWidget);
+      expect(find.byType(PendingInvoiceCard), findsNWidgets(2));
       expect(find.textContaining('Saldo pendiente'), findsNWidgets(2));
     });
   });

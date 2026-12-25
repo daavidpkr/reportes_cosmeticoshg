@@ -32,7 +32,14 @@ class CalendarGrid extends StatelessWidget {
         final days = mondayFirstCalendarDays(month);
         final rows = days.length ~/ 7;
         const rowSpacing = 4.0;
-        final rowHeight = compact ? 60.0 : 112.0;
+        final rowHeight = compact
+            ? 60.0
+            : constraints.hasBoundedHeight
+                ? ((constraints.maxHeight - 52 - (rows - 1) * rowSpacing) /
+                        rows)
+                    .clamp(72.0, 112.0)
+                    .toDouble()
+                : 112.0;
         final height = rows * rowHeight + (rows - 1) * rowSpacing;
         final labels = compact
             ? const ['L', 'M', 'X', 'J', 'V', 'S', 'D']

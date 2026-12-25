@@ -10,7 +10,6 @@ import '../services/document_download_service.dart';
 
 class DiagnosticLogsScreen extends StatefulWidget {
   const DiagnosticLogsScreen({super.key});
-
   @override
   State<DiagnosticLogsScreen> createState() => _DiagnosticLogsScreenState();
 }
@@ -59,22 +58,22 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
   }
 
   List<DiagnosticLogEntry> get _filtered {
-    final query = _search.text.trim().toLowerCase();
+    final q = _search.text.trim().toLowerCase();
     return _logger.entries.where((entry) {
       if (_severity != null && entry.severity != _severity) return false;
       if (_module != null && entry.module != _module) return false;
       if (_range != null &&
           (entry.lastSeen.isBefore(_range!.start) ||
               entry.lastSeen.isAfter(_range!.end))) return false;
-      if (query.isEmpty) return true;
-      return '${entry.message} ${entry.module} ${entry.code ?? ''} ${entry.solution}'
-          .toLowerCase()
-          .contains(query);
+      return q.isEmpty ||
+          '${entry.message} ${entry.module} ${entry.code ?? ''} ${entry.solution}'
+              .toLowerCase()
+              .contains(q);
     }).toList();
   }
 
-  Future<void> _copy(String text, String message) async {
-    await Clipboard.setData(ClipboardData(text: text));
+  Future<void> _copy(String value, String message) async {
+    await Clipboard.setData(ClipboardData(text: value));
     if (mounted)
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
@@ -83,12 +82,10 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
   Future<void> _download() async {
     try {
       final now = DateTime.now();
-      final name = 'diagnostico_cosmeticos_hg_${_stamp(now)}.txt';
       final saved = await DocumentDownloadService().save(
-        bytes: Uint8List.fromList(utf8.encode(_logger.exportText())),
-        fileName: name,
-        mimeType: 'text/plain; charset=utf-8',
-      );
+          bytes: Uint8List.fromList(utf8.encode(_logger.exportText(_filtered))),
+          fileName: 'diagnostico_cosmeticos_hg_${_stamp(now)}.txt',
+          mimeType: 'text/plain; charset=utf-8');
       if (mounted)
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(saved.confirmationMessage)));
@@ -99,36 +96,48 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
     }
   }
 
-  String _stamp(DateTime value) =>
-      '${value.year.toString().padLeft(4, '0')}${value.month.toString().padLeft(2, '0')}${value.day.toString().padLeft(2, '0')}_${value.hour.toString().padLeft(2, '0')}${value.minute.toString().padLeft(2, '0')}';
+  String _stamp(DateTime v) =>
+      '${v.year.toString().padLeft(4, '0')}${v.month.toString().padLeft(2, '0')}${v.day.toString().padLeft(2, '0')}_${v.hour.toString().padLeft(2, '0')}${v.minute.toString().padLeft(2, '0')}';
 
   Future<void> _delete() async {
     final confirmed = await showDialog<bool>(
             context: context,
             builder: (_) => AlertDialog(
-                  title: const Text('Eliminar logs'),
-                  content: const Text(
-                      'Se eliminarán los registros locales de esta cuenta y organización.'),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: const Text('Cancelar')),
-                    FilledButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: const Text('Eliminar'))
-                  ],
-                )) ??
+                    title: const Text('Eliminar logs'),
+                    content: const Text(
+                        'Se eliminarán los registros locales de esta cuenta y organización.'),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(context, false),
+                          child: const Text('Cancelar')),
+                      FilledButton(
+                          onPressed: () => Navigator.pop(context, true),
+                          child: const Text('Eliminar'))
+                    ])) ??
         false;
     if (confirmed) await _logger.clear();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_loading)
+      return const Scaffold(
+          backgroundColor: Color(0xFF171217),
+          body: Center(child: CircularProgressIndicator()));
+    if (_error != null)
+      return Scaffold(
+          backgroundColor: const Color(0xFF171217),
+          body: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('No se pudieron leer los logs.'),
+            TextButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reintentar'))
+          ])));
     final entries = _filtered;
-    final modules = _logger.entries.map((e) => e.module).toSet().toList()
-      ..sort();
-    final last24 = DateTime.now().subtract(const Duration(hours: 24));
-    final recent = _logger.entries.where((e) => e.lastSeen.isAfter(last24));
+    final recent = _logger.entries.where((e) =>
+        e.lastSeen.isAfter(DateTime.now().subtract(const Duration(hours: 24))));
     final errors = recent
         .where((e) =>
             e.severity == DiagnosticSeverity.error ||
@@ -136,130 +145,190 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
         .length;
     final warnings =
         recent.where((e) => e.severity == DiagnosticSeverity.warning).length;
+    final modules = _logger.entries.map((e) => e.module).toSet().toList()
+      ..sort();
     return Scaffold(
-      appBar: AppBar(title: const Text('Logs y diagnóstico')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? _errorView()
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      _summary(errors, warnings, recent.length),
-                      const SizedBox(height: 12),
-                      TextField(
-                          controller: _search,
-                          onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(
-                              prefixIcon: Icon(Icons.search),
-                              hintText: 'Buscar en los diagnósticos')),
-                      const SizedBox(height: 8),
-                      Wrap(spacing: 8, runSpacing: 8, children: [
-                        DropdownButton<DiagnosticSeverity?>(
-                            value: _severity,
-                            hint: const Text('Severidad'),
-                            items: [
-                              const DropdownMenuItem(
-                                  value: null, child: Text('Todas')),
-                              ...DiagnosticSeverity.values.map((v) =>
-                                  DropdownMenuItem(
-                                      value: v, child: Text(v.label)))
-                            ],
-                            onChanged: (v) => setState(() => _severity = v)),
-                        DropdownButton<String?>(
-                            value: _module,
-                            hint: const Text('Origen'),
-                            items: [
-                              const DropdownMenuItem(
-                                  value: null, child: Text('Todos')),
-                              ...modules.map((v) =>
-                                  DropdownMenuItem(value: v, child: Text(v)))
-                            ],
-                            onChanged: (v) => setState(() => _module = v)),
-                        OutlinedButton.icon(
-                            onPressed: _pickRange,
-                            icon: const Icon(Icons.date_range),
-                            label: Text(_range == null ? 'Fecha' : 'Rango')),
-                      ]),
-                      const SizedBox(height: 8),
-                      Wrap(spacing: 8, runSpacing: 8, children: [
-                        OutlinedButton.icon(
-                            onPressed: () => _copy(_logger.exportText(entries),
-                                'Diagnóstico copiado'),
-                            icon: const Icon(Icons.copy),
-                            label: const Text('Copiar todos')),
-                        OutlinedButton.icon(
-                            onPressed: _download,
-                            icon: const Icon(Icons.download),
-                            label: const Text('Descargar TXT')),
-                        TextButton.icon(
-                            onPressed: _delete,
-                            icon: const Icon(Icons.delete_outline),
-                            label: const Text('Eliminar logs')),
-                      ]),
-                      const SizedBox(height: 8),
-                      Text(
-                          '${entries.length} registros${_logger.entries.isEmpty ? '' : ' · más antiguo: ${_logger.entries.last.lastSeen.toLocal()}'}',
-                          style: Theme.of(context).textTheme.bodySmall),
-                      const SizedBox(height: 8),
-                      if (entries.isEmpty)
-                        const Padding(
-                            padding: EdgeInsets.all(32),
-                            child: Center(
-                                child: Text('No hay registros para mostrar.'))),
-                      ...entries.map((entry) => _card(entry)),
-                    ],
-                  )),
-    );
+        backgroundColor: const Color(0xFF171217),
+        body: SafeArea(
+            child: Center(
+                child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1000),
+                    child: RefreshIndicator(
+                        onRefresh: _load,
+                        child: ListView(
+                            padding: const EdgeInsets.all(22),
+                            children: [
+                              const Text('Logs y diagnóstico',
+                                  style: TextStyle(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 3),
+                              const Text(
+                                  'Errores y avisos guardados en este dispositivo',
+                                  style: TextStyle(
+                                      color: Color(0xFFBBAFBA), fontSize: 13)),
+                              const SizedBox(height: 12),
+                              _summary(errors, warnings, recent.length),
+                              const SizedBox(height: 12),
+                              TextField(
+                                  controller: _search,
+                                  onChanged: (_) => setState(() {}),
+                                  decoration: const InputDecoration(
+                                      prefixIcon: Icon(Icons.search),
+                                      hintText: 'Buscar en los diagnósticos')),
+                              const SizedBox(height: 8),
+                              Wrap(spacing: 7, runSpacing: 7, children: [
+                                for (final value in <DiagnosticSeverity?>[
+                                  null,
+                                  ...DiagnosticSeverity.values
+                                ])
+                                  ChoiceChip(
+                                      label: Text(value?.label ?? 'Todas'),
+                                      selected: _severity == value,
+                                      onSelected: (_) =>
+                                          setState(() => _severity = value))
+                              ]),
+                              const SizedBox(height: 10),
+                              Wrap(spacing: 10, runSpacing: 10, children: [
+                                DropdownButton<String?>(
+                                    value: _module,
+                                    hint: const Text('Origen'),
+                                    items: [
+                                      const DropdownMenuItem(
+                                          value: null, child: Text('Todos')),
+                                      ...modules.map((value) =>
+                                          DropdownMenuItem(
+                                              value: value, child: Text(value)))
+                                    ],
+                                    onChanged: (value) =>
+                                        setState(() => _module = value)),
+                                OutlinedButton.icon(
+                                    onPressed: _pickRange,
+                                    icon: const Icon(Icons.date_range),
+                                    label: Text(
+                                        _range == null ? 'Fecha' : 'Rango')),
+                                OutlinedButton.icon(
+                                    onPressed: () => _copy(
+                                        _logger.exportText(entries),
+                                        'Diagnóstico copiado'),
+                                    icon: const Icon(Icons.copy),
+                                    label: const Text('Copiar todos')),
+                                OutlinedButton.icon(
+                                    onPressed: _download,
+                                    icon: const Icon(Icons.download),
+                                    label: const Text('Descargar TXT')),
+                                TextButton.icon(
+                                    onPressed: _delete,
+                                    icon: const Icon(Icons.delete_outline),
+                                    label: const Text('Eliminar logs'))
+                              ]),
+                              const SizedBox(height: 8),
+                              Text(
+                                  '${entries.length} registros${_logger.entries.isEmpty ? '' : ' · más antiguo: ${_logger.entries.last.lastSeen.toLocal()}'}',
+                                  style: const TextStyle(
+                                      color: Color(0xFFBBAFBA), fontSize: 12)),
+                              const SizedBox(height: 9),
+                              if (entries.isEmpty)
+                                const Padding(
+                                    padding: EdgeInsets.all(36),
+                                    child: Center(
+                                        child: Text(
+                                            'No hay registros para mostrar.',
+                                            style: TextStyle(
+                                                color: Color(0xFFBBAFBA)))))
+                              else
+                                ...entries.map(_card),
+                            ]))))));
   }
 
-  Widget _summary(int errors, int warnings, int total) => Card(
-      child: Padding(
-          padding: const EdgeInsets.all(16),
-          child:
-              Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-            _metric('Errores', '$errors', Colors.red),
-            _metric('Advertencias', '$warnings', Colors.orange),
-            _metric('Últimas 24 h', '$total', null)
-          ])));
-  Widget _metric(String label, String value, Color? color) => Column(children: [
-        Text(value,
-            style: TextStyle(
-                fontSize: 22, fontWeight: FontWeight.bold, color: color)),
-        Text(label)
+  Widget _summary(int errors, int warnings, int total) => Row(children: [
+        _metric('Errores (24 h)', errors, const Color(0xFFFF5C73)),
+        const SizedBox(width: 10),
+        _metric('Advertencias (24 h)', warnings, const Color(0xFFFFB020)),
+        const SizedBox(width: 10),
+        _metric('Registros (24 h)', total, const Color(0xFFC9A8D4))
       ]);
-  Widget _card(DiagnosticLogEntry entry) => Card(
-      child: ListTile(
-          isThreeLine: true,
-          leading: Icon(_icon(entry.severity), color: _color(entry.severity)),
-          title: Text('${entry.severity.label} · ${entry.module}'),
-          subtitle: Text(
-              '${entry.lastSeen.toLocal()}\n${entry.message}\nRepeticiones: ${entry.repetitions}',
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis),
-          onTap: () => _detail(entry)));
-  IconData _icon(DiagnosticSeverity value) => switch (value) {
-        DiagnosticSeverity.info => Icons.info_outline,
-        DiagnosticSeverity.warning => Icons.warning_amber_outlined,
-        DiagnosticSeverity.error => Icons.error_outline,
-        DiagnosticSeverity.critical => Icons.dangerous_outlined
-      };
+  Widget _metric(String label, int value, Color color) => Expanded(
+      child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+              color: const Color(0xFF251C26),
+              border: Border(
+                  top: BorderSide(color: color, width: 4),
+                  left: const BorderSide(color: Color(0xFF493A49)),
+                  right: const BorderSide(color: Color(0xFF493A49)),
+                  bottom: const BorderSide(color: Color(0xFF493A49))),
+              borderRadius: BorderRadius.circular(16)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('$value',
+                style: TextStyle(
+                    fontSize: 30, fontWeight: FontWeight.w700, color: color)),
+            Text(label,
+                style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12))
+          ])));
+  Widget _card(DiagnosticLogEntry entry) {
+    final color = _color(entry.severity);
+    return Container(
+        margin: const EdgeInsets.only(bottom: 9),
+        decoration: BoxDecoration(
+            color: const Color(0xFF251C26),
+            border: Border(
+                left: BorderSide(color: color, width: 5),
+                top: const BorderSide(color: Color(0xFF493A49)),
+                right: const BorderSide(color: Color(0xFF493A49)),
+                bottom: const BorderSide(color: Color(0xFF493A49))),
+            borderRadius: BorderRadius.circular(15)),
+        child: InkWell(
+            onTap: () => _detail(entry),
+            borderRadius: BorderRadius.circular(15),
+            child: Padding(
+                padding: const EdgeInsets.all(13),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 2),
+                            decoration: BoxDecoration(
+                                border: Border.all(color: color),
+                                borderRadius: BorderRadius.circular(99)),
+                            child: Text(entry.severity.label,
+                                style: TextStyle(
+                                    color: color,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700))),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: Text(entry.module,
+                                style: const TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w700))),
+                        Text(_when(entry.lastSeen),
+                            style: const TextStyle(
+                                color: Color(0xFFBBAFBA), fontSize: 12))
+                      ]),
+                      const SizedBox(height: 6),
+                      Text(entry.message,
+                          style: const TextStyle(fontSize: 13.5, height: 1.45)),
+                      if (entry.repetitions > 1)
+                        Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text('Se repitió ${entry.repetitions} veces',
+                                style: const TextStyle(
+                                    color: Color(0xFFF0CF85), fontSize: 12)))
+                    ]))));
+  }
+
   Color _color(DiagnosticSeverity value) => switch (value) {
-        DiagnosticSeverity.info => Colors.blue,
-        DiagnosticSeverity.warning => Colors.orange,
-        DiagnosticSeverity.error => Colors.red,
-        DiagnosticSeverity.critical => Colors.deepPurple
+        DiagnosticSeverity.info => const Color(0xFF00B7FF),
+        DiagnosticSeverity.warning => const Color(0xFFFFB020),
+        DiagnosticSeverity.error => const Color(0xFFFF5C73),
+        DiagnosticSeverity.critical => const Color(0xFFB06CFF)
       };
-  Widget _errorView() => Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('No se pudieron leer los logs.'),
-        TextButton.icon(
-            onPressed: _load,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Reintentar'))
-      ]));
+  String _when(DateTime value) =>
+      '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year} ${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
   Future<void> _pickRange() async {
     final range = await showDateRangePicker(
         context: context,

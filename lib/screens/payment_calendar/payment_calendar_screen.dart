@@ -14,7 +14,6 @@ import '../../services/payment_calendar_refresh.dart';
 import '../../services/payment_completion.dart';
 import '../../services/supabase_reportes_service.dart';
 import '../customer_history_screen.dart';
-import 'dialogs/day_invoices_dialog.dart';
 import 'dialogs/reschedule_reminder_dialog.dart';
 import 'dialogs/schedule_invoice_dialog.dart';
 import 'payment_calendar_controller.dart';
@@ -216,7 +215,10 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
       snapshot = await SupabaseReportesService()
           .obtenerDetalleFactura(entry.facturaId);
     } catch (_) {
-      customer = null;
+      // Customer resolution is sufficient to open the detail view. A remote
+      // invoice snapshot is helpful but must not discard a valid customer
+      // when that secondary request is unavailable.
+      snapshot = null;
     }
     if (!mounted || customer == null) {
       if (mounted) {
@@ -309,12 +311,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
       await widget.onPaymentPersisted?.call();
     } catch (_) {}
     if (!mounted) return;
-    Navigator.of(context).pop();
-    final refreshed =
-        controller.grouped[dateOnly(day)] ?? const <PaymentCalendarEntry>[];
-    await showDayInvoicesDialog(context, day, refreshed, _edit, _payment, _paid,
-        (item) => _history(item, day),
-        onAdd: _canSchedule(day) ? () => _addInvoiceToDay(day) : null);
+    controller.select(day);
   }
 
   Future<int?> _editCustomerTerm(BillingCustomer customer) async {
@@ -420,16 +417,6 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
             : 'No fue posible actualizar el recordatorio. No se guardaron los cambios.')));
     if (saved) {
       controller.select(originalDay);
-      final dayEntries =
-          controller.grouped[originalDay] ?? const <PaymentCalendarEntry>[];
-      if (originalDay.year == controller.visibleMonth.year &&
-          originalDay.month == controller.visibleMonth.month) {
-        await showDayInvoicesDialog(context, originalDay, dayEntries, _edit,
-            _payment, _paid, (entry) => _history(entry, originalDay),
-            onAdd: _canSchedule(originalDay)
-                ? () => _addInvoiceToDay(originalDay)
-                : null);
-      }
     }
   }
 

@@ -96,11 +96,16 @@ class PendingInvoiceCard extends StatelessWidget {
                 ),
               ),
             ]),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              const Text('Saldo pendiente', style: TextStyle(fontSize: 12)),
-              Text('\$${entry.balance.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                      fontSize: 22, fontWeight: FontWeight.w700)),
+            Row(children: [
+              const Expanded(
+                  child:
+                      Text('Saldo pendiente', style: TextStyle(fontSize: 12))),
+              Flexible(
+                  child: Text('\$${entry.balance.toStringAsFixed(2)}',
+                      textAlign: TextAlign.end,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 22, fontWeight: FontWeight.w700))),
             ]),
             const Divider(height: 16),
             Row(children: [

@@ -85,7 +85,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
       (defaultDateToToday ? fechaActualEcuador() : null);
   var fullPayment = initialFullPayment || lockFullPayment;
   var saving = false;
-  String? paymentMethod = initialPayment.metodoPago;
+  String? paymentMethod = initialPayment.metodoPago ?? 'efectivo';
   var showComment = commentController.text.trim().isNotEmpty;
   if (fullPayment && availableBalance > .005) {
     amountController.text = availableBalance.toStringAsFixed(2);
