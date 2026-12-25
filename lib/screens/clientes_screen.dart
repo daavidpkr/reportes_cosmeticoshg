@@ -36,6 +36,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
   String _sort = 'recent';
+  String _status = 'todos';
   Object? _selectedTerm;
   static const pendingTerm = 'pending';
   bool _bulkBusy = false;
@@ -74,11 +75,18 @@ class _ClientesScreenState extends State<ClientesScreen> {
   }
 
   String _normalizedSearch(String value) {
-    const accented = 'áéíóúüñ';
-    const plain = 'aeiouun';
     var result = value.trim().toLowerCase();
-    for (var i = 0; i < accented.length; i++) {
-      result = result.replaceAll(accented[i], plain[i]);
+    const replacements = <String, String>{
+      '\u00e1': 'a',
+      '\u00e9': 'e',
+      '\u00ed': 'i',
+      '\u00f3': 'o',
+      '\u00fa': 'u',
+      '\u00fc': 'u',
+      '\u00f1': 'n',
+    };
+    for (final entry in replacements.entries) {
+      result = result.replaceAll(entry.key, entry.value);
     }
     return result.replaceAll(RegExp(r'\s+'), ' ');
   }
@@ -103,15 +111,19 @@ class _ClientesScreenState extends State<ClientesScreen> {
         .map(_normalizedSearch)
         .where((value) => value.isNotEmpty)
         .toList(growable: false);
-    final searchable =
-        _normalizedSearch('${customer.name} ${customer.commercialName}');
+    final searchable = _normalizedSearch(
+        '${customer.id} ${customer.name} ${customer.commercialName}');
     final matchesQuery =
         queries.isEmpty || queries.any((query) => searchable.contains(query));
     final matchesTerm = _selectedTerm == null ||
         (_selectedTerm == pendingTerm
             ? customer.paymentTermDays == null
             : customer.paymentTermDays == _selectedTerm);
-    return matchesQuery && matchesTerm;
+    final matchesStatus = _status == 'todos' ||
+        (_status == 'atrasado' && customer.debt > .005 && customer.overdue) ||
+        (_status == 'cobrar' && customer.debt > .005 && !customer.overdue) ||
+        (_status == 'dia' && customer.debt <= .005);
+    return matchesQuery && matchesTerm && matchesStatus;
   }
 
   void _clearFilters() {
@@ -206,6 +218,24 @@ class _ClientesScreenState extends State<ClientesScreen> {
           onToggleTheme: widget.onToggleTheme,
           onOpenInvoiceDetail: widget.onOpenInvoiceDetail));
 
+  Future<void> _openDetail(BillingCustomer customer) =>
+      showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          constraints:
+              BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .9),
+          backgroundColor: Colors.transparent,
+          builder: (_) => _CustomerDetailSheet(
+              customer: customer,
+              onEditTerm: () => _edit(customer),
+              onSchedule: customer.paymentTermDays == null
+                  ? null
+                  : () => _schedule(customer),
+              onHistory: () => _openHistory(customer),
+              onHours: () => _openHistory(customer),
+              onDelete: () => _delete(customer)));
+
   Future<void> _reviewSchedules() async {
     if (_bulkBusy) return;
     setState(() => _bulkBusy = true);
@@ -274,7 +304,135 @@ class _ClientesScreenState extends State<ClientesScreen> {
           paymentTermDays: item.termDays));
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
+  Widget build(BuildContext context) => _buildReference(context);
+
+  Widget _buildReference(BuildContext context) =>
+      FutureBuilder<List<BillingCustomer>>(
+        future: _customers,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+                child: TextButton(
+                    onPressed: _reload, child: const Text('Reintentar')));
+          }
+          final values = snapshot.data ?? const <BillingCustomer>[];
+          final terms = _terms(values);
+          final filtered = values.where(_matches).toList()
+            ..sort((a, b) {
+              if (_sort == 'name') {
+                return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+              }
+              if (_sort == 'debt') {
+                return b.debt.compareTo(a.debt);
+              }
+              return (b.contactInvoiceDate ?? DateTime(1900))
+                  .compareTo(a.contactInvoiceDate ?? DateTime(1900));
+            });
+          return RefreshIndicator(
+            onRefresh: _reload,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              children: [
+                Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Clientes',
+                          style: TextStyle(
+                              fontSize: 21, fontWeight: FontWeight.w700)),
+                      Row(children: [
+                        _HeaderAction(
+                            key: const ValueKey('review-bulk-schedules'),
+                            icon: Icons.calendar_month_outlined,
+                            label: 'Revisar programaciones',
+                            onTap: _bulkBusy ? null : _reviewSchedules),
+                        _HeaderAction(
+                            key: const ValueKey('download-customers'),
+                            icon: Icons.download_outlined,
+                            label: 'Descargar clientes',
+                            onTap: _exporting ? null : _downloadCustomers),
+                      ]),
+                    ]),
+                const SizedBox(height: 12),
+                _ReferenceCustomerKpis(customers: values),
+                const SizedBox(height: 10),
+                TextField(
+                    key: const ValueKey('customer-search'),
+                    controller: _searchController,
+                    onChanged: (value) => setState(() => _query = value),
+                    decoration: InputDecoration(
+                        hintText: 'Buscar cliente o nombre comercial',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _query.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Limpiar búsqueda',
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _query = '');
+                                },
+                                icon: const Icon(Icons.close)))),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(
+                      child: _ReferenceDropdown<Object?>(
+                          value: _selectedTerm,
+                          items: [null, ...terms],
+                          text: (v) => v == null
+                              ? 'Todos los plazos'
+                              : v == pendingTerm
+                                  ? 'Pendiente'
+                                  : '$v días',
+                          onChanged: (v) => setState(() => _selectedTerm = v))),
+                  const SizedBox(width: 8),
+                  Expanded(
+                      child: _ReferenceDropdown<String>(
+                          value: _sort,
+                          items: const ['recent', 'name', 'debt'],
+                          text: (v) => {
+                                'recent': 'Más recientes',
+                                'name': 'Nombre A-Z',
+                                'debt': 'Mayor deuda'
+                              }[v]!,
+                          onChanged: (v) =>
+                              setState(() => _sort = v ?? _sort))),
+                ]),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(children: [
+                      for (final item in const [
+                        ('todos', 'Todos'),
+                        ('atrasado', 'Atrasados'),
+                        ('cobrar', 'Por cobrar'),
+                        ('dia', 'Al día')
+                      ])
+                        Padding(
+                            padding: const EdgeInsets.only(right: 7),
+                            child: ChoiceChip(
+                                label: Text(item.$2),
+                                selected: _status == item.$1,
+                                onSelected: (_) =>
+                                    setState(() => _status = item.$1))),
+                    ])),
+                const SizedBox(height: 8),
+                if (filtered.isEmpty)
+                  _CustomersEmptyState(
+                      filtered: values.isNotEmpty, onClear: _clearFilters)
+                else
+                  ...filtered.map((customer) => _ReferenceCustomerCard(
+                      customer: customer, onOpen: () => _openDetail(customer))),
+              ],
+            ),
+          );
+        },
+      );
+
+  /* Legacy layout retained below for reference.
+  Widget _legacyBuild(BuildContext context) => RefreshIndicator(
       onRefresh: _reload,
       child: FutureBuilder<List<BillingCustomer>>(
         future: _customers,
@@ -491,6 +649,221 @@ class _ClientesScreenState extends State<ClientesScreen> {
               });
         },
       ));
+}
+  */
+}
+
+class _HeaderAction extends StatelessWidget {
+  const _HeaderAction(
+      {required this.icon,
+      required this.label,
+      required this.onTap,
+      super.key});
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) =>
+      IconButton(tooltip: label, onPressed: onTap, icon: Icon(icon, size: 20));
+}
+
+class _ReferenceCustomerKpis extends StatelessWidget {
+  const _ReferenceCustomerKpis({required this.customers});
+  final List<BillingCustomer> customers;
+  @override
+  Widget build(BuildContext context) {
+    final next = customers
+        .where((c) =>
+            c.nextCollectionDate != null &&
+            !c.nextCollectionDate!.isAfter(DateUtils.dateOnly(DateTime.now())
+                .add(const Duration(days: 7))))
+        .length;
+    final data = [
+      ('Clientes activos', '${customers.length}'),
+      (
+        'Cartera total',
+        '\$${customers.fold<double>(0, (s, c) => s + c.debt).toStringAsFixed(2)}'
+      ),
+      ('Clientes al día', '${customers.where((c) => c.debt <= .005).length}'),
+      ('Cobros próximos', '$next')
+    ];
+    return LayoutBuilder(builder: (context, constraints) {
+      final columns = constraints.maxWidth < 500 ? 2 : 4;
+      return GridView.count(
+          crossAxisCount: columns,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+          childAspectRatio: 2.0,
+          children: [
+            for (final item in data)
+              Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                      color: const Color(0xFF251C26),
+                      border: Border.all(color: const Color(0xFF493A49)),
+                      borderRadius: BorderRadius.circular(13)),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(item.$1,
+                            style: const TextStyle(
+                                color: Color(0xFFBBAFBA), fontSize: 10)),
+                        Text(item.$2,
+                            style: const TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.w700))
+                      ]))
+          ]);
+    });
+  }
+}
+
+class _ReferenceDropdown<T> extends StatelessWidget {
+  const _ReferenceDropdown(
+      {required this.value,
+      required this.items,
+      required this.text,
+      required this.onChanged});
+  final T? value;
+  final List<T?> items;
+  final String Function(T?) text;
+  final ValueChanged<T?> onChanged;
+  @override
+  Widget build(BuildContext context) => DropdownButtonFormField<T?>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: const InputDecoration(
+          contentPadding: EdgeInsets.symmetric(horizontal: 11),
+          border: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(13)))),
+      items: [
+        for (final item in items)
+          DropdownMenuItem<T?>(
+              value: item,
+              child: Text(text(item), overflow: TextOverflow.ellipsis))
+      ],
+      onChanged: onChanged);
+}
+
+class _ReferenceCustomerCard extends StatelessWidget {
+  const _ReferenceCustomerCard({required this.customer, required this.onOpen});
+  final BillingCustomer customer;
+  final VoidCallback onOpen;
+  @override
+  Widget build(BuildContext context) {
+    final color = customer.debt <= .005
+        ? const Color(0xFF72B88A)
+        : customer.overdue
+            ? const Color(0xFF00B7FF)
+            : const Color(0xFFD4AC5B);
+    final status = customer.debt <= .005
+        ? 'Al día'
+        : customer.overdue
+            ? 'Atrasado'
+            : 'Por cobrar';
+    return Card(
+      color: const Color(0xFF251C26),
+      child: ListTile(
+        onTap: onOpen,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        title:
+            Text(customer.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text(
+            '${customer.commercialName.isEmpty ? 'Sin nombre comercial' : customer.commercialName}\n${customer.paymentTermDays == null ? 'Pendiente' : '${customer.paymentTermDays} d\u00edas'}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis),
+        trailing: Text(status,
+            style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+      ),
+    );
+  }
+}
+
+class _CustomerDetailSheet extends StatelessWidget {
+  const _CustomerDetailSheet(
+      {required this.customer,
+      required this.onEditTerm,
+      required this.onSchedule,
+      required this.onHistory,
+      required this.onHours,
+      required this.onDelete});
+  final BillingCustomer customer;
+  final VoidCallback onEditTerm;
+  final VoidCallback? onSchedule;
+  final VoidCallback onHistory, onHours, onDelete;
+  @override
+  Widget build(BuildContext context) => Material(
+      color: const Color(0xFF251C26),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      child: ConstrainedBox(
+          constraints:
+              BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .9),
+          child: SingleChildScrollView(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                Text(customer.name,
+                                    style: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700)),
+                                Text(customer.commercialName,
+                                    style: const TextStyle(
+                                        color: Color(0xFFD5C9D4), fontSize: 13))
+                              ])),
+                          IconButton(
+                              onPressed: () => Navigator.pop(context),
+                              icon: const Icon(Icons.close))
+                        ]),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      _detailKpi(
+                          'Saldo', '\$${customer.debt.toStringAsFixed(2)}'),
+                      const SizedBox(width: 10),
+                      _detailKpi('Facturas', '${customer.invoiceCount}')
+                    ]),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                        onPressed: onEditTerm,
+                        child: Text(
+                            'Plazo de pago: ${customer.paymentTermDays ?? 'Pendiente'} días')),
+                    FilledButton(
+                        onPressed: onSchedule,
+                        child: const Text('Programar facturas pendientes')),
+                    OutlinedButton(
+                        onPressed: onHistory,
+                        child: const Text('Ver historial')),
+                    OutlinedButton(
+                        onPressed: onHours,
+                        child: const Text('Horario de atención')),
+                    TextButton(
+                        onPressed: onDelete,
+                        child: const Text('Eliminar cliente'))
+                  ]))));
+  Widget _detailKpi(String label, String value) => Expanded(
+      child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+              color: const Color(0xFF2D232E),
+              borderRadius: BorderRadius.circular(13)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label,
+                style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
+            const SizedBox(height: 3),
+            Text(value,
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))
+          ])));
 }
 
 class _BulkScheduleDialog extends StatefulWidget {
@@ -752,84 +1125,6 @@ class _CustomersEmptyState extends StatelessWidget {
       );
 }
 
-class _CustomerSummaryCards extends StatelessWidget {
-  const _CustomerSummaryCards({required this.customers});
-  final List<BillingCustomer> customers;
-
-  @override
-  Widget build(BuildContext context) {
-    final upcoming =
-        DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 7));
-    final next = customers
-        .where((c) => c.nextCollectionDate != null)
-        .where((c) => !c.nextCollectionDate!.isAfter(upcoming))
-        .length;
-    final cards = [
-      ('Clientes activos', '${customers.length}', Icons.groups_outlined),
-      (
-        'Cartera total',
-        _money(customers.fold(0, (s, c) => s + c.debt)),
-        Icons.account_balance_wallet_outlined
-      ),
-      (
-        'Clientes al día',
-        '${customers.where((c) => c.debt <= .005).length}',
-        Icons.check_circle_outline
-      ),
-      ('Cobros próximos', '$next', Icons.event_available_outlined),
-    ];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: LayoutBuilder(builder: (context, box) {
-        final columns = box.maxWidth < 650 ? 2 : 4;
-        return GridView.count(
-          crossAxisCount: columns,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          mainAxisExtent: columns == 2 ? 120 : 84,
-          children: [
-            for (final card in cards)
-              Container(
-                decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                        color: Theme.of(context).colorScheme.outlineVariant)),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(children: [
-                    Icon(card.$3, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(card.$1,
-                                style: Theme.of(context).textTheme.labelSmall),
-                            const SizedBox(height: 2),
-                            Text(card.$2,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.bold)),
-                          ]),
-                    ),
-                  ]),
-                ),
-              )
-          ],
-        );
-      }),
-    );
-  }
-
-  String _money(double value) =>
-      '\$${value.toStringAsFixed(2).replaceAll('.', ',')}';
-}
-
 class _PaymentTermDialog extends StatefulWidget {
   const _PaymentTermDialog({required this.customer});
   final BillingCustomer customer;
@@ -951,143 +1246,4 @@ class _OperationDialogState extends State<_OperationDialog> {
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : Text(widget.confirmLabel))
           ]);
-}
-
-class _CustomerCard extends StatelessWidget {
-  const _CustomerCard({required this.customer, required this.onOpen});
-  final BillingCustomer customer;
-  final VoidCallback onOpen;
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-        label:
-            'Abrir historial de ${customer.name} – ${customer.commercialName.isEmpty ? 'Sin nombre comercial' : customer.commercialName}',
-        button: true,
-        child: Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-                canRequestFocus: true,
-                onTap: onOpen,
-                child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
-                    child: LayoutBuilder(builder: (_, box) {
-                      final mobile = box.maxWidth < 620;
-                      final name = _CustomerField(
-                          label: 'Cliente', value: customer.name);
-                      final commercial = _CustomerField(
-                          label: 'Nombre comercial',
-                          value: customer.commercialName.isEmpty
-                              ? 'Sin nombre comercial'
-                              : customer.commercialName);
-                      final badge = _StatusBadge(customer: customer);
-                      final debt = customer.debt > .005
-                          ? _CustomerField(
-                              label:
-                                  customer.overdue ? 'Atrasado' : 'Por cobrar',
-                              value: '\$${customer.debt.toStringAsFixed(2)}')
-                          : const _CustomerField(
-                              label: 'Estado', value: 'Al día');
-                      final invoices = _CustomerField(
-                          label: 'Facturas', value: '${customer.invoiceCount}');
-                      if (mobile || box.maxWidth < 1300) {
-                        return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 4),
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      name,
-                                      const SizedBox(height: 8),
-                                      Row(children: [
-                                        Expanded(child: commercial),
-                                        const Icon(Icons.chevron_right)
-                                      ]),
-                                    ]),
-                              ),
-                              Wrap(
-                                  spacing: 10,
-                                  runSpacing: 8,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    badge,
-                                    invoices,
-                                    debt,
-                                    const Icon(Icons.chevron_right),
-                                  ]),
-                            ]);
-                      }
-                      return Row(children: [
-                        Expanded(
-                            child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 2),
-                                child: Row(children: [
-                                  Expanded(flex: 31, child: name),
-                                  const SizedBox(width: 14),
-                                  Expanded(flex: 29, child: commercial),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                      flex: 17,
-                                      child: Align(
-                                          alignment: Alignment.centerLeft,
-                                          child: badge)),
-                                  Expanded(flex: 16, child: invoices),
-                                  Expanded(flex: 20, child: debt),
-                                  const Icon(Icons.chevron_right)
-                                ]))),
-                      ]);
-                    })))));
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.customer});
-  final BillingCustomer customer;
-  @override
-  Widget build(BuildContext context) {
-    final color = customer.configured ? Colors.green : Colors.amber;
-    final text =
-        customer.configured ? '${customer.paymentTermDays} días' : 'Pendiente';
-    return Semantics(
-        label: 'Días configurados: $text',
-        child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-                color: color.withValues(alpha: .16),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: color.withValues(alpha: .45))),
-            child: Text(text,
-                style: TextStyle(
-                    color: color.shade200, fontWeight: FontWeight.w600))));
-  }
-}
-
-class _CustomerField extends StatelessWidget {
-  const _CustomerField({required this.label, required this.value});
-  final String label, value;
-  @override
-  Widget build(BuildContext context) => Tooltip(
-      message: value,
-      child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
-            const SizedBox(height: 2),
-            Text(value,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w600))
-          ]));
 }
