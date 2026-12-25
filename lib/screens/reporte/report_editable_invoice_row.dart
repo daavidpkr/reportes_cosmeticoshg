@@ -414,7 +414,20 @@ class ReportEditableInvoiceRow {
   }
 
   Widget _customRow(BuildContext context) {
-    const widths = <double>[40, 100, 210, 80, 125, 65, 80, 160, 95, 105];
+    final tableWidth = data.geometry.tableWidth;
+    const proportions = <double>[
+      .035,
+      .09,
+      .20,
+      .075,
+      .12,
+      .06,
+      .075,
+      .18,
+      .085,
+      .08
+    ];
+    final widths = proportions.map((value) => tableWidth * value).toList();
     final values = <Widget>[
       Center(
           child: Text('${data.number}',
@@ -470,7 +483,8 @@ class ReportEditableInvoiceRow {
                   fontSize: 14.5, fontWeight: FontWeight.w700))),
     ];
     return Container(
-      height: 45,
+      constraints: const BoxConstraints(minHeight: 62),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       decoration: BoxDecoration(
           color: _rowBackground(),
           border: Border.all(color: _rowBorder()),

@@ -82,12 +82,15 @@ extension _ReporteScreenView on _ReporteScreenState {
     final sale = financial.fold<double>(0, (sum, row) => sum + row.venta);
     final paid = financial.fold<double>(0, (sum, row) => sum + row.totalAbonos);
     final balance = financial.fold<double>(0, (sum, row) => sum + row.saldo);
+    String moneyValue(double value) => value
+        .toStringAsFixed(2)
+        .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},');
     Widget money(String label, double value) =>
         Row(mainAxisSize: MainAxisSize.min, children: [
           Text(label,
               style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12.5)),
           const SizedBox(width: 4),
-          Text('\$${value.toStringAsFixed(2)}',
+          Text('\$${moneyValue(value)}',
               style: const TextStyle(fontWeight: FontWeight.w700)),
         ]);
     final totals = Padding(
@@ -159,7 +162,7 @@ extension _ReporteScreenView on _ReporteScreenState {
     ];
     final counts = <String, int>{for (final option in options) option.value: 0};
     for (final row in _filas.where((row) => row.tieneDatos)) {
-      counts['todas'] = (counts['todas'] ?? 0) + 1;
+      counts['todos'] = (counts['todos'] ?? 0) + 1;
       final status = invoiceStatus(row);
       final key = switch (status) {
         InvoiceStatus.paid => 'pagados',

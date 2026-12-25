@@ -357,28 +357,42 @@ class _ClientesScreenState extends State<ClientesScreen> {
           return RefreshIndicator(
             onRefresh: _reload,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+              padding: EdgeInsets.fromLTRB(
+                  ((MediaQuery.sizeOf(context).width - 1240) / 2)
+                      .clamp(16.0, double.infinity),
+                  14,
+                  ((MediaQuery.sizeOf(context).width - 1240) / 2)
+                      .clamp(16.0, double.infinity),
+                  24),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               children: [
-                Row(
+                LayoutBuilder(builder: (context, box) {
+                  final actions = Wrap(spacing: 8, runSpacing: 8, children: [
+                    _HeaderAction(
+                        key: const ValueKey('review-bulk-schedules'),
+                        icon: Icons.calendar_month_outlined,
+                        label: 'Revisar programaciones',
+                        onTap: _bulkBusy ? null : _reviewSchedules),
+                    _HeaderAction(
+                        key: const ValueKey('download-customers'),
+                        icon: Icons.download_outlined,
+                        label: 'Descargar clientes',
+                        onTap: _exporting ? null : _downloadCustomers),
+                  ]);
+                  const title = Text('Clientes',
+                      style:
+                          TextStyle(fontSize: 21, fontWeight: FontWeight.w700));
+                  if (box.maxWidth < 1000) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [title, const SizedBox(height: 8), actions],
+                    );
+                  }
+                  return Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Clientes',
-                          style: TextStyle(
-                              fontSize: 21, fontWeight: FontWeight.w700)),
-                      Row(children: [
-                        _HeaderAction(
-                            key: const ValueKey('review-bulk-schedules'),
-                            icon: Icons.calendar_month_outlined,
-                            label: 'Revisar programaciones',
-                            onTap: _bulkBusy ? null : _reviewSchedules),
-                        _HeaderAction(
-                            key: const ValueKey('download-customers'),
-                            icon: Icons.download_outlined,
-                            label: 'Descargar clientes',
-                            onTap: _exporting ? null : _downloadCustomers),
-                      ]),
-                    ]),
+                    children: [title, actions],
+                  );
+                }),
                 const SizedBox(height: 12),
                 _ReferenceCustomerKpis(customers: values),
                 const SizedBox(height: 10),
@@ -686,8 +700,17 @@ class _HeaderAction extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) =>
-      IconButton(tooltip: label, onPressed: onTap, icon: Icon(icon, size: 20));
+  Widget build(BuildContext context) => TextButton.icon(
+        onPressed: onTap,
+        icon: Icon(icon, size: 18),
+        label: Text(label),
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          side: const BorderSide(color: Color(0xFF493A49)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+        ),
+      );
 }
 
 class _ReferenceCustomerKpis extends StatelessWidget {
@@ -718,7 +741,7 @@ class _ReferenceCustomerKpis extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           crossAxisSpacing: 8,
           mainAxisSpacing: 8,
-          childAspectRatio: 2.0,
+          mainAxisExtent: 76,
           children: [
             for (final item in data)
               Container(
@@ -770,6 +793,34 @@ class _ReferenceDropdown<T> extends StatelessWidget {
       onChanged: onChanged);
 }
 
+class _CustomerAvatar extends StatelessWidget {
+  const _CustomerAvatar({required this.name});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part[0].toUpperCase())
+        .join();
+    return Container(
+      width: 42,
+      height: 42,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0xFF3A293E),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(initials.isEmpty ? '?' : initials,
+          style: const TextStyle(
+              color: Color(0xFFC9A8D4), fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
 class _ReferenceCustomerCard extends StatelessWidget {
   const _ReferenceCustomerCard({required this.customer, required this.onOpen});
   final BillingCustomer customer;
@@ -803,12 +854,7 @@ class _ReferenceCustomerCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(children: [
-                SizedBox(
-                    width: 44,
-                    child: Text(customer.id,
-                        style: const TextStyle(
-                            color: Color(0xFFC9A8D4),
-                            fontWeight: FontWeight.w700))),
+                _CustomerAvatar(name: customer.name),
                 Expanded(
                     flex: 4,
                     child: Text(customer.name,

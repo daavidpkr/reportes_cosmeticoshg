@@ -387,6 +387,22 @@ void main() {
           findsNothing);
       expect(tester.takeException(), isNull);
     });
+    testWidgets('escritorio conserva el contador de un día ocupado',
+        (tester) async {
+      await pump(tester, const Size(900, 800), [
+        entry('1', DateTime(2026, 8, 17)),
+        entry('2', DateTime(2026, 8, 17)),
+      ]);
+      expect(
+          find.descendant(
+              of: find.byKey(
+                  const ValueKey('calendar-day-2026-08-17T00:00:00.000')),
+              matching: find.text('2')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('calendar-add-2026-08-17T00:00:00.000')),
+          findsNothing);
+      expect(tester.takeException(), isNull);
+    });
     testWidgets('móvil selecciona día y muestra el detalle inline',
         (tester) async {
       await pump(tester, const Size(390, 844),

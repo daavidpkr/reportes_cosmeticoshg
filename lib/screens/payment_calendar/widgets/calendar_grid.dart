@@ -86,6 +86,7 @@ class CalendarGrid extends StatelessWidget {
                         compact: compact,
                         showEntryText: showEntryText,
                         onAdd: showAddButtons &&
+                                (grouped[dateOnly(day)] ?? const []).isEmpty &&
                                 day.month == month.month &&
                                 day.weekday < DateTime.saturday
                             ? () => onAdd(day)

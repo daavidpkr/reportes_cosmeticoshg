@@ -30,7 +30,9 @@ class CalendarDayCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final weekend = day.weekday >= DateTime.saturday;
     final overdue = day.isBefore(DateTime.now());
-    final hasInvoices = entries.isNotEmpty && onAdd == null;
+    // Quick scheduling and the invoice indicator are independent. Keeping
+    // onAdd in this condition used to hide every weekday count on desktop.
+    final hasInvoices = entries.isNotEmpty;
     return Semantics(
       button: true,
       label: '${day.day}, ${entries.length} facturas pendientes',
@@ -123,7 +125,7 @@ class CalendarDayCell extends StatelessWidget {
                             fontWeight: FontWeight.w700)),
                   ),
                 ),
-              if (onAdd != null)
+              if (onAdd != null && !hasInvoices)
                 Align(
                   alignment: Alignment.bottomRight,
                   child: IconButton(

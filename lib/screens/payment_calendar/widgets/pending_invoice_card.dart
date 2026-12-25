@@ -138,24 +138,57 @@ class PendingInvoiceCard extends StatelessWidget {
               buttons.add(_action('Ver historial del cliente', 'Historial',
                   Icons.history, onHistory));
               if (wide) {
-                return Row(
+                final primary = buttons.whereType<FilledButton>().toList();
+                final secondary =
+                    buttons.where((button) => button is! FilledButton).toList();
+                return Column(
                     key: const ValueKey('invoice-actions-row'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (var i = 0; i < buttons.length; i++) ...[
-                        Expanded(child: buttons[i]),
-                        if (i < buttons.length - 1) const SizedBox(width: 6),
-                      ]
+                      if (primary.isNotEmpty) primary.first,
+                      if (primary.isNotEmpty && secondary.isNotEmpty)
+                        const SizedBox(height: 6),
+                      if (secondary.isNotEmpty)
+                        Row(children: [
+                          for (var i = 0; i < secondary.length; i++) ...[
+                            Expanded(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: secondary[i],
+                              ),
+                            ),
+                            if (i < secondary.length - 1)
+                              const SizedBox(width: 6),
+                          ],
+                        ]),
                     ]);
               }
-              return GridView.count(
+              final primary = buttons.whereType<FilledButton>().toList();
+              final secondary =
+                  buttons.where((button) => button is! FilledButton).toList();
+              return Column(
                 key: const ValueKey('invoice-actions-grid'),
-                crossAxisCount: buttons.length == 1 ? 1 : 2,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: buttons.length == 1 ? 5.5 : 3.2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                children: buttons,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (primary.isNotEmpty) primary.first,
+                  if (primary.isNotEmpty && secondary.isNotEmpty)
+                    const SizedBox(height: 8),
+                  if (secondary.isNotEmpty)
+                    Row(
+                      children: [
+                        for (var i = 0; i < secondary.length; i++) ...[
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: secondary[i],
+                            ),
+                          ),
+                          if (i < secondary.length - 1)
+                            const SizedBox(width: 8),
+                        ],
+                      ],
+                    ),
+                ],
               );
             }),
           ]),
