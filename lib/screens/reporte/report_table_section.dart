@@ -13,6 +13,7 @@ class ReportTableSection extends StatelessWidget {
     required this.dataFontSize,
     required this.headerBuilder,
     required this.onDeleteReport,
+    this.totals,
     super.key,
   });
 
@@ -23,6 +24,7 @@ class ReportTableSection extends StatelessWidget {
   final double dataFontSize;
   final ReportInvoiceHeaderBuilder headerBuilder;
   final VoidCallback onDeleteReport;
+  final Widget? totals;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -46,14 +48,23 @@ class ReportTableSection extends StatelessWidget {
             rows: rows,
           ),
           footer: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 28, 12),
-            child: FilledButton.icon(
-              onPressed: onDeleteReport,
-              style: FilledButton.styleFrom(
-                  backgroundColor: context.hg.danger,
-                  visualDensity: VisualDensity.compact),
-              icon: const Icon(Icons.delete_outline, size: 18),
-              label: const Text('Eliminar reporte'),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (totals != null) totals!,
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    onPressed: onDeleteReport,
+                    style: FilledButton.styleFrom(
+                        backgroundColor: context.hg.danger,
+                        visualDensity: VisualDensity.compact),
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    label: const Text('Eliminar reporte'),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

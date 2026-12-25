@@ -75,20 +75,50 @@ extension _ReporteScreenView on _ReporteScreenState {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       );
 
-  Widget _tarjetaTabla() => ReportTableSection(
-        geometry: _reportLayout.table,
-        rows: _filasVisibles
-            .map(
-                (item) => _crearFila(item.key, item.value, _reportLayout.table))
-            .toList(),
-        scale: _escalaReporte,
-        headingFontSize: _reportLayout.tableHeadingFontSize,
-        dataFontSize: _reportLayout.tableFontSize,
-        headerBuilder: (label, filterKey) => filterKey == null
-            ? _encabezadoSinFiltro(label)
-            : _encabezado(label, filterKey),
-        onDeleteReport: _reiniciar,
-      );
+  Widget _tarjetaTabla() {
+    final rows =
+        _filasVisibles.map((item) => item.value).toList(growable: false);
+    final financial = rows.where((row) => !row.anulada);
+    final sale = financial.fold<double>(0, (sum, row) => sum + row.venta);
+    final paid = financial.fold<double>(0, (sum, row) => sum + row.totalAbonos);
+    final balance = financial.fold<double>(0, (sum, row) => sum + row.saldo);
+    Widget money(String label, double value) =>
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(label,
+              style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12.5)),
+          const SizedBox(width: 4),
+          Text('\$${value.toStringAsFixed(2)}',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+        ]);
+    final totals = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      child: Row(children: [
+        Expanded(
+            child: Text('${rows.length} facturas',
+                style:
+                    const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12.5))),
+        money('Venta', sale),
+        const SizedBox(width: 22),
+        money('Abonado', paid),
+        const SizedBox(width: 22),
+        money('Saldo', balance),
+      ]),
+    );
+    return ReportTableSection(
+      geometry: _reportLayout.table,
+      rows: _filasVisibles
+          .map((item) => _crearFila(item.key, item.value, _reportLayout.table))
+          .toList(),
+      scale: _escalaReporte,
+      headingFontSize: _reportLayout.tableHeadingFontSize,
+      dataFontSize: _reportLayout.tableFontSize,
+      headerBuilder: (label, filterKey) => filterKey == null
+          ? _encabezadoSinFiltro(label)
+          : _encabezado(label, filterKey),
+      onDeleteReport: _reiniciar,
+      totals: totals,
+    );
+  }
 
   Widget _botonBarra(
     IconData icono,
@@ -114,25 +144,83 @@ extension _ReporteScreenView on _ReporteScreenState {
         ),
       );
 
-  Widget _filtroEstadoRedisenado() => SizedBox(
-        width: 130,
-        child: DropdownButtonFormField<String>(
-          isExpanded: true,
-          initialValue: _filtroEstado,
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+  Widget _filtroEstadoRedisenado() {
+    final options = <({String value, String label, Color color})>[
+      (value: 'todos', label: 'Todas', color: const Color(0xFF81747F)),
+      (
+        value: 'pendientes',
+        label: 'Pendientes',
+        color: const Color(0xFF81747F)
+      ),
+      (value: 'abonos', label: 'Abono', color: const Color(0xFFFFFF00)),
+      (value: 'vencidas', label: 'Vencidas', color: const Color(0xFF00B7FF)),
+      (value: 'pagados', label: 'Pagadas', color: const Color(0xFF00E676)),
+      (value: 'anuladas', label: 'Anuladas', color: const Color(0xFFFF1744)),
+    ];
+    final counts = <String, int>{for (final option in options) option.value: 0};
+    for (final row in _filas.where((row) => row.tieneDatos)) {
+      counts['todas'] = (counts['todas'] ?? 0) + 1;
+      final status = invoiceStatus(row);
+      final key = switch (status) {
+        InvoiceStatus.paid => 'pagados',
+        InvoiceStatus.partial => 'abonos',
+        InvoiceStatus.overdue => 'vencidas',
+        InvoiceStatus.cancelled => 'anuladas',
+        InvoiceStatus.pending => 'pendientes',
+      };
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final option in options)
+          InkWell(
+            onTap: () => _actualizarFiltros(() => _filtroEstado = option.value),
+            borderRadius: BorderRadius.circular(99),
+            child: Container(
+              height: 31,
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              decoration: BoxDecoration(
+                color: _filtroEstado == option.value
+                    ? const Color(0xFFA84D70)
+                    : Colors.transparent,
+                border: Border.all(
+                  color: _filtroEstado == option.value
+                      ? const Color(0xFFA84D70)
+                      : const Color(0xFF493A49),
+                ),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                        color: option.color, shape: BoxShape.circle)),
+                const SizedBox(width: 6),
+                Text(option.label,
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        color: _filtroEstado == option.value
+                            ? Colors.white
+                            : const Color(0xFFD5C9D4),
+                        fontWeight: _filtroEstado == option.value
+                            ? FontWeight.w700
+                            : FontWeight.w400)),
+                const SizedBox(width: 4),
+                Text('${counts[option.value] ?? 0}',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: _filtroEstado == option.value
+                            ? Colors.white
+                            : const Color(0xFFBBAFBA))),
+              ]),
+            ),
           ),
-          items: const [
-            DropdownMenuItem(value: 'todos', child: Text('Estado: Todos')),
-            DropdownMenuItem(value: 'pagados', child: Text('Pagados')),
-            DropdownMenuItem(value: 'pendientes', child: Text('Pendientes')),
-            DropdownMenuItem(value: 'anuladas', child: Text('Anuladas')),
-          ],
-          onChanged: (v) =>
-              _actualizarFiltros(() => _filtroEstado = v ?? 'todos'),
-        ),
-      );
+      ],
+    );
+  }
 
   Widget _filtroVendedorRedisenado() => SizedBox(
         width: 145,
@@ -519,17 +607,22 @@ extension _ReporteScreenView on _ReporteScreenState {
 
   Widget _filaAccionesMovil() => Padding(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-        child: Row(
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 6,
           children: [
-            const Text('Clientes',
-                style: TextStyle(
-                    color: Color(0xFFC9A8D4),
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600)),
-            const SizedBox(width: 6),
+            const SizedBox(
+              width: 112,
+              child: Text('Clientes',
+                  style: TextStyle(
+                      color: Color(0xFFC9A8D4),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600)),
+            ),
             Text('${_filasVisibles.length} registros',
                 style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
-            const Spacer(),
             _accionCompactaMovil(
                 Icons.bar_chart_outlined, 'Reporte', _guardarResumenMensual),
             const SizedBox(width: 6),

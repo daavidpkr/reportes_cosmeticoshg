@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../services/supabase_reportes_service.dart';
-import '../../theme/hg_theme.dart';
 import 'report_responsive_layout.dart';
 
 class ReportSummaryCards extends StatelessWidget {
@@ -25,71 +24,83 @@ class ReportSummaryCards extends StatelessWidget {
   final VoidCallback? onToggleDetail;
 
   @override
-  Widget build(BuildContext context) => Column(
-        key: const ValueKey('report-kpis'),
-        children: [
-          Row(
-            children: [
-              _ReportDesktopKpi(
-                title: labels[0],
-                value:
-                    '\$${historicalAggregates.historicalSales.toStringAsFixed(2)}',
-                icon: Icons.payments_outlined,
-                color: historicalColors.foreground,
-                background: historicalColors.background,
-                layout: layout,
-              ),
-              _ReportDesktopKpi(
-                title: labels[1],
-                value:
-                    '\$${historicalAggregates.totalReceivable.toStringAsFixed(2)}',
-                icon: Icons.account_balance_wallet_outlined,
-                color: historicalColors.foreground,
-                background: historicalColors.background,
-                layout: layout,
-              ),
-              _ReportDesktopKpi(
-                title: labels[2],
-                value: '${historicalAggregates.historicalNailPolish}',
-                icon: Icons.brush_outlined,
-                color: historicalColors.foreground,
-                background: historicalColors.background,
-                layout: layout,
-                last: true,
-              ),
-            ],
-          ),
-          SizedBox(height: layout.compact ? 7 : 14),
-          Row(
-            children: [
-              _ReportDesktopKpi(
-                title: labels[3],
-                value: monthlyValues[0],
-                icon: Icons.payments_outlined,
-                color: monthlyColors.foreground,
-                background: monthlyColors.background,
-                layout: layout,
-              ),
-              _ReportDesktopKpi(
-                title: labels[4],
-                value: monthlyValues[1],
-                icon: Icons.check_circle_outline,
-                color: monthlyColors.foreground,
-                background: monthlyColors.background,
-                layout: layout,
-              ),
-              _ReportDesktopKpi(
-                title: labels[5],
-                value: monthlyValues[2],
-                icon: Icons.schedule,
-                color: monthlyColors.foreground,
-                background: monthlyColors.background,
-                layout: layout,
-                last: true,
-              ),
-            ],
-          ),
-        ],
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final cards = <Widget>[
+            _ReportDesktopKpi(
+              title: labels[0],
+              value:
+                  '\$${historicalAggregates.historicalSales.toStringAsFixed(2)}',
+              icon: Icons.payments_outlined,
+              color: historicalColors.foreground,
+              background: historicalColors.background,
+              layout: layout,
+            ),
+            _ReportDesktopKpi(
+              title: labels[1],
+              value:
+                  '\$${historicalAggregates.totalReceivable.toStringAsFixed(2)}',
+              icon: Icons.account_balance_wallet_outlined,
+              color: historicalColors.foreground,
+              background: historicalColors.background,
+              layout: layout,
+            ),
+            _ReportDesktopKpi(
+              title: labels[2],
+              value: '${historicalAggregates.historicalNailPolish}',
+              icon: Icons.brush_outlined,
+              color: historicalColors.foreground,
+              background: historicalColors.background,
+              layout: layout,
+            ),
+            _ReportDesktopKpi(
+              title: labels[3],
+              value: monthlyValues[0],
+              icon: Icons.payments_outlined,
+              color: monthlyColors.foreground,
+              background: monthlyColors.background,
+              layout: layout,
+            ),
+            _ReportDesktopKpi(
+              title: labels[4],
+              value: monthlyValues[1],
+              icon: Icons.check_circle_outline,
+              color: monthlyColors.foreground,
+              background: monthlyColors.background,
+              layout: layout,
+            ),
+            _ReportDesktopKpi(
+              title: labels[5],
+              value: monthlyValues[2],
+              icon: Icons.schedule,
+              color: monthlyColors.foreground,
+              background: monthlyColors.background,
+              layout: layout,
+            ),
+          ];
+          if (constraints.maxWidth < 800) {
+            return Column(
+              key: const ValueKey('report-kpis'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < cards.length; i++) ...[
+                  cards[i],
+                  if (i != cards.length - 1) const SizedBox(height: 8),
+                ],
+              ],
+            );
+          }
+          return GridView.count(
+            key: const ValueKey('report-kpis'),
+            crossAxisCount: constraints.maxWidth >= 1250 ? 6 : 3,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            childAspectRatio: constraints.maxWidth >= 1250 ? 3.05 : 2.65,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: cards,
+          );
+        },
       );
 }
 
@@ -101,7 +112,6 @@ class _ReportDesktopKpi extends StatelessWidget {
     required this.color,
     required this.background,
     required this.layout,
-    this.last = false,
   });
 
   final String title;
@@ -110,69 +120,38 @@ class _ReportDesktopKpi extends StatelessWidget {
   final Color color;
   final Color background;
   final ReportResponsiveLayout layout;
-  final bool last;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-        child: Container(
-          height: layout.compact ? 88 : 102,
-          margin: EdgeInsets.only(right: last ? 0 : (layout.compact ? 7 : 14)),
-          padding: EdgeInsets.all(layout.compact ? 10 : 16),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: background == context.hg.panel
-                  ? Theme.of(context).colorScheme.outlineVariant
-                  : Colors.transparent,
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 13),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: Color(0xFFD5C9D4),
+              ),
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                title,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: layout.compact ? 16 : 18,
-                  height: 1.15,
-                  fontWeight: FontWeight.w600,
-                  color: context.hg.mutedText,
-                ),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 21,
+                height: 1,
+                fontWeight: FontWeight.w700,
+                color: color,
               ),
-              SizedBox(height: layout.compact ? 7 : 10),
-              Expanded(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Text(
-                      value,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: layout.compact ? 17 : 21,
-                        fontWeight: FontWeight.w700,
-                        color: color,
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Container(
-                        width: layout.compact ? 26 : 30,
-                        height: layout.compact ? 26 : 30,
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: .10),
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: Icon(icon,
-                            size: layout.compact ? 15 : 17, color: color),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
 }
@@ -286,15 +265,15 @@ class ReportMobileSummary extends StatelessWidget {
                     _historyValue(
                         context,
                         _formatMoney(historicalAggregates.historicalSales),
-                        'Ventas'),
+                        labels[0]),
                     _historyValue(
                         context,
                         _formatMoney(historicalAggregates.totalReceivable),
-                        'Por cobrar'),
+                        labels[1]),
                     _historyValue(
                         context,
                         _formatCount(historicalAggregates.historicalNailPolish),
-                        'Esmaltes'),
+                        labels[2]),
                   ]),
                 ]),
           ),

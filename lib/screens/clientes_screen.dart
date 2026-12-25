@@ -218,23 +218,41 @@ class _ClientesScreenState extends State<ClientesScreen> {
           onToggleTheme: widget.onToggleTheme,
           onOpenInvoiceDetail: widget.onOpenInvoiceDetail));
 
-  Future<void> _openDetail(BillingCustomer customer) =>
-      showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
-          constraints:
-              BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .9),
-          backgroundColor: Colors.transparent,
-          builder: (_) => _CustomerDetailSheet(
-              customer: customer,
-              onEditTerm: () => _edit(customer),
-              onSchedule: customer.paymentTermDays == null
-                  ? null
-                  : () => _schedule(customer),
-              onHistory: () => _openHistory(customer),
-              onHours: () => _openHistory(customer),
-              onDelete: () => _delete(customer)));
+  Future<void> _openDetail(BillingCustomer customer) {
+    final callbacks = _CustomerDetailCallbacks(
+      customer: customer,
+      onEditTerm: () => _edit(customer),
+      onSchedule:
+          customer.paymentTermDays == null ? null : () => _schedule(customer),
+      onHistory: () => _openHistory(customer),
+      onHours: () => _openHistory(customer),
+      onDelete: () => _delete(customer),
+    );
+    if (MediaQuery.sizeOf(context).width > 820) {
+      return showDialog<void>(
+        context: context,
+        barrierColor: const Color(0x99000000),
+        barrierDismissible: true,
+        builder: (_) => Align(
+          alignment: Alignment.centerRight,
+          child: SizedBox(
+            width: 390,
+            height: double.infinity,
+            child: _CustomerDetailPanel(callbacks: callbacks),
+          ),
+        ),
+      );
+    }
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .9),
+      backgroundColor: Colors.transparent,
+      builder: (_) => _CustomerDetailSheet(callbacks: callbacks),
+    );
+  }
 
   Future<void> _reviewSchedules() async {
     if (_bulkBusy) return;
@@ -242,18 +260,11 @@ class _ClientesScreenState extends State<ClientesScreen> {
     try {
       final preview = await _bulkReviewRepository.preview();
       if (!mounted) return;
-      final authorized = await showDialog<Set<String>>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _BulkScheduleDialog(
-              review: preview,
-              preview: true,
-              onOpenCustomer: _openBulkCustomer));
+      final authorized =
+          await _showBulkScheduleDialog(review: preview, preview: true);
       if (authorized == null || !mounted) return;
       if (authorized.isNotEmpty) {
-        final confirmed = await showDialog<bool>(
-            context: context,
-            barrierDismissible: false,
+        final confirmed = await _showDialogAfterRouteCompletes<bool>(
             builder: (context) => AlertDialog(
                   title: const Text('Confirmar actualizaci\u00f3n masiva'),
                   content: Text(
@@ -281,19 +292,31 @@ class _ClientesScreenState extends State<ClientesScreen> {
       paymentCalendarRefresh.refresh();
       await _reload();
       if (!mounted) return;
-      await showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _BulkScheduleDialog(
-              review: _lastBulkReview!,
-              preview: false,
-              onOpenCustomer: _openBulkCustomer));
+      await _showBulkScheduleDialog(review: _lastBulkReview!, preview: false);
     } catch (_) {
       _message(
           'No se pudo revisar las programaciones. Int\u00e9ntalo nuevamente.');
     } finally {
       if (mounted) setState(() => _bulkBusy = false);
     }
+  }
+
+  Future<Set<String>?> _showBulkScheduleDialog(
+      {required BulkScheduleReview review, required bool preview}) async {
+    return _showDialogAfterRouteCompletes<Set<String>>(
+        builder: (_) => _BulkScheduleDialog(
+            review: review,
+            preview: preview,
+            onOpenCustomer: _openBulkCustomer));
+  }
+
+  Future<T?> _showDialogAfterRouteCompletes<T>(
+      {required WidgetBuilder builder}) async {
+    final route = DialogRoute<T>(
+        context: context, barrierDismissible: false, builder: builder);
+    final result = await Navigator.of(context).push<T>(route);
+    await route.completed;
+    return result;
   }
 
   Future<void> _openBulkCustomer(BulkScheduleItem item) =>
@@ -763,36 +786,118 @@ class _ReferenceCustomerCard extends StatelessWidget {
         : customer.overdue
             ? 'Atrasado'
             : 'Por cobrar';
-    return Card(
-      color: const Color(0xFF251C26),
-      child: ListTile(
-        onTap: onOpen,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        title:
-            Text(customer.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(
-            '${customer.commercialName.isEmpty ? 'Sin nombre comercial' : customer.commercialName}\n${customer.paymentTermDays == null ? 'Pendiente' : '${customer.paymentTermDays} d\u00edas'}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis),
-        trailing: Text(status,
-            style: TextStyle(color: color, fontWeight: FontWeight.w700)),
-      ),
-    );
+    return LayoutBuilder(builder: (context, constraints) {
+      if (constraints.maxWidth > 820) {
+        return Card(
+          color: const Color(0xFF251C26),
+          margin: EdgeInsets.zero,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          child: InkWell(
+            onTap: onOpen,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+              decoration: BoxDecoration(
+                border: Border.all(color: const Color(0xFF3A2E3B)),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(children: [
+                SizedBox(
+                    width: 44,
+                    child: Text(customer.id,
+                        style: const TextStyle(
+                            color: Color(0xFFC9A8D4),
+                            fontWeight: FontWeight.w700))),
+                Expanded(
+                    flex: 4,
+                    child: Text(customer.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 14))),
+                Expanded(
+                    flex: 3,
+                    child: Text(
+                        customer.commercialName.isEmpty
+                            ? 'Sin nombre comercial'
+                            : customer.commercialName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Color(0xFFCDC2CC), fontSize: 13))),
+                SizedBox(
+                    width: 90,
+                    child: Text(
+                        customer.paymentTermDays == null
+                            ? 'Pendiente'
+                            : '${customer.paymentTermDays} días',
+                        style: const TextStyle(fontSize: 12))),
+                SizedBox(
+                    width: 74,
+                    child: Text('${customer.invoiceCount}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 13))),
+                SizedBox(
+                    width: 130,
+                    child: Text(
+                        customer.debt <= .005
+                            ? 'Al día'
+                            : '\$${customer.debt.toStringAsFixed(2)}\n$status',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(
+                            color: color,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13))),
+              ]),
+            ),
+          ),
+        );
+      }
+      return Card(
+        color: const Color(0xFF251C26),
+        child: ListTile(
+          onTap: onOpen,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          title:
+              Text(customer.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(
+              '${customer.commercialName.isEmpty ? 'Sin nombre comercial' : customer.commercialName}\n${customer.paymentTermDays == null ? 'Pendiente' : '${customer.paymentTermDays} días'}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis),
+          trailing: Text(status,
+              style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+        ),
+      );
+    });
   }
 }
 
-class _CustomerDetailSheet extends StatelessWidget {
-  const _CustomerDetailSheet(
-      {required this.customer,
-      required this.onEditTerm,
-      required this.onSchedule,
-      required this.onHistory,
-      required this.onHours,
-      required this.onDelete});
+class _CustomerDetailCallbacks {
+  const _CustomerDetailCallbacks({
+    required this.customer,
+    required this.onEditTerm,
+    required this.onSchedule,
+    required this.onHistory,
+    required this.onHours,
+    required this.onDelete,
+  });
   final BillingCustomer customer;
   final VoidCallback onEditTerm;
   final VoidCallback? onSchedule;
   final VoidCallback onHistory, onHours, onDelete;
+}
+
+class _CustomerDetailSheet extends StatelessWidget {
+  const _CustomerDetailSheet({required this.callbacks});
+  final _CustomerDetailCallbacks callbacks;
+  BillingCustomer get customer => callbacks.customer;
+  VoidCallback get onEditTerm => callbacks.onEditTerm;
+  VoidCallback? get onSchedule => callbacks.onSchedule;
+  VoidCallback get onHistory => callbacks.onHistory;
+  VoidCallback get onHours => callbacks.onHours;
+  VoidCallback get onDelete => callbacks.onDelete;
   @override
   Widget build(BuildContext context) => Material(
       color: const Color(0xFF251C26),
@@ -833,6 +938,7 @@ class _CustomerDetailSheet extends StatelessWidget {
                     ]),
                     const SizedBox(height: 12),
                     OutlinedButton(
+                        key: const ValueKey('customer-payment-term-edit'),
                         onPressed: onEditTerm,
                         child: Text(
                             'Plazo de pago: ${customer.paymentTermDays ?? 'Pendiente'} días')),
@@ -840,6 +946,7 @@ class _CustomerDetailSheet extends StatelessWidget {
                         onPressed: onSchedule,
                         child: const Text('Programar facturas pendientes')),
                     OutlinedButton(
+                        key: const ValueKey('customer-history-open'),
                         onPressed: onHistory,
                         child: const Text('Ver historial')),
                     OutlinedButton(
@@ -864,6 +971,115 @@ class _CustomerDetailSheet extends StatelessWidget {
                 style:
                     const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))
           ])));
+}
+
+class _CustomerDetailPanel extends StatelessWidget {
+  const _CustomerDetailPanel({required this.callbacks});
+  final _CustomerDetailCallbacks callbacks;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: const Color(0xFF251C26),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 20, 14, 20),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF591530), Color(0xFF3D1A4A)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: Row(children: [
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(callbacks.customer.name,
+                          style: const TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 3),
+                      Text(
+                          '${callbacks.customer.id} · ${callbacks.customer.commercialName.isEmpty ? 'Sin nombre comercial' : callbacks.customer.commercialName}',
+                          style: const TextStyle(
+                              color: Color(0xFFD5C9D4), fontSize: 13),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis),
+                    ])),
+                IconButton(
+                    tooltip: 'Cerrar',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, color: Colors.white)),
+              ]),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(children: [
+                        _panelKpi('Saldo',
+                            '\$${callbacks.customer.debt.toStringAsFixed(2)}'),
+                        const SizedBox(width: 10),
+                        _panelKpi(
+                            'Facturas', '${callbacks.customer.invoiceCount}'),
+                      ]),
+                      const SizedBox(height: 12),
+                      const Text('Plazo de pago:',
+                          style: TextStyle(
+                              color: Color(0xFFBBAFBA),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 6),
+                      OutlinedButton(
+                          key: const ValueKey('customer-payment-term-edit'),
+                          onPressed: callbacks.onEditTerm,
+                          child: Text(callbacks.customer.paymentTermDays == null
+                              ? 'Pendiente'
+                              : '${callbacks.customer.paymentTermDays} días')),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                          onPressed: callbacks.onSchedule,
+                          child: const Text('Programar facturas pendientes')),
+                      OutlinedButton(
+                          key: const ValueKey('customer-history-open'),
+                          onPressed: callbacks.onHistory,
+                          child: const Text('Ver historial')),
+                      OutlinedButton(
+                          onPressed: callbacks.onHours,
+                          child: const Text('Horario de atención')),
+                      TextButton(
+                          onPressed: callbacks.onDelete,
+                          style: TextButton.styleFrom(
+                              foregroundColor: const Color(0xFFE17A91)),
+                          child: const Text('Eliminar cliente')),
+                    ]),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _panelKpi(String label, String value) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+              color: const Color(0xFF2D232E),
+              borderRadius: BorderRadius.circular(13)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label,
+                style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
+            const SizedBox(height: 3),
+            Text(value,
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      );
 }
 
 class _BulkScheduleDialog extends StatefulWidget {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -75,22 +76,7 @@ class _CobrosMensualesViewState extends State<CobrosMensualesView> {
                 if (constraints.maxWidth < 800) {
                   return _MonthlyMobileView(resumen: resumen);
                 }
-                final content = constraints.maxWidth >= 800
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: _ReportColumn.ventas(resumen)),
-                          const SizedBox(width: 20),
-                          Expanded(child: _ReportColumn.cartera(resumen)),
-                        ],
-                      )
-                    : Column(
-                        children: [
-                          _ReportColumn.ventas(resumen),
-                          const SizedBox(height: 20),
-                          _ReportColumn.cartera(resumen),
-                        ],
-                      );
+                final content = _MonthlyDesktopView(resumen: resumen);
                 return ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
@@ -124,134 +110,362 @@ class _CobrosMensualesViewState extends State<CobrosMensualesView> {
       );
 }
 
-class _ReportColumn extends StatelessWidget {
-  const _ReportColumn({required this.resumen, required this.ventas});
-
-  factory _ReportColumn.ventas(ReportesMensualesResumen resumen) =>
-      _ReportColumn(resumen: resumen, ventas: true);
-
-  factory _ReportColumn.cartera(ReportesMensualesResumen resumen) =>
-      _ReportColumn(resumen: resumen, ventas: false);
+class _MonthlyDesktopView extends StatefulWidget {
+  const _MonthlyDesktopView({required this.resumen});
 
   final ReportesMensualesResumen resumen;
-  final bool ventas;
+
+  @override
+  State<_MonthlyDesktopView> createState() => _MonthlyDesktopViewState();
+}
+
+class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
+  String? _selectedId;
+
+  List<VentaMensual> get _months {
+    final result = [...widget.resumen.meses]
+      ..sort((a, b) => a.id.compareTo(b.id));
+    return result;
+  }
+
+  VentaMensual? get _selected {
+    final months = _months;
+    if (months.isEmpty) return null;
+    return months.firstWhere(
+      (month) => month.id == _selectedId,
+      orElse: () => months.last,
+    );
+  }
+
+  String _percent(double collected, double sales) =>
+      sales <= 0 ? '0%' : '${(collected / sales * 100).round()}%';
 
   @override
   Widget build(BuildContext context) {
-    final color = ventas ? context.hg.warning : context.hg.warning;
-    final background = context.hg.warningContainer;
+    final months = _months;
+    final collected = math.max(
+        0.0, widget.resumen.totalVentas - widget.resumen.totalPorCobrar);
+    final ratio = widget.resumen.totalVentas <= 0
+        ? 0.0
+        : (collected / widget.resumen.totalVentas).clamp(0.0, 1.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            children: [
-              Icon(ventas ? Icons.trending_up : Icons.schedule, color: color),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  ventas ? 'Total de ventas' : 'Total por cobrar',
-                  style: TextStyle(
-                    color: context.hg.mutedText,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              Text(
-                _formatMoney(
-                    ventas ? resumen.totalVentas : resumen.totalPorCobrar),
-                style: TextStyle(
-                  color: color,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
+        Row(children: [
+          Expanded(
+              child: _monthlyKpi(
+                  'Total de ventas',
+                  _formatMoney(widget.resumen.totalVentas),
+                  '${months.length} meses')),
+          const SizedBox(width: 10),
+          Expanded(
+              child: _monthlyKpi('Cobrado', _formatMoney(collected),
+                  '${(ratio * 100).round()}% de las ventas',
+                  dot: const Color(0xFF3E9C6E))),
+          const SizedBox(width: 10),
+          Expanded(
+              child: _monthlyKpi(
+                  'Total por cobrar',
+                  _formatMoney(widget.resumen.totalPorCobrar),
+                  '${((1 - ratio) * 100).round()}% de las ventas',
+                  dot: const Color(0xFFB8893A))),
+        ]),
         const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(
-            color: context.hg.panel,
-            borderRadius: BorderRadius.circular(14),
-            border:
-                Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: resumen.meses.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: Text(
-                    'No hay datos mensuales disponibles.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: context.hg.mutedText),
-                  ),
-                )
-              : Column(
-                  children: [
-                    Container(
-                      color: context.hg.tableHeader,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 18, vertical: 12),
-                      child: const Row(
-                        children: [
-                          Expanded(
-                              child: Text('Mes',
-                                  style:
-                                      TextStyle(fontWeight: FontWeight.w700))),
-                          Text('Valor',
-                              style: TextStyle(fontWeight: FontWeight.w700)),
-                        ],
-                      ),
-                    ),
-                    ...resumen.meses.map((month) => _MonthRow(
-                          month: month,
-                          ventas: ventas,
-                        )),
-                  ],
-                ),
-        ),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 5, child: _chart(context, months)),
+          const SizedBox(width: 12),
+          Expanded(flex: 4, child: _table(context, months)),
+        ]),
       ],
     );
   }
-}
 
-class _MonthRow extends StatelessWidget {
-  const _MonthRow({required this.month, required this.ventas});
-
-  final VentaMensual month;
-  final bool ventas;
-
-  @override
-  Widget build(BuildContext context) => Container(
+  Widget _monthlyKpi(String label, String value, String detail, {Color? dot}) =>
+      Container(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
         decoration: BoxDecoration(
-          border: Border(
-            top:
-                BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+          color: const Color(0xFF251C26),
+          border: Border.all(color: const Color(0xFF493A49)),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            if (dot != null) ...[
+              Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                      color: dot, borderRadius: BorderRadius.circular(3))),
+              const SizedBox(width: 7),
+            ],
+            Text(label,
+                style:
+                    const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12.5)),
+          ]),
+          const SizedBox(height: 3),
+          Text(value,
+              style:
+                  const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
+          Text(detail,
+              style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
+        ]),
+      );
+
+  Widget _chart(BuildContext context, List<VentaMensual> months) {
+    final maxValue = months.fold<double>(
+        0, (max, month) => math.max(max, month.valorVentas));
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+          color: const Color(0xFF251C26),
+          border: Border.all(color: const Color(0xFF493A49)),
+          borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Expanded(
+              child: Text('Ventas por mes',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+          _legend(const Color(0xFF3E9C6E), 'Cobrado'),
+          const SizedBox(width: 10),
+          _legend(const Color(0xFFB8893A), 'Por cobrar'),
+        ]),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 250,
+          child: months.isEmpty
+              ? const Center(
+                  child: Text('No hay datos mensuales disponibles.',
+                      style: TextStyle(color: Color(0xFFBBAFBA))))
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final month in months) _chartBar(month, maxValue)
+                  ],
+                ),
+        ),
+        const SizedBox(height: 12),
+        if (_selected case final selected?) _monthlyDetail(selected),
+      ]),
+    );
+  }
+
+  Widget _chartBar(VentaMensual month, double maxValue) {
+    final selected = month.id == _selected?.id;
+    final totalHeight =
+        maxValue <= 0 ? 0.0 : 220 * month.valorVentas / maxValue;
+    final receivableHeight = month.valorVentas <= 0
+        ? 0.0
+        : totalHeight *
+            (month.valorPorCobrar / month.valorVentas).clamp(0.0, 1.0);
+    return Expanded(
+      child: Tooltip(
+        message:
+            '${month.nombre}\nVentas ${_formatMoney(month.valorVentas)}\nCobrado ${_formatMoney(math.max(0.0, month.valorVentas - month.valorPorCobrar))}\nPor cobrar ${_formatMoney(month.valorPorCobrar)}',
+        preferBelow: false,
+        child: GestureDetector(
+          onTap: () => setState(() => _selectedId = month.id),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              SizedBox(
+                height: 220,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    width: 24,
+                    height: totalHeight,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF3E9C6E),
+                      borderRadius:
+                          const BorderRadius.vertical(top: Radius.circular(5)),
+                      border: selected
+                          ? Border.all(color: const Color(0xFFC9A8D4), width: 2)
+                          : null,
+                    ),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: Container(
+                        height: receivableHeight,
+                        width: double.infinity,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFB8893A),
+                          borderRadius:
+                              BorderRadius.vertical(top: Radius.circular(4)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(_shortMonthName(month),
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                      color: selected
+                          ? const Color(0xFFC9A8D4)
+                          : const Color(0xFFBBAFBA))),
+            ],
           ),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        child: Row(
-          children: [
-            Expanded(child: Text(month.nombre)),
-            Text(
-              _formatMoney(ventas ? month.valorVentas : month.valorPorCobrar),
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: context.hg.warning,
-              ),
-            ),
-          ],
-        ),
+      ),
+    );
+  }
+
+  Widget _monthlyDetail(VentaMensual month) {
+    final collected = math.max(0.0, month.valorVentas - month.valorPorCobrar);
+    return Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+            color: const Color(0xFF1D161E),
+            borderRadius: BorderRadius.circular(13)),
+        child: Row(children: [
+          _detailValue('Mes', month.nombre),
+          _detailValue('Ventas', _formatMoney(month.valorVentas)),
+          _detailValue('Cobrado',
+              '${_formatMoney(collected)} · ${_percent(collected, month.valorVentas)}'),
+          _detailValue('Por cobrar', _formatMoney(month.valorPorCobrar)),
+        ]));
+  }
+
+  Widget _detailValue(String label, String value) => Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label,
+            style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 10.5)),
+        const SizedBox(height: 2),
+        Text(value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))
+      ]));
+
+  Widget _table(BuildContext context, List<VentaMensual> months) => Container(
+        decoration: BoxDecoration(
+            color: const Color(0xFF251C26),
+            border: Border.all(color: const Color(0xFF493A49)),
+            borderRadius: BorderRadius.circular(16)),
+        clipBehavior: Clip.antiAlias,
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Padding(
+              padding: EdgeInsets.fromLTRB(14, 14, 14, 10),
+              child: Text('Detalle por mes',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+          Container(
+              color: const Color(0xFF1D161E),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: const Row(children: [
+                Expanded(child: Text('Mes')),
+                Expanded(child: Text('Ventas', textAlign: TextAlign.right)),
+                Expanded(child: Text('Por cobrar', textAlign: TextAlign.right)),
+                SizedBox(
+                    width: 60, child: Text('%', textAlign: TextAlign.right))
+              ])),
+          for (final month in months.reversed) _tableRow(month),
+          _tableTotal(),
+        ]),
       );
+
+  Widget _tableRow(VentaMensual month) {
+    final selected = month.id == _selected?.id;
+    final collected = math.max(0.0, month.valorVentas - month.valorPorCobrar);
+    final percentage = month.valorVentas <= 0
+        ? 0.0
+        : (collected / month.valorVentas).clamp(0.0, 1.0).toDouble();
+    return InkWell(
+        onTap: () => setState(() => _selectedId = month.id),
+        child: Container(
+            color: selected ? const Color(0xFF482232) : null,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(children: [
+              Expanded(child: Text(month.nombre)),
+              Expanded(
+                  child: Text(_formatMoney(month.valorVentas),
+                      textAlign: TextAlign.right)),
+              Expanded(
+                  child: Text(_formatMoney(month.valorPorCobrar),
+                      textAlign: TextAlign.right)),
+              SizedBox(
+                  width: 78,
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(_percent(collected, month.valorVentas),
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                                color: Color(0xFF9AD6AF),
+                                fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 3),
+                        Container(
+                            width: 62,
+                            height: 4,
+                            decoration: BoxDecoration(
+                                color: const Color(0xFF3A293E),
+                                borderRadius: BorderRadius.circular(99)),
+                            child: FractionallySizedBox(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: percentage,
+                                child: Container(
+                                    decoration: BoxDecoration(
+                                        color: const Color(0xFF3E9C6E),
+                                        borderRadius:
+                                            BorderRadius.circular(99)))))
+                      ]))
+            ])));
+  }
+
+  Widget _tableTotal() => Container(
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 13),
+      decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: Color(0xFF493A49)))),
+      child: Row(children: [
+        const Expanded(
+            child:
+                Text('Total', style: TextStyle(fontWeight: FontWeight.w700))),
+        Expanded(
+            child: Text(_formatMoney(widget.resumen.totalVentas),
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontWeight: FontWeight.w700))),
+        Expanded(
+            child: Text(_formatMoney(widget.resumen.totalPorCobrar),
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontWeight: FontWeight.w700))),
+        const SizedBox(width: 60)
+      ]));
+
+  Widget _legend(Color color, String label) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+                color: color, borderRadius: BorderRadius.circular(3))),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 11))
+      ]);
 }
 
 String _formatMoney(double value) => '\$${value.toStringAsFixed(2)}';
+
+String _shortMonthName(VentaMensual item) {
+  const names = <String>[
+    '',
+    'Ene',
+    'Feb',
+    'Mar',
+    'Abr',
+    'May',
+    'Jun',
+    'Jul',
+    'Ago',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dic'
+  ];
+  return item.mes >= 1 && item.mes <= 12 ? names[item.mes] : item.nombre;
+}
 
 class _EstadoError extends StatelessWidget {
   const _EstadoError({required this.error, required this.actualizar});

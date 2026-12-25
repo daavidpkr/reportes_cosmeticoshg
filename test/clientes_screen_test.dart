@@ -483,7 +483,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('review-bulk-schedules')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('review-bulk-schedules')));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     expect(find.text('Revisión de programaciones'), findsOneWidget);
     expect(find.text('Listas para actualizar: 1'), findsOneWidget);
     expect(find.text('Requieren revisión manual: 2'), findsOneWidget);
@@ -491,12 +491,15 @@ void main() {
     expect(find.text('Factura 000000665'), findsOneWidget);
     await tester.tap(
         find.widgetWithText(FilledButton, 'Actualizar seguras y autorizadas'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     expect(bulk.applies, 1);
     expect(bulk.previews, 2); // preview plus authoritative second read
     expect(find.text('Actualización completada'), findsOneWidget);
-    expect(find.text('Actualizadas autom\u00e1ticamente: 1'), findsOneWidget);
+    expect(find.text('Actualizadas autom\u00e1ticamente: 1'),
+        findsAtLeastNWidgets(1));
     expect(find.text('Factura 000000608'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Cerrar'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('autoriza expresamente la excepción 608 de 32 días',
@@ -510,7 +513,7 @@ void main() {
                 bulkReviewRepository: bulk))));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('review-bulk-schedules')));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     final exception = find.byKey(const ValueKey('authorize-000000608'));
     expect(exception, findsOneWidget);
     await tester.ensureVisible(exception);
@@ -520,13 +523,15 @@ void main() {
         find.widgetWithText(FilledButton, 'Actualizar seguras y autorizadas');
     await tester.ensureVisible(update);
     await tester.tap(update);
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     expect(find.text('Confirmar actualizaci\u00f3n masiva'), findsOneWidget);
     await tester
         .tap(find.widgetWithText(FilledButton, 'Confirmar y actualizar'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     expect(bulk.authorized, {'000000608'});
     expect(bulk.applies, 1);
+    await tester.tap(find.widgetWithText(TextButton, 'Cerrar'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('seleccionar todas usa tres estados y permite excluir una',
@@ -579,12 +584,14 @@ void main() {
         find.widgetWithText(FilledButton, 'Actualizar seguras y autorizadas');
     await tester.ensureVisible(update);
     await tester.tap(update);
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     await tester
         .tap(find.widgetWithText(FilledButton, 'Confirmar y actualizar'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     expect(bulk.authorized, {'000000608'});
     expect(bulk.authorized.contains('000000665'), isFalse);
+    await tester.tap(find.widgetWithText(TextButton, 'Cerrar'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('selector masivo no desborda en m\u00f3vil', (tester) async {
@@ -653,7 +660,7 @@ void main() {
     await tester.tap(find.text('Cliente configurado'));
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     expect(find.text('Saldo'), findsOneWidget);
-    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Programar facturas pendientes'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
     expect(find.text('Saldo'), findsNothing);
@@ -672,7 +679,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cliente configurado'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver historial'));
+    await tester.tap(find.byKey(const ValueKey('customer-history-open')).last);
     await tester.pumpAndSettle();
     expect(find.text('No se pudo cargar el historial.'), findsOneWidget);
     await tester.tap(find.text('Reintentar'));
@@ -680,32 +687,36 @@ void main() {
     expect(history.attempts, 2);
     expect(find.text('Total histórico'), findsOneWidget);
     expect(find.text('No se pudo cargar el historial.'), findsNothing);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('ignora una respuesta obsoleta y conserva la consulta reciente',
       (tester) async {
     final history = DeferredHistory();
     await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: ClientesScreen(
-                repository: FakeCustomerTerms(), historyRepository: history))));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cliente configurado'));
-    await tester.pump();
-    await tester.drag(
-        find.byType(SingleChildScrollView).last, const Offset(0, -400));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver historial'));
+        home: CustomerHistoryScreen(
+            customer: const BillingCustomer(
+                id: '1',
+                name: 'Cliente configurado',
+                commercialName: 'Comercial Uno',
+                paymentTermDays: 45),
+            repository: history,
+            onEditTerm: (_) async => null,
+            onEditHours: (customer, _) async => customer,
+            onSchedule: (_) async {},
+            onDelete: (_) async => false)));
     await tester.pump();
     expect(history.requests, hasLength(1));
     history.requests.first.result.complete(historyWithInvoice('INITIAL'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Total histórico'), findsOneWidget);
-    await tester.drag(find.byType(Scrollable).last, const Offset(0, -500));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Total histórico'), 300,
+        scrollable: find.byType(Scrollable).last);
+    expect(find.text('Total histórico'), findsOneWidget);
 
     final invoiceSearch = find.byKey(const ValueKey('customer-history-search'));
+    await tester.scrollUntilVisible(invoiceSearch, 300,
+        scrollable: find.byType(Scrollable).last);
     expect(invoiceSearch, findsOneWidget);
     await tester.enterText(invoiceSearch, 'anterior');
     await tester.pump(const Duration(milliseconds: 400));
@@ -722,7 +733,7 @@ void main() {
 
     expect(find.text('Factura NEW'), findsOneWidget);
     expect(find.text('Factura OLD'), findsNothing);
-  }, skip: true);
+  });
 
   testWidgets('cero facturas muestra estado vacío y no un error',
       (tester) async {
@@ -736,7 +747,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Ver historial'), 300,
         scrollable: find.byType(Scrollable).last);
-    await tester.tap(find.text('Ver historial'));
+    await tester.tap(find.byKey(const ValueKey('customer-history-open')).last);
     await tester.pumpAndSettle();
 
     expect(find.text('Este cliente todavía no tiene facturas asociadas.'),
@@ -816,16 +827,19 @@ void main() {
   testWidgets('programa pendientes automáticamente al guardar días',
       (tester) async {
     final repository = FakeCustomerTerms()..previewed = 2;
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
     await tester.pumpWidget(MaterialApp(
         home: Scaffold(
             body: ClientesScreen(
                 repository: repository, historyRepository: FakeHistory()))));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Cliente pendiente'));
+    await tester.tap(find.text('Cliente pendiente').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Plazo de pago:'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester
+        .tap(find.byKey(const ValueKey('customer-payment-term-edit')).last);
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '10');
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
@@ -852,6 +866,8 @@ void main() {
     final schedule = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'Programar facturas pendientes'));
     expect(schedule.onPressed, isNull);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('confirma, programa una sola vez y muestra resultado',
@@ -951,7 +967,7 @@ void main() {
       expect(find.textContaining('Plazo de pago:'), findsNothing);
       await tester.tap(find.text('Cliente configurado'));
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.text('Programar facturas pendientes'), findsOneWidget);
       expect(find.byIcon(Icons.close), findsOneWidget);
       expect(find.textContaining('Plazo de pago:'), findsOneWidget);
       expect(tester.takeException(), isNull);

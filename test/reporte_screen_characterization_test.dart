@@ -48,7 +48,7 @@ void main() {
     await tester.pump();
     expect(find.byType(TextField).first, findsOneWidget);
 
-    expect(find.text('Estado'), findsOneWidget);
+    expect(find.text('Todas'), findsOneWidget);
 
     final scrollable = find.byType(CustomScrollView);
     await tester.drag(scrollable, const Offset(0, -500));
@@ -57,8 +57,8 @@ void main() {
 
     await tester.drag(scrollable, const Offset(0, 500));
     await tester.pump();
-    await tester.ensureVisible(find.byType(Switch).first);
-    await tester.tap(find.byType(Switch).first);
+    await tester.ensureVisible(find.text('Ocultar detalle'));
+    await tester.tap(find.text('Ocultar detalle'));
     await tester.pump();
     expect(find.byKey(const ValueKey('report-kpis')), findsNothing);
   });

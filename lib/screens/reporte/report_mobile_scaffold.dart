@@ -97,7 +97,7 @@ class ReportMobileScaffold extends StatelessWidget {
             title: logoMenu,
             actions: [
               PopupMenuButton<ReportMobileMenuAction>(
-                tooltip: 'Abrir menÃº',
+                tooltip: 'Abrir menú',
                 icon: const Icon(Icons.menu),
                 onSelected: (action) {
                   switch (action) {

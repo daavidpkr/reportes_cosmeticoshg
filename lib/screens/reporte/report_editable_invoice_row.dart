@@ -297,6 +297,8 @@ class ReportEditableInvoiceRow {
 
   ReportInvoiceRow row(BuildContext context) => ReportInvoiceRow(
         status: data.status,
+        customRowBuilder:
+            data.geometry.availableWidth >= 800 ? _customRow : null,
         data: DataRow(
           key: ValueKey(data.number),
           cells: [
@@ -362,6 +364,206 @@ class ReportEditableInvoiceRow {
               ),
             ),
           ],
+        ),
+      );
+
+  Color _rowBackground() => switch (data.status) {
+        ReportInvoiceRowStatus.paid => const Color(0xFF2F3F34),
+        ReportInvoiceRowStatus.partialPayment => const Color(0xFF433722),
+        ReportInvoiceRowStatus.overdue => const Color(0xFF173142),
+        ReportInvoiceRowStatus.cancelled => const Color(0xFF4B2632),
+        ReportInvoiceRowStatus.normal => const Color(0xFF251C26),
+      };
+
+  Color _rowBorder() => switch (data.status) {
+        ReportInvoiceRowStatus.paid => const Color(0xFF00E676),
+        ReportInvoiceRowStatus.partialPayment => const Color(0xFFFFFF00),
+        ReportInvoiceRowStatus.overdue => const Color(0xFF00B7FF),
+        ReportInvoiceRowStatus.cancelled => const Color(0xFFFF1744),
+        ReportInvoiceRowStatus.normal => const Color(0xFF251C26),
+      };
+
+  Widget _compactPayment(int index) {
+    if (index >= data.payments.length) return const SizedBox.shrink();
+    final payment = _payment(index);
+    final text = payment.valor == 0
+        ? '+ Abono'
+        : '\$${payment.valor.toStringAsFixed(2)}';
+    return Tooltip(
+      message: _paymentTooltip(payment),
+      child: InkWell(
+        onTap: data.cancelled ? null : () => onPaymentPressed(index),
+        borderRadius: BorderRadius.circular(99),
+        child: Container(
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFF20372A),
+            border: Border.all(color: const Color(0xFF72B88A)),
+            borderRadius: BorderRadius.circular(99),
+          ),
+          alignment: Alignment.center,
+          child: Text(text,
+              style: const TextStyle(
+                  color: Color(0xFF9AD6AF),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+
+  Widget _customRow(BuildContext context) {
+    const widths = <double>[40, 100, 210, 80, 125, 65, 80, 160, 95, 105];
+    final values = <Widget>[
+      Center(
+          child: Text('${data.number}',
+              style: TextStyle(
+                  color: context.hg.plum, fontWeight: FontWeight.w700))),
+      InkWell(
+          onTap: onOpenDetail,
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(visibleTableReference(data.reference),
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(
+                    data.invoiceNumber.isEmpty
+                        ? 'Sin factura'
+                        : data.invoiceNumber,
+                    style:
+                        const TextStyle(color: Color(0xFFCDC2CC), fontSize: 11))
+              ])),
+      Text(
+        '${data.customer}\n${data.businessName.isEmpty ? 'Sin nombre comercial' : data.businessName}',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(height: 1.05),
+      ),
+      Text(data.date),
+      _compactSellerField(),
+      _compactNailPolishField(),
+      Align(
+          alignment: Alignment.centerRight,
+          child: Text(data.cancelled
+              ? 'ANULADA'
+              : '\$${data.sale.toStringAsFixed(2)}')),
+      Wrap(spacing: 5, runSpacing: 4, children: [
+        for (var i = 0; i < data.payments.length.clamp(0, 2); i++)
+          _compactPayment(i),
+        if (!data.cancelled && data.balance > 0 && data.payments.length <= 2)
+          _additionalChip()
+      ]),
+      Align(
+          alignment: Alignment.centerRight,
+          child: Text(data.cancelled
+              ? 'ANULADA'
+              : '\$${data.totalPayments.toStringAsFixed(2)}')),
+      Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+              data.cancelled
+                  ? 'ANULADA'
+                  : '\$${data.balance.toStringAsFixed(2)}',
+              style: const TextStyle(
+                  fontSize: 14.5, fontWeight: FontWeight.w700))),
+    ];
+    return Container(
+      height: 45,
+      decoration: BoxDecoration(
+          color: _rowBackground(),
+          border: Border.all(color: _rowBorder()),
+          borderRadius: BorderRadius.circular(10)),
+      child: Row(children: [
+        for (var i = 0; i < values.length; i++)
+          SizedBox(
+              width: widths[i],
+              child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: values[i])),
+      ]),
+    );
+  }
+
+  Widget _compactSellerField() {
+    final value = data.cancelled ? data.cancelledSellerOption : data.seller;
+    return SizedBox(
+      height: 30,
+      child: DropdownButtonFormField<String>(
+        initialValue: value.isEmpty ? null : value,
+        isExpanded: true,
+        icon: const Icon(Icons.keyboard_arrow_down, size: 16),
+        decoration: InputDecoration(
+          isDense: true,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+          filled: true,
+          fillColor: Colors.black.withValues(alpha: .18),
+          border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(9),
+              borderSide: const BorderSide(color: Colors.white12)),
+          enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(9),
+              borderSide: const BorderSide(color: Colors.white12)),
+        ),
+        items: [
+          if (data.cancelled)
+            const DropdownMenuItem(value: 'ANULADA', child: Text('ANULADA')),
+          ...data.sellers.map((seller) => DropdownMenuItem(
+              value: seller.value,
+              child:
+                  Text(seller.selectedLabel, overflow: TextOverflow.ellipsis))),
+        ],
+        onChanged:
+            data.cancelled ? null : (value) => onSellerChanged(value ?? ''),
+      ),
+    );
+  }
+
+  Widget _compactNailPolishField() => SizedBox(
+        width: 48,
+        height: 30,
+        child: TextFormField(
+          initialValue: data.nailPolish == 0 ? '' : '${data.nailPolish}',
+          enabled: !data.cancelled,
+          textAlign: TextAlign.center,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            filled: true,
+            fillColor: Colors.black.withValues(alpha: .18),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(9),
+                borderSide: const BorderSide(color: Colors.white12)),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(9),
+                borderSide: const BorderSide(color: Colors.white12)),
+          ),
+          onChanged: onNailPolishChanged,
+        ),
+      );
+
+  Widget _additionalChip() => Tooltip(
+        message: 'Añadir abono',
+        child: InkWell(
+          onTap: data.cancelled ? null : onAdditionalPayments,
+          borderRadius: BorderRadius.circular(99),
+          child: Container(
+            height: 28,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: .18),
+                border: Border.all(color: Colors.white24),
+                borderRadius: BorderRadius.circular(99)),
+            child: const Text('+ Abono',
+                style: TextStyle(
+                    color: Color(0xFFC9A8D4),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700)),
+          ),
         ),
       );
 }

@@ -50,36 +50,15 @@ class ReportDesktopHeader extends StatelessWidget {
             spacing: layout.compact ? 6 : 10,
             runSpacing: 8,
             children: [
-              OutlinedButton.icon(
-                onPressed: onCreateMonth,
-                style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10))),
-                icon: const Icon(Icons.calendar_month_outlined, size: 18),
-                label: const Text('Nuevo mes'),
-              ),
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Switch(value: showSummary, onChanged: onToggleSummary),
-                Text(showSummary ? 'Ocultar resumen' : 'Mostrar resumen'),
-              ]),
-              OutlinedButton.icon(
-                onPressed: onImportInvoices,
-                style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10))),
-                icon: const Icon(Icons.upload_file, size: 18),
-                label: Text('Subir facturas ($invoiceCount)'),
-              ),
               SizedBox(
                 width: 190,
                 child: DropdownButtonFormField<String>(
                   isExpanded: true,
                   initialValue: activeReportId,
                   decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.calendar_month, size: 19),
-                      isDense: true),
+                    prefixIcon: Icon(Icons.calendar_month, size: 19),
+                    isDense: true,
+                  ),
                   items: reports
                       .map((report) => DropdownMenuItem(
                             value: report.id,
@@ -90,6 +69,33 @@ class ReportDesktopHeader extends StatelessWidget {
                       .toList(),
                   onChanged: onReportChanged,
                 ),
+              ),
+              OutlinedButton.icon(
+                onPressed: onCreateMonth,
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10))),
+                icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                label: const Text('Nuevo mes'),
+              ),
+              TextButton(
+                onPressed: () => onToggleSummary(!showSummary),
+                style: TextButton.styleFrom(
+                  foregroundColor: context.hg.plum,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                child:
+                    Text(showSummary ? 'Ocultar resumen' : 'Mostrar resumen'),
+              ),
+              OutlinedButton.icon(
+                onPressed: onImportInvoices,
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10))),
+                icon: const Icon(Icons.upload_file, size: 18),
+                label: Text('Subir facturas ($invoiceCount)'),
               ),
             ],
           );

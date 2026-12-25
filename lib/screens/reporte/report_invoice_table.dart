@@ -64,10 +64,12 @@ class ReportInvoiceRow {
   const ReportInvoiceRow({
     required this.data,
     required this.status,
+    this.customRowBuilder,
   });
 
   final DataRow data;
   final ReportInvoiceRowStatus status;
+  final Widget Function(BuildContext context)? customRowBuilder;
 }
 
 typedef ReportInvoiceHeaderBuilder = Widget Function(
@@ -218,6 +220,8 @@ class ReportInvoiceTable extends StatelessWidget {
   final List<ReportInvoiceRow> rows;
   final ReportInvoiceHeaderBuilder headerBuilder;
 
+  bool get usesCustomRows => rows.any((row) => row.customRowBuilder != null);
+
   static const double _headingRowHeight = 48;
   static const double _dataRowHeight = 62;
 
@@ -253,62 +257,151 @@ class ReportInvoiceTable extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-        foregroundPainter: _ReportRowBorderPainter(
-          statuses: rows.map((row) => row.status).toList(growable: false),
-          brightness: Theme.of(context).brightness,
-        ),
-        child: DataTable(
-          key: ValueKey('report-data-table-${mode.name}'),
-          horizontalMargin: 7 * scale,
-          columnSpacing: 10 * scale,
-          dataRowMinHeight: _dataRowHeight,
-          dataRowMaxHeight: _dataRowHeight,
-          headingRowHeight: _headingRowHeight,
-          headingRowColor: WidgetStatePropertyAll(context.hg.tableHeader),
-          headingTextStyle: TextStyle(
-            color: context.hg.mutedText,
-            fontWeight: FontWeight.w600,
-            letterSpacing: .7,
-            fontSize: headingFontSize,
+  Widget build(BuildContext context) => usesCustomRows
+      ? _buildCustom(context)
+      : CustomPaint(
+          foregroundPainter: _ReportRowBorderPainter(
+            statuses: rows.map((row) => row.status).toList(growable: false),
+            brightness: Theme.of(context).brightness,
           ),
-          dataTextStyle: TextStyle(fontSize: dataFontSize),
-          columns: [
-            DataColumn(label: _header(columnLabels[0], null, 24 * scale)),
-            DataColumn(
-              label: _header(
-                columnLabels[1],
-                'referencia',
-                72 * scale,
-                alignment: Alignment.center,
+          child: DataTable(
+            key: ValueKey('report-data-table-${mode.name}'),
+            horizontalMargin: 7 * scale,
+            columnSpacing: 10 * scale,
+            dataRowMinHeight: _dataRowHeight,
+            dataRowMaxHeight: _dataRowHeight,
+            headingRowHeight: _headingRowHeight,
+            headingRowColor: WidgetStatePropertyAll(context.hg.tableHeader),
+            headingTextStyle: TextStyle(
+              color: context.hg.mutedText,
+              fontWeight: FontWeight.w600,
+              letterSpacing: .7,
+              fontSize: headingFontSize,
+            ),
+            dataTextStyle: TextStyle(fontSize: dataFontSize),
+            columns: [
+              DataColumn(label: _header(columnLabels[0], null, 24 * scale)),
+              DataColumn(
+                label: _header(
+                  columnLabels[1],
+                  'referencia',
+                  72 * scale,
+                  alignment: Alignment.center,
+                ),
+              ),
+              DataColumn(
+                  label: _header(
+                      columnLabels[2], 'cliente', geometry.clientWidth)),
+              DataColumn(
+                  label: _header(
+                      columnLabels[3], 'nombre', geometry.businessNameWidth)),
+              DataColumn(label: _header(columnLabels[4], 'fecha', 72 * scale)),
+              DataColumn(
+                  label: _header(columnLabels[5], 'factura', 76 * scale)),
+              DataColumn(
+                  label: _header(
+                      columnLabels[6], 'vendedor', geometry.sellerWidth)),
+              DataColumn(label: _header(columnLabels[7], null, 58 * scale)),
+              DataColumn(label: _header(columnLabels[8], 'venta', 64 * scale)),
+              DataColumn(
+                  label: _header(
+                      columnLabels[9], null, ReportPaymentButton.width)),
+              DataColumn(
+                  label: _header(
+                      columnLabels[10], null, ReportPaymentButton.width)),
+              const DataColumn(label: SizedBox.shrink()),
+              DataColumn(label: _header(columnLabels[12], null, 78 * scale)),
+              DataColumn(label: _header(columnLabels[13], 'saldo', 68 * scale)),
+            ],
+            rows: rows.map((row) => _styledRow(context, row)).toList(),
+          ),
+        );
+
+  static const _customWidths = <double>[
+    40,
+    100,
+    210,
+    80,
+    125,
+    65,
+    80,
+    160,
+    95,
+    105
+  ];
+
+  Widget _buildCustom(BuildContext context) {
+    const labels = [
+      'Nro.',
+      'Factura',
+      'Cliente / Nombre comercial',
+      'Fecha',
+      'Vendedor',
+      'Esmalte',
+      'Venta',
+      'Abonos',
+      'Tot. abono',
+      'Saldo'
+    ];
+    Widget cell(Widget child, int index, {bool right = false}) => SizedBox(
+          width: _customWidths[index],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Align(
+              alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+                child: child,
               ),
             ),
-            DataColumn(
-                label:
-                    _header(columnLabels[2], 'cliente', geometry.clientWidth)),
-            DataColumn(
-                label: _header(
-                    columnLabels[3], 'nombre', geometry.businessNameWidth)),
-            DataColumn(label: _header(columnLabels[4], 'fecha', 72 * scale)),
-            DataColumn(label: _header(columnLabels[5], 'factura', 76 * scale)),
-            DataColumn(
-                label:
-                    _header(columnLabels[6], 'vendedor', geometry.sellerWidth)),
-            DataColumn(label: _header(columnLabels[7], null, 58 * scale)),
-            DataColumn(label: _header(columnLabels[8], 'venta', 64 * scale)),
-            DataColumn(
-                label:
-                    _header(columnLabels[9], null, ReportPaymentButton.width)),
-            DataColumn(
-                label:
-                    _header(columnLabels[10], null, ReportPaymentButton.width)),
-            const DataColumn(label: SizedBox.shrink()),
-            DataColumn(label: _header(columnLabels[12], null, 78 * scale)),
-            DataColumn(label: _header(columnLabels[13], 'saldo', 68 * scale)),
-          ],
-          rows: rows.map((row) => _styledRow(context, row)).toList(),
+          ),
+        );
+    final header = Container(
+      height: 43,
+      color: const Color(0xFF1D161E),
+      child: Row(children: [
+        for (var index = 0; index < labels.length; index++)
+          cell(
+            headerBuilder(
+              labels[index],
+              const [
+                'nro',
+                'referencia',
+                'cliente',
+                'fecha',
+                null,
+                null,
+                'venta',
+                null,
+                null,
+                'saldo'
+              ][index],
+            ),
+            index,
+            right: index >= 6,
+          ),
+      ]),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            itemCount: rows.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 3),
+            itemBuilder: (context, index) {
+              final row = rows[index];
+              final custom = row.customRowBuilder;
+              return custom == null ? const SizedBox.shrink() : custom(context);
+            },
+          ),
         ),
-      );
+      ],
+    );
+  }
 }
 
 class _ReportRowBorderPainter extends CustomPainter {

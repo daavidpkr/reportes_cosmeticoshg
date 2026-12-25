@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'report_invoice_table.dart';
+
 enum ReportDensity { compact, normal, wide }
 
 @immutable
@@ -193,16 +195,30 @@ class _ReportTableContentFrameState extends State<ReportTableContentFrame> {
             scrollDirection: Axis.horizontal,
             child: SizedBox(
               width: math.max(widget.minimumWidth, constraints.maxWidth),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    widget.table,
-                    if (widget.footer case final footer?)
-                      Align(alignment: Alignment.centerRight, child: footer),
-                  ],
-                ),
-              ),
+              height: constraints.maxHeight,
+              child: widget.table is ReportInvoiceTable &&
+                      (widget.table as ReportInvoiceTable).usesCustomRows
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: widget.table),
+                        if (widget.footer case final footer?)
+                          Align(
+                              alignment: Alignment.centerRight, child: footer),
+                      ],
+                    )
+                  : SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          widget.table,
+                          if (widget.footer case final footer?)
+                            Align(
+                                alignment: Alignment.centerRight,
+                                child: footer),
+                        ],
+                      ),
+                    ),
             ),
           ),
         ),
