@@ -184,6 +184,7 @@ class ReportMobileSummary extends StatelessWidget {
     required this.historicalColors,
     required this.monthlyColors,
     required this.labels,
+    required this.showDetail,
     this.onToggleDetail,
     super.key,
   });
@@ -193,6 +194,7 @@ class ReportMobileSummary extends StatelessWidget {
   final ({Color foreground, Color background}) historicalColors;
   final ({Color foreground, Color background}) monthlyColors;
   final List<String> labels;
+  final bool showDetail;
   final VoidCallback? onToggleDetail;
 
   @override
@@ -229,7 +231,7 @@ class ReportMobileSummary extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text('Ocultar detalle'),
+                child: Text(showDetail ? 'Ocultar detalle' : 'Ver detalle'),
               ),
             ]),
             const SizedBox(height: 3),
@@ -238,58 +240,65 @@ class ReportMobileSummary extends StatelessWidget {
                     color: Colors.white,
                     fontSize: 33,
                     fontWeight: FontWeight.w700)),
-            const SizedBox(height: 12),
-            ClipRRect(
-                borderRadius: BorderRadius.circular(9),
-                child: LinearProgressIndicator(
-                    value: ratio,
-                    minHeight: 9,
-                    backgroundColor: const Color(0xFFD4AC5B),
-                    valueColor:
-                        const AlwaysStoppedAnimation(Color(0xFF72B88A)))),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(
-                  child: _splitValue('Cobrado · ${(ratio * 100).round()}%',
-                      monthlyValues[1], const Color(0xFF72B88A))),
-              Expanded(
-                  child: _splitValue(
-                      'Por cobrar · ${((1 - ratio) * 100).round()}%',
-                      monthlyValues[2],
-                      const Color(0xFFD4AC5B),
-                      right: true)),
-            ]),
+            if (showDetail) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: LinearProgressIndicator(
+                      value: ratio,
+                      minHeight: 9,
+                      backgroundColor: const Color(0xFFD4AC5B),
+                      valueColor:
+                          const AlwaysStoppedAnimation(Color(0xFF72B88A)))),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                    child: _splitValue('Cobrado · ${(ratio * 100).round()}%',
+                        monthlyValues[1], const Color(0xFF72B88A))),
+                Expanded(
+                    child: _splitValue(
+                        'Por cobrar · ${((1 - ratio) * 100).round()}%',
+                        monthlyValues[2],
+                        const Color(0xFFD4AC5B),
+                        right: true)),
+              ]),
+            ],
           ]),
         ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
-          decoration: BoxDecoration(
-              color: const Color(0xFF251C26),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFF493A49))),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Histórico',
-                style: TextStyle(
-                    color: Color(0xFFBBAFBA),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Row(children: [
-              _historyValue(context,
-                  _formatMoney(historicalAggregates.historicalSales), 'Ventas'),
-              _historyValue(
-                  context,
-                  _formatMoney(historicalAggregates.totalReceivable),
-                  'Por cobrar'),
-              _historyValue(
-                  context,
-                  _formatCount(historicalAggregates.historicalNailPolish),
-                  'Esmaltes'),
-            ]),
-          ]),
-        ),
+        if (showDetail) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
+            decoration: BoxDecoration(
+                color: const Color(0xFF251C26),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFF493A49))),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Histórico',
+                      style: TextStyle(
+                          color: Color(0xFFBBAFBA),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    _historyValue(
+                        context,
+                        _formatMoney(historicalAggregates.historicalSales),
+                        'Ventas'),
+                    _historyValue(
+                        context,
+                        _formatMoney(historicalAggregates.totalReceivable),
+                        'Por cobrar'),
+                    _historyValue(
+                        context,
+                        _formatCount(historicalAggregates.historicalNailPolish),
+                        'Esmaltes'),
+                  ]),
+                ]),
+          ),
+        ],
       ],
     );
   }

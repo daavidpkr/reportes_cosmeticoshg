@@ -676,7 +676,8 @@ extension _ReporteScreenView on _ReporteScreenState {
         historicalColors: _historicalSummaryColors,
         monthlyColors: _monthlySummaryColors,
         labels: reportSummaryLabels,
-        onToggleDetail: () => _setMostrarResumen(false),
+        showDetail: _mostrarResumen,
+        onToggleDetail: () => _setMostrarResumen(!_mostrarResumen),
       );
 
   Widget _encabezadoMovil() => ReportMobileHeader(
@@ -791,11 +792,8 @@ extension _ReporteScreenView on _ReporteScreenState {
                                                   children: [
                                                     _encabezadoMovil(),
                                                     const SizedBox(height: 14),
-                                                    if (_mostrarResumen) ...[
-                                                      _resumenMovil(),
-                                                      const SizedBox(
-                                                          height: 14),
-                                                    ],
+                                                    _resumenMovil(),
+                                                    const SizedBox(height: 14),
                                                     ReportMobileFilterControls(
                                                       search:
                                                           _campoBusquedaMovil(),
