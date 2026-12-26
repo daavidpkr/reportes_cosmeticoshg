@@ -15,31 +15,40 @@ void main() {
       await tester.binding.setSurfaceSize(Size(width, 300));
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
-          body: Align(
-            alignment: Alignment.topCenter,
-            child: ReportDesktopHeader(
-              layout: ReportResponsiveLayout.forWidth(width),
-              reports: [report],
-              activeReportId: report.id,
-              invoiceCount: 0,
-              showSummary: true,
-              onCreateMonth: () {},
-              onToggleSummary: (_) {},
-              onImportInvoices: () {},
-              onReportChanged: (_) {},
-              onDownloadPdf: () {},
-              onMonthlyReport: () {},
-            ),
+          body: Column(
+            children: [
+              ReportDesktopHeader(
+                layout: ReportResponsiveLayout.forWidth(width),
+                reports: [report],
+                activeReportId: report.id,
+                invoiceCount: 0,
+                showSummary: true,
+                onCreateMonth: () {},
+                onToggleSummary: (_) {},
+                onImportInvoices: () {},
+                onReportChanged: (_) {},
+                onDownloadPdf: () {},
+                onMonthlyReport: () {},
+              ),
+              const Expanded(child: SizedBox()),
+            ],
           ),
         ),
       ));
       expect(tester.takeException(), isNull);
     }
 
-    await pumpAt(1366);
+    await pumpAt(1920);
     expect(find.byKey(const ValueKey('report-desktop-header-row')),
         findsOneWidget);
-    await pumpAt(1024);
+    final title = tester.getRect(find.text('Reporte de ventas'));
+    final pdf = tester.getRect(find.widgetWithText(OutlinedButton, 'PDF'));
+    final monthly =
+        tester.getRect(find.widgetWithText(FilledButton, 'Reporte mensual'));
+    expect(pdf.center.dy, closeTo(monthly.center.dy, .01));
+    expect(title.center.dy, closeTo(pdf.center.dy, 2));
+    expect(pdf.top, lessThan(60));
+    await pumpAt(1366);
     expect(
         find.byKey(const ValueKey('report-desktop-header-row')), findsNothing);
     addTearDown(() => tester.binding.setSurfaceSize(null));

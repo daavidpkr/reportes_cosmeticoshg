@@ -44,87 +44,99 @@ class ReportDesktopHeader extends StatelessWidget {
                   color: Theme.of(context).colorScheme.onSurface));
           final buttonStyle = OutlinedButton.styleFrom(
               minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(11)));
+          final controlChildren = <Widget>[
+            TextButton(
+              onPressed: () => onToggleSummary(!showSummary),
+              style: TextButton.styleFrom(
+                foregroundColor: context.hg.plum,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              child: Text(showSummary ? 'Ocultar resumen' : 'Mostrar resumen'),
+            ),
+            SizedBox(
+              width: 190,
+              child: DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: activeReportId,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.calendar_month, size: 19),
+                  isDense: true,
+                ),
+                items: reports
+                    .map((report) => DropdownMenuItem(
+                          value: report.id,
+                          child: Text(report.nombre,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600)),
+                        ))
+                    .toList(),
+                onChanged: onReportChanged,
+              ),
+            ),
+            OutlinedButton.icon(
+              onPressed: onCreateMonth,
+              style: buttonStyle,
+              icon: const Icon(Icons.calendar_month_outlined, size: 18),
+              label: const Text('Nuevo mes'),
+            ),
+            OutlinedButton.icon(
+              onPressed: onImportInvoices,
+              style: buttonStyle,
+              icon: const Icon(Icons.upload_file, size: 18),
+              label: Text('Subir facturas ($invoiceCount)'),
+            ),
+            OutlinedButton.icon(
+              onPressed: onDownloadPdf,
+              style: buttonStyle,
+              icon: const Icon(Icons.download, size: 18),
+              label: const Text('PDF'),
+            ),
+            FilledButton.icon(
+              onPressed: onMonthlyReport,
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11))),
+              icon: const Icon(Icons.analytics_outlined, size: 18),
+              label: const Text('Reporte mensual'),
+            ),
+          ];
+          final controlSpacing = layout.compact ? 6.0 : 8.0;
           final controls = Wrap(
             alignment: WrapAlignment.end,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: layout.compact ? 6 : 10,
+            spacing: controlSpacing,
             runSpacing: 8,
+            children: controlChildren,
+          );
+          final wideControls = Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              TextButton(
-                onPressed: () => onToggleSummary(!showSummary),
-                style: TextButton.styleFrom(
-                  foregroundColor: context.hg.plum,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                ),
-                child:
-                    Text(showSummary ? 'Ocultar resumen' : 'Mostrar resumen'),
-              ),
-              SizedBox(
-                width: 190,
-                child: DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  initialValue: activeReportId,
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.calendar_month, size: 19),
-                    isDense: true,
-                  ),
-                  items: reports
-                      .map((report) => DropdownMenuItem(
-                            value: report.id,
-                            child: Text(report.nombre,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600)),
-                          ))
-                      .toList(),
-                  onChanged: onReportChanged,
-                ),
-              ),
-              OutlinedButton.icon(
-                onPressed: onCreateMonth,
-                style: buttonStyle,
-                icon: const Icon(Icons.calendar_month_outlined, size: 18),
-                label: const Text('Nuevo mes'),
-              ),
-              OutlinedButton.icon(
-                onPressed: onImportInvoices,
-                style: buttonStyle,
-                icon: const Icon(Icons.upload_file, size: 18),
-                label: Text('Subir facturas ($invoiceCount)'),
-              ),
-              OutlinedButton.icon(
-                onPressed: onDownloadPdf,
-                style: buttonStyle,
-                icon: const Icon(Icons.download, size: 18),
-                label: const Text('PDF'),
-              ),
-              FilledButton.icon(
-                onPressed: onMonthlyReport,
-                style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(11))),
-                icon: const Icon(Icons.analytics_outlined, size: 18),
-                label: const Text('Reporte mensual'),
-              ),
+              for (var i = 0; i < controlChildren.length; i++) ...[
+                if (i > 0) SizedBox(width: controlSpacing),
+                controlChildren[i],
+              ],
             ],
           );
           // The complete desktop header fits in one row from this width on.
           // Below it, keep the existing stacked fallback so the actions can
           // wrap without colliding with the title on smaller desktop windows.
-          if (constraints.maxWidth >= 1120) {
+          if (constraints.maxWidth >= 1700) {
             return Row(
                 key: const ValueKey('report-desktop-header-row'),
-                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Expanded(child: title),
+                  title,
                   const SizedBox(width: 12),
-                  Flexible(
+                  Expanded(
                     child: Align(
                       alignment: Alignment.centerRight,
-                      child: controls,
+                      child: wideControls,
                     ),
                   ),
                 ]);
