@@ -317,17 +317,18 @@ class ReportInvoiceTable extends StatelessWidget {
           ),
         );
 
-  static const _customWidths = <double>[
-    40,
-    100,
-    210,
-    80,
-    125,
-    65,
-    80,
-    160,
-    95,
-    105
+  /// Proporciones compartidas por el encabezado y las filas de escritorio.
+  static const customColumnFlex = <int>[
+    35,
+    90,
+    200,
+    75,
+    120,
+    60,
+    75,
+    180,
+    85,
+    80
   ];
 
   Widget _buildCustom(BuildContext context) {
@@ -343,8 +344,8 @@ class ReportInvoiceTable extends StatelessWidget {
       'Tot. abono',
       'Saldo'
     ];
-    Widget cell(Widget child, int index, {bool right = false}) => SizedBox(
-          width: _customWidths[index],
+    Widget cell(Widget child, int index, {bool right = false}) => Expanded(
+          flex: customColumnFlex[index],
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Align(
@@ -352,14 +353,22 @@ class ReportInvoiceTable extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: right ? Alignment.centerRight : Alignment.centerLeft,
-                child: child,
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(
+                    color: context.hg.mutedText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  child: child,
+                ),
               ),
             ),
           ),
         );
     final header = Container(
-      height: 43,
-      color: const Color(0xFF1D161E),
+      height: 46,
+      color: context.hg.tableHeader,
+      padding: const EdgeInsets.symmetric(horizontal: 7),
       child: Row(children: [
         for (var index = 0; index < labels.length; index++)
           cell(
@@ -379,7 +388,7 @@ class ReportInvoiceTable extends StatelessWidget {
               ][index],
             ),
             index,
-            right: index >= 6,
+            right: index == 6 || index >= 8,
           ),
       ]),
     );
@@ -389,9 +398,9 @@ class ReportInvoiceTable extends StatelessWidget {
         header,
         Expanded(
           child: ListView.separated(
-            padding: const EdgeInsets.symmetric(vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             itemCount: rows.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 3),
+            separatorBuilder: (_, __) => const SizedBox(height: 4),
             itemBuilder: (context, index) {
               final row = rows[index];
               final custom = row.customRowBuilder;

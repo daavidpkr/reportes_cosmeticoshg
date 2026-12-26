@@ -29,8 +29,7 @@ class ReportSummaryCards extends StatelessWidget {
           final cards = <Widget>[
             _ReportDesktopKpi(
               title: labels[0],
-              value:
-                  '\$${historicalAggregates.historicalSales.toStringAsFixed(2)}',
+              value: _formatDesktopMoney(historicalAggregates.historicalSales),
               icon: Icons.payments_outlined,
               color: historicalColors.foreground,
               background: historicalColors.background,
@@ -38,8 +37,7 @@ class ReportSummaryCards extends StatelessWidget {
             ),
             _ReportDesktopKpi(
               title: labels[1],
-              value:
-                  '\$${historicalAggregates.totalReceivable.toStringAsFixed(2)}',
+              value: _formatDesktopMoney(historicalAggregates.totalReceivable),
               icon: Icons.account_balance_wallet_outlined,
               color: historicalColors.foreground,
               background: historicalColors.background,
@@ -55,7 +53,7 @@ class ReportSummaryCards extends StatelessWidget {
             ),
             _ReportDesktopKpi(
               title: labels[3],
-              value: monthlyValues[0],
+              value: _formatDesktopMoneyString(monthlyValues[0]),
               icon: Icons.payments_outlined,
               color: monthlyColors.foreground,
               background: monthlyColors.background,
@@ -63,7 +61,7 @@ class ReportSummaryCards extends StatelessWidget {
             ),
             _ReportDesktopKpi(
               title: labels[4],
-              value: monthlyValues[1],
+              value: _formatDesktopMoneyString(monthlyValues[1]),
               icon: Icons.check_circle_outline,
               color: monthlyColors.foreground,
               background: monthlyColors.background,
@@ -71,7 +69,7 @@ class ReportSummaryCards extends StatelessWidget {
             ),
             _ReportDesktopKpi(
               title: labels[5],
-              value: monthlyValues[2],
+              value: _formatDesktopMoneyString(monthlyValues[2]),
               icon: Icons.schedule,
               color: monthlyColors.foreground,
               background: monthlyColors.background,
@@ -90,18 +88,41 @@ class ReportSummaryCards extends StatelessWidget {
               ],
             );
           }
+          if (constraints.maxWidth >= 1100) {
+            return SizedBox(
+              key: const ValueKey('report-kpis'),
+              height: 64,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < cards.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(child: cards[i]),
+                  ],
+                ],
+              ),
+            );
+          }
           return GridView.count(
             key: const ValueKey('report-kpis'),
-            crossAxisCount: constraints.maxWidth >= 1250 ? 6 : 3,
+            crossAxisCount: 3,
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
-            childAspectRatio: constraints.maxWidth >= 1250 ? 3.05 : 2.65,
+            childAspectRatio: 2.65,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             children: cards,
           );
         },
       );
+}
+
+String _formatDesktopMoney(double value) =>
+    '\$${value.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\\d)(?=(\\d{3})+\\.)'), (match) => '${match[1]},')}';
+
+String _formatDesktopMoneyString(String value) {
+  final parsed = double.tryParse(value.replaceAll(RegExp(r'[^0-9.-]'), ''));
+  return parsed == null ? value : _formatDesktopMoney(parsed);
 }
 
 class _ReportDesktopKpi extends StatelessWidget {
@@ -178,6 +199,12 @@ class ReportMobileSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final historicalSalesLabel =
+        labels.elementAtOrNull(0) ?? 'Ventas histórico';
+    final historicalReceivableLabel =
+        labels.elementAtOrNull(1) ?? 'Por cobrar histórico';
+    final historicalNailPolishLabel =
+        labels.elementAtOrNull(2) ?? 'Esmaltes histórico';
     final sales = _money(monthlyValues[0]);
     final collected = _money(monthlyValues[1]);
     final ratio = sales <= 0 ? 0.0 : (collected / sales).clamp(0.0, 1.0);
@@ -265,15 +292,15 @@ class ReportMobileSummary extends StatelessWidget {
                     _historyValue(
                         context,
                         _formatMoney(historicalAggregates.historicalSales),
-                        labels[0]),
+                        historicalSalesLabel),
                     _historyValue(
                         context,
                         _formatMoney(historicalAggregates.totalReceivable),
-                        labels[1]),
+                        historicalReceivableLabel),
                     _historyValue(
                         context,
                         _formatCount(historicalAggregates.historicalNailPolish),
-                        labels[2]),
+                        historicalNailPolishLabel),
                   ]),
                 ]),
           ),

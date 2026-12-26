@@ -48,21 +48,18 @@ class ReportTableSection extends StatelessWidget {
             rows: rows,
           ),
           footer: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
               children: [
-                if (totals != null) totals!,
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    onPressed: onDeleteReport,
-                    style: FilledButton.styleFrom(
-                        backgroundColor: context.hg.danger,
-                        visualDensity: VisualDensity.compact),
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    label: const Text('Eliminar reporte'),
-                  ),
+                Expanded(child: totals ?? const SizedBox.shrink()),
+                const SizedBox(width: 16),
+                TextButton.icon(
+                  onPressed: onDeleteReport,
+                  style: TextButton.styleFrom(
+                      foregroundColor: context.hg.danger,
+                      visualDensity: VisualDensity.compact),
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: const Text('Eliminar reporte'),
                 ),
               ],
             ),

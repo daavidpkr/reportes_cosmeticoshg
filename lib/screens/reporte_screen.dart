@@ -2032,12 +2032,20 @@ class _ReporteScreenState extends State<ReporteScreen>
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
             tooltip: 'Ordenar o filtrar $titulo',
-            icon: Icon(
-              _filtrosColumnas.containsKey(columna)
-                  ? Icons.filter_alt
-                  : Icons.arrow_drop_down,
-              color: Colors.white,
-              size: 20,
+            icon: Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                _filtrosColumnas.containsKey(columna)
+                    ? Icons.filter_alt
+                    : Icons.unfold_more,
+                color: context.hg.plum,
+                size: 18,
+              ),
             ),
             onSelected: (accion) {
               if (accion == 'asc' || accion == 'desc') {
@@ -2199,26 +2207,6 @@ class _ReporteScreenState extends State<ReporteScreen>
                                                               .person_remove_outlined,
                                                           'Eliminar cliente',
                                                           _eliminarReporteCliente),
-                                                      download:
-                                                          FilledButton.icon(
-                                                        onPressed: _guardar,
-                                                        icon: const Icon(
-                                                            Icons.download,
-                                                            size: 18),
-                                                        label: const Text(
-                                                            'Descargar PDF'),
-                                                      ),
-                                                      monthlyReport:
-                                                          FilledButton.icon(
-                                                        onPressed:
-                                                            _guardarResumenMensual,
-                                                        icon: const Icon(
-                                                            Icons
-                                                                .analytics_outlined,
-                                                            size: 18),
-                                                        label: const Text(
-                                                            'Generar reporte mensual'),
-                                                      ),
                                                     ),
                                                     table: _tarjetaTabla(),
                                                   ),

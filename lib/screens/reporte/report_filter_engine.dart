@@ -162,6 +162,11 @@ class ReportFilterEngine {
   }
 }
 
+/// Cuenta únicamente facturas materializadas; las filas vacías son posiciones
+/// reservadas del reporte y no forman parte del universo visible.
+int reportDataRowCount(Iterable<FilaVenta> rows) =>
+    rows.where((row) => row.tieneDatos).length;
+
 int _compareInvoiceReferences(String left, String right) {
   final leftValue = BigInt.tryParse(left.trim());
   final rightValue = BigInt.tryParse(right.trim());

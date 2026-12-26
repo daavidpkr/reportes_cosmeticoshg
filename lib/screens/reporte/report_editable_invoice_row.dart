@@ -386,9 +386,7 @@ class ReportEditableInvoiceRow {
   Widget _compactPayment(int index) {
     if (index >= data.payments.length) return const SizedBox.shrink();
     final payment = _payment(index);
-    final text = payment.valor == 0
-        ? '+ Abono'
-        : '\$${payment.valor.toStringAsFixed(2)}';
+    final text = '\$${payment.valor.toStringAsFixed(2)}';
     return Tooltip(
       message: _paymentTooltip(payment),
       child: InkWell(
@@ -414,20 +412,6 @@ class ReportEditableInvoiceRow {
   }
 
   Widget _customRow(BuildContext context) {
-    final tableWidth = data.geometry.tableWidth;
-    const proportions = <double>[
-      .035,
-      .09,
-      .20,
-      .075,
-      .12,
-      .06,
-      .075,
-      .18,
-      .085,
-      .08
-    ];
-    final widths = proportions.map((value) => tableWidth * value).toList();
     final values = <Widget>[
       Center(
           child: Text('${data.number}',
@@ -448,11 +432,16 @@ class ReportEditableInvoiceRow {
                     style:
                         const TextStyle(color: Color(0xFFCDC2CC), fontSize: 11))
               ])),
-      Text(
-        '${data.customer}\n${data.businessName.isEmpty ? 'Sin nombre comercial' : data.businessName}',
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(height: 1.05),
+      InkWell(
+        onTap: data.customerId?.trim().isNotEmpty == true
+            ? onOpenCustomerProfile
+            : null,
+        child: Text(
+          '${data.customer}\n${data.businessName.isEmpty ? 'Sin nombre comercial' : data.businessName}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(height: 1.05),
+        ),
       ),
       Text(data.date),
       _compactSellerField(),
@@ -462,12 +451,7 @@ class ReportEditableInvoiceRow {
           child: Text(data.cancelled
               ? 'ANULADA'
               : '\$${data.sale.toStringAsFixed(2)}')),
-      Wrap(spacing: 5, runSpacing: 4, children: [
-        for (var i = 0; i < data.payments.length.clamp(0, 2); i++)
-          _compactPayment(i),
-        if (!data.cancelled && data.balance > 0 && data.payments.length <= 2)
-          _additionalChip()
-      ]),
+      _compactPayments(),
       Align(
           alignment: Alignment.centerRight,
           child: Text(data.cancelled
@@ -483,21 +467,55 @@ class ReportEditableInvoiceRow {
                   fontSize: 14.5, fontWeight: FontWeight.w700))),
     ];
     return Container(
-      constraints: const BoxConstraints(minHeight: 62),
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      key: ValueKey(
+          'desktop-row-${data.number}-${data.invoiceNumber}-${data.reference}'),
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
           color: _rowBackground(),
           border: Border.all(color: _rowBorder()),
           borderRadius: BorderRadius.circular(10)),
       child: Row(children: [
         for (var i = 0; i < values.length; i++)
-          SizedBox(
-              width: widths[i],
+          Expanded(
+              flex: ReportInvoiceTable.customColumnFlex[i],
               child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: values[i])),
       ]),
     );
+  }
+
+  bool _hasPayment(int index) {
+    final payment = data.payments[index];
+    return payment.value != 0 ||
+        payment.receipt != null ||
+        payment.comment.trim().isNotEmpty;
+  }
+
+  /// Muestra solo los abonos registrados y un único botón para añadir.
+  Widget _compactPayments() {
+    final slots = data.payments.length.clamp(0, 2);
+    final extra = data.payments.length - 2;
+    int? free;
+    for (var i = 0; i < slots; i++) {
+      if (!_hasPayment(i)) {
+        free = i;
+        break;
+      }
+    }
+    final canAdd = !data.cancelled && data.balance > 0;
+    return Wrap(spacing: 5, runSpacing: 4, children: [
+      for (var i = 0; i < slots; i++)
+        if (_hasPayment(i)) _compactPayment(i),
+      if (extra > 0)
+        _additionalChip('+$extra', onAdditionalPayments)
+      else if (canAdd)
+        _additionalChip(
+          '+ Abono',
+          free == null ? onAdditionalPayments : () => onPaymentPressed(free!),
+        ),
+    ]);
   }
 
   Widget _compactSellerField() {
@@ -522,8 +540,9 @@ class ReportEditableInvoiceRow {
               borderSide: const BorderSide(color: Colors.white12)),
         ),
         items: [
-          if (data.cancelled)
-            const DropdownMenuItem(value: 'ANULADA', child: Text('ANULADA')),
+          DropdownMenuItem(
+              value: data.cancelledSellerOption,
+              child: Text(data.cancelledSellerOption)),
           ...data.sellers.map((seller) => DropdownMenuItem(
               value: seller.value,
               child:
@@ -560,23 +579,26 @@ class ReportEditableInvoiceRow {
         ),
       );
 
-  Widget _additionalChip() => Tooltip(
-        message: 'Añadir abono',
+  Widget _additionalChip(String label, VoidCallback onTap) => Tooltip(
+        message: label == '+ Abono' ? 'Añadir abono' : 'Ver más abonos',
         child: InkWell(
-          onTap: data.cancelled ? null : onAdditionalPayments,
+          onTap: data.cancelled ? null : onTap,
           borderRadius: BorderRadius.circular(99),
           child: Container(
             height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: .18),
                 border: Border.all(color: Colors.white24),
                 borderRadius: BorderRadius.circular(99)),
-            child: const Text('+ Abono',
-                style: TextStyle(
-                    color: Color(0xFFC9A8D4),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700)),
+            child: Center(
+              widthFactor: 1,
+              child: Text(label,
+                  style: const TextStyle(
+                      color: Color(0xFFC9A8D4),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700)),
+            ),
           ),
         ),
       );

@@ -78,7 +78,9 @@ extension _ReporteScreenView on _ReporteScreenState {
   Widget _tarjetaTabla() {
     final rows =
         _filasVisibles.map((item) => item.value).toList(growable: false);
-    final financial = rows.where((row) => !row.anulada);
+    final dataRows =
+        rows.where((row) => row.tieneDatos).toList(growable: false);
+    final financial = dataRows.where((row) => !row.anulada);
     final sale = financial.fold<double>(0, (sum, row) => sum + row.venta);
     final paid = financial.fold<double>(0, (sum, row) => sum + row.totalAbonos);
     final balance = financial.fold<double>(0, (sum, row) => sum + row.saldo);
@@ -97,7 +99,7 @@ extension _ReporteScreenView on _ReporteScreenState {
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
       child: Row(children: [
         Expanded(
-            child: Text('${rows.length} facturas',
+            child: Text('${reportDataRowCount(rows)} facturas',
                 style:
                     const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12.5))),
         money('Venta', sale),
@@ -341,11 +343,7 @@ extension _ReporteScreenView on _ReporteScreenState {
   Widget _tarjetasResumen(ReportResponsiveLayout layout) => ReportSummaryCards(
         layout: layout,
         historicalAggregates: _historicalAggregates,
-        monthlyValues: [
-          '\$${_totalVentas.toStringAsFixed(2)}',
-          '\$${_totalCobros.toStringAsFixed(2)}',
-          '\$${_totalPorCobrar.toStringAsFixed(2)}',
-        ],
+        monthlyValues: _monthlySummaryValues,
         historicalColors: _historicalSummaryColors,
         monthlyColors: _monthlySummaryColors,
         labels: reportSummaryLabels,
@@ -361,12 +359,20 @@ extension _ReporteScreenView on _ReporteScreenState {
         onCreateMonth: _nuevoReporte,
         onToggleSummary: _setMostrarResumen,
         onImportInvoices: _abrirCargaFacturas,
+        onDownloadPdf: _guardar,
+        onMonthlyReport: _guardarResumenMensual,
         onReportChanged: (id) async {
           if (id == null) return;
           await _guardarProgreso();
           _activarReporte(_reportes.reportes.firstWhere((r) => r.id == id));
         },
       );
+
+  List<String> get _monthlySummaryValues => [
+        '\$${_totalVentas.toStringAsFixed(2)}',
+        '\$${_totalCobros.toStringAsFixed(2)}',
+        '\$${_totalPorCobrar.toStringAsFixed(2)}',
+      ];
 
   Widget _pestana(String texto, bool activa, VoidCallback accion) => TextButton(
         onPressed: accion,

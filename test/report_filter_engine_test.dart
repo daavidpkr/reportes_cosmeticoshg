@@ -34,6 +34,25 @@ void main() {
       entries.map((entry) => entry.value.numero).toList();
 
   group('ReportFilterEngine', () {
+    test('Todas y el pie excluyen posiciones vacías reservadas', () {
+      final rows = [
+        row(1, reference: 'FAC-001', sale: 100),
+        row(2),
+        row(3, reference: 'FAC-003', sale: 50),
+      ];
+
+      expect(reportDataRowCount(rows), 2);
+      expect(
+        engine
+            .filter(
+              rows: rows,
+              criteria: const ReportFilterCriteria(),
+            )
+            .where((entry) => entry.value.tieneDatos),
+        hasLength(2),
+      );
+    });
+
     test('normaliza texto, espacios y acentos', () {
       expect(ReportFilterEngine.normalizeSearch('  Áé  Ñandú  '), 'ae nandu');
     });

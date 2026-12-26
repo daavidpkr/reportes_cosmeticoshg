@@ -15,6 +15,8 @@ class ReportDesktopHeader extends StatelessWidget {
     required this.onToggleSummary,
     required this.onImportInvoices,
     required this.onReportChanged,
+    required this.onDownloadPdf,
+    required this.onMonthlyReport,
     super.key,
   });
 
@@ -27,29 +29,36 @@ class ReportDesktopHeader extends StatelessWidget {
   final ValueChanged<bool> onToggleSummary;
   final VoidCallback onImportInvoices;
   final ValueChanged<String?> onReportChanged;
+  final VoidCallback onDownloadPdf;
+  final VoidCallback onMonthlyReport;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) {
-          final title = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Reporte de ventas',
-                  style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).colorScheme.onSurface)),
-              const SizedBox(height: 4),
-              Text('Registro mensual de facturas, abonos y saldos por cliente',
-                  style:
-                      TextStyle(fontSize: 12.5, color: context.hg.mutedText)),
-            ],
-          );
+          final title = Text('Reporte de ventas',
+              style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).colorScheme.onSurface));
+          final buttonStyle = OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11)));
           final controls = Wrap(
             alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: layout.compact ? 6 : 10,
             runSpacing: 8,
             children: [
+              TextButton(
+                onPressed: () => onToggleSummary(!showSummary),
+                style: TextButton.styleFrom(
+                  foregroundColor: context.hg.plum,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                child:
+                    Text(showSummary ? 'Ocultar resumen' : 'Mostrar resumen'),
+              ),
               SizedBox(
                 width: 190,
                 child: DropdownButtonFormField<String>(
@@ -72,34 +81,34 @@ class ReportDesktopHeader extends StatelessWidget {
               ),
               OutlinedButton.icon(
                 onPressed: onCreateMonth,
-                style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10))),
+                style: buttonStyle,
                 icon: const Icon(Icons.calendar_month_outlined, size: 18),
                 label: const Text('Nuevo mes'),
               ),
-              TextButton(
-                onPressed: () => onToggleSummary(!showSummary),
-                style: TextButton.styleFrom(
-                  foregroundColor: context.hg.plum,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                ),
-                child:
-                    Text(showSummary ? 'Ocultar resumen' : 'Mostrar resumen'),
-              ),
               OutlinedButton.icon(
                 onPressed: onImportInvoices,
-                style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10))),
+                style: buttonStyle,
                 icon: const Icon(Icons.upload_file, size: 18),
                 label: Text('Subir facturas ($invoiceCount)'),
               ),
+              OutlinedButton.icon(
+                onPressed: onDownloadPdf,
+                style: buttonStyle,
+                icon: const Icon(Icons.download, size: 18),
+                label: const Text('PDF'),
+              ),
+              FilledButton.icon(
+                onPressed: onMonthlyReport,
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(11))),
+                icon: const Icon(Icons.analytics_outlined, size: 18),
+                label: const Text('Reporte mensual'),
+              ),
             ],
           );
-          if (constraints.maxWidth >= 960) {
+          if (constraints.maxWidth >= 1500) {
             return Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
