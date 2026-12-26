@@ -114,10 +114,15 @@ void main() {
         expect(layout.table.tableWidth, layout.contentWidth);
         expect(layout.table.needsHorizontalScroll, isFalse);
       }
-      for (final width in [1024.0, 1280.0, 1366.0]) {
+      for (final width in [1024.0]) {
         final narrow = ReportResponsiveLayout.forWidth(width);
-        expect(narrow.table.tableWidth, 1380);
+        expect(narrow.table.tableWidth, 1060);
         expect(narrow.table.needsHorizontalScroll, isTrue);
+      }
+      for (final width in [1280.0, 1366.0]) {
+        final wideEnough = ReportResponsiveLayout.forWidth(width);
+        expect(wideEnough.table.tableWidth, wideEnough.contentWidth);
+        expect(wideEnough.table.needsHorizontalScroll, isFalse);
       }
     });
 

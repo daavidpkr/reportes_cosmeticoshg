@@ -1990,6 +1990,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     );
   }
 
+  // ignore: unused_element
   Future<void> _filtrarColumna(String columna, String titulo) async {
     final controller = TextEditingController(text: _filtrosColumnas[columna]);
     final valor = await showDialog<String>(
@@ -2024,7 +2025,92 @@ class _ReporteScreenState extends State<ReporteScreen>
         () => _filtersController.setColumnFilter(columna, valor));
   }
 
-  Widget _encabezado(String titulo, String columna) => Row(
+  void _ordenarColumna(String columna) {
+    final mismaColumna = _filtersController.sortColumn == columna;
+    _actualizarFiltros(
+      () => _filtersController.setSort(
+        columna,
+        !mismaColumna || !_filtersController.sortAscending,
+      ),
+    );
+  }
+
+  Widget _encabezado(String titulo, String columna) {
+    final activo = _filtersController.sortColumn == columna;
+    final ascendente = _filtersController.sortAscending;
+    return SizedBox(
+      key: ValueKey('report-sort-header-$columna'),
+      width: double.infinity,
+      height: 34,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _ordenarColumna(columna),
+          borderRadius: BorderRadius.circular(10),
+          hoverColor: const Color(0xFF2D232E),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            width: double.infinity,
+            padding: const EdgeInsets.only(left: 9, right: 6),
+            decoration: BoxDecoration(
+              color: activo ? const Color(0xFF482232) : Colors.transparent,
+              border: Border.all(
+                color: activo ? const Color(0xFFA84D70) : Colors.transparent,
+              ),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    style: TextStyle(
+                      color: activo ? Colors.white : context.hg.mutedText,
+                      fontSize: 12,
+                      fontWeight: activo ? FontWeight.w700 : FontWeight.w600,
+                    ),
+                    child: Text(titulo, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(scale: animation, child: child),
+                  ),
+                  child: Container(
+                    key: ValueKey('$columna-$activo-$ascendente'),
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: activo
+                          ? const Color(0xFFA84D70)
+                          : const Color(0xFF3A293E),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Icon(
+                      activo
+                          ? (ascendente
+                              ? Icons.arrow_upward
+                              : Icons.arrow_downward)
+                          : Icons.unfold_more,
+                      color: activo ? Colors.white : const Color(0xFFC9A8D4),
+                      size: 17,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /* Legacy header implementation removed; direct sorting is handled above.
+  Widget _encabezadoLegacy(String titulo, String columna) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           AnimatedDefaultTextStyle(
@@ -2103,7 +2189,7 @@ class _ReporteScreenState extends State<ReporteScreen>
             ],
           ),
         ],
-      );
+      ); */
 
   Widget _encabezadoSinFiltro(String titulo) => Text(titulo);
 

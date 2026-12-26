@@ -89,7 +89,10 @@ class ReportTableGeometry {
         : 0.0;
     return ReportTableGeometry(
       availableWidth: layout.contentWidth,
-      minimumReadableWidth: 1380,
+      // The authorized desktop panel uses a 1060px minimum table width. The
+      // previous 1380px floor forced horizontal scrolling at ordinary desktop
+      // widths even when the ten shared columns fit.
+      minimumReadableWidth: 1060,
       clientWidth: 220 * scale + wideSurplus * .42,
       businessNameWidth: 205 * scale + wideSurplus * .36,
       sellerWidth: 115 * scale + wideSurplus * .22,

@@ -231,14 +231,7 @@ class ReportInvoiceTable extends StatelessWidget {
     double width, {
     Alignment alignment = Alignment.centerLeft,
   }) =>
-      SizedBox(
-        width: width,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: alignment,
-          child: headerBuilder(label, filterKey),
-        ),
-      );
+      SizedBox(width: width, child: headerBuilder(label, filterKey));
 
   DataRow _styledRow(BuildContext context, ReportInvoiceRow item) {
     final row = item.data;
@@ -350,17 +343,13 @@ class ReportInvoiceTable extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Align(
               alignment: right ? Alignment.centerRight : Alignment.centerLeft,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: right ? Alignment.centerRight : Alignment.centerLeft,
-                child: DefaultTextStyle.merge(
-                  style: TextStyle(
-                    color: context.hg.mutedText,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  child: child,
+              child: DefaultTextStyle.merge(
+                style: TextStyle(
+                  color: context.hg.mutedText,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
                 ),
+                child: child,
               ),
             ),
           ),
