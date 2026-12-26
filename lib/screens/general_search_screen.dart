@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../models/invoice_status.dart';
+import '../models/fila_venta.dart';
 import '../services/supabase_reportes_service.dart';
 import '../theme/hg_theme.dart';
 import 'reporte/report_invoice_table.dart';
@@ -290,6 +291,12 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
 
   Widget _mobileCard(BuildContext context, GlobalInvoiceRow invoice) {
     final row = invoice.row;
+    final realPayments =
+        row.abonos.where(esAbonoCanonico).toList(growable: false);
+    final emptyPaymentIndex =
+        row.abonos.indexWhere((payment) => !esAbonoCanonico(payment));
+    final newPaymentIndex =
+        emptyPaymentIndex < 0 ? row.abonos.length : emptyPaymentIndex;
     final semanticStatus =
         invoiceStatus(row, scheduledDate: invoice.paymentDate);
     final status = invoiceDisplayStatus(row, semanticStatus).toUpperCase();
@@ -325,13 +332,11 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Container(
-                width: 24,
-                height: 24,
-                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                 decoration: BoxDecoration(
                     color: const Color(0xFF3A293E),
-                    borderRadius: BorderRadius.circular(8)),
-                child: Text('${row.numero}',
+                    borderRadius: BorderRadius.circular(9)),
+                child: Text('Nro ${row.numero}',
                     style: const TextStyle(
                         color: Color(0xFFC9A8D4),
                         fontSize: 11.5,
@@ -373,48 +378,71 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
                         fontWeight: FontWeight.w700))),
           ]),
           const SizedBox(height: 10),
-          Wrap(spacing: 12, runSpacing: 7, children: [
-            _searchField('Factura', row.numeroFactura),
-            _searchField(
-              'Referencia',
-              'Ref. ${visibleTableReference(row.referencia)}',
-              onTap: widget.onOpenDetail == null
-                  ? null
-                  : () => widget.onOpenDetail!(invoice),
-            ),
-            _searchField('Fecha', row.fecha),
-            _searchField('Vendedor', row.vendedorVisible),
-            _searchField('Esmaltes', row.esmalteVisible),
-          ]),
+          LayoutBuilder(builder: (context, constraints) {
+            final fields = [
+              _searchField('Factura', row.numeroFactura),
+              _searchField(
+                'Referencia',
+                'Ref. ${visibleTableReference(row.referencia)}',
+                onTap: widget.onOpenDetail == null
+                    ? null
+                    : () => widget.onOpenDetail!(invoice),
+              ),
+              _searchField('Fecha', row.fecha),
+              _searchField('Vendedor', row.vendedorVisible),
+              _searchField('Esmaltes', row.esmalteVisible),
+            ];
+            if (constraints.maxWidth < 620) {
+              return Wrap(spacing: 12, runSpacing: 7, children: fields);
+            }
+            return Row(
+                children: fields
+                    .map((field) => Expanded(child: field))
+                    .toList(growable: false));
+          }),
           const Divider(height: 18, color: Color(0x33493A49)),
           Row(children: [
             _searchMoney('Venta', row.anulada ? 'ANULADA' : _money(row.venta)),
             _searchMoney('Total abonado',
                 row.anulada ? 'ANULADA' : _money(row.totalAbonos)),
             _searchMoney('Saldo', row.anulada ? 'ANULADA' : _money(row.saldo),
-                emphasized: true),
+                emphasized: true, positive: row.saldo <= .005),
           ]),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(
                 child: Text(
-                    row.abonos.isEmpty
+                    realPayments.isEmpty
                         ? 'Sin abonos todavía'
-                        : row.abonos
+                        : realPayments
                             .asMap()
                             .entries
                             .map((entry) =>
-                                'Abono ${entry.key + 1} · ${_money(entry.value.valor)}')
+                                'Abono ${row.abonos.indexOf(entry.value) + 1} · ${_money(entry.value.valor)}'
+                                '${entry.value.fecha == null ? '' : ' · ${_formatPaymentDate(entry.value.fecha!)}'}')
                             .join('  '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                         color: Color(0xFFCDC2CC), fontSize: 11))),
-            _paymentButton(invoice, 0, .82),
-            const SizedBox(width: 4),
-            _paymentButton(invoice, 1, .82),
-            const SizedBox(width: 4),
-            _additionalButton(invoice, scale: .82),
+            if (row.saldo > .005)
+              FilledButton.icon(
+                key: ValueKey(
+                    'global-add-payment-${invoice.reportMonth}-${row.numero}'),
+                onPressed: row.anulada
+                    ? null
+                    : () => widget.onEditPayment(invoice, newPaymentIndex,
+                        isNew: true),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('AÃ±adir abono'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 46),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  backgroundColor: const Color(0xFF7A1F3D),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
           ]),
         ]),
       ),
@@ -439,20 +467,38 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
     );
   }
 
-  Widget _searchMoney(String label, String value, {bool emphasized = false}) =>
+  Widget _searchMoney(String label, String value,
+          {bool emphasized = false, bool positive = false}) =>
       Expanded(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 13),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1D161E),
+            borderRadius: BorderRadius.circular(13),
+          ),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label,
-            style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 10.5)),
-        Text(value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                color: const Color(0xFFF5EFF4),
-                fontSize: emphasized ? 16 : 13,
-                fontWeight: FontWeight.w700)),
-      ]));
+            Text(label,
+                style:
+                    const TextStyle(color: Color(0xFFBBAFBA), fontSize: 11.5)),
+            Text(value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: emphasized
+                        ? positive
+                            ? const Color(0xFF72B88A)
+                            : const Color(0xFFD4AC5B)
+                        : const Color(0xFFF5EFF4),
+                    fontSize: emphasized ? 20 : 16,
+                    fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      );
+
+  String _formatPaymentDate(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
   String _money(double value) =>
       '\$${value.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},')}';
@@ -489,80 +535,100 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
         builder: (context, constraints) {
           final layout = ReportResponsiveLayout.forWidth(constraints.maxWidth);
           final geometry = layout.table;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(constraints.maxWidth <= 700 ? 12 : 20,
-                26, constraints.maxWidth <= 700 ? 12 : 20, 0),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Búsqueda general',
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 3),
-              Text('Busca una factura y registra sus abonos.',
-                  style: TextStyle(color: context.hg.mutedText, fontSize: 13)),
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('global-search-field'),
-                controller: _controller,
-                onChanged: _onChanged,
-                decoration: InputDecoration(
-                  hintText: 'Factura, cliente o nombre comercial',
-                  prefixIcon: const Icon(Icons.search, size: 21),
-                  hintStyle:
-                      const TextStyle(color: Color(0xFFBBAFBA), fontSize: 14),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  filled: true,
-                  fillColor: context.hg.input,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.outlineVariant)),
-                  enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.outlineVariant)),
-                  focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: context.hg.plum)),
-                  suffixIcon: _controller.text.isEmpty
-                      ? null
-                      : IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () {
-                            _controller.clear();
-                            _clearResults();
-                          },
+          final contentWidth =
+              constraints.maxWidth <= 700 ? constraints.maxWidth : 980.0;
+          return Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: contentWidth),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                    constraints.maxWidth <= 700 ? 12 : 20,
+                    26,
+                    constraints.maxWidth <= 700 ? 12 : 20,
+                    0),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Búsqueda general',
+                          style: TextStyle(
+                              fontSize: 21, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 3),
+                      Text('Busca una factura y registra sus abonos.',
+                          style: TextStyle(
+                              color: context.hg.mutedText, fontSize: 13)),
+                      const SizedBox(height: 12),
+                      TextField(
+                        key: const ValueKey('global-search-field'),
+                        controller: _controller,
+                        onChanged: _onChanged,
+                        decoration: InputDecoration(
+                          hintText: 'Factura, cliente o nombre comercial',
+                          prefixIcon: const Icon(Icons.search, size: 21),
+                          hintStyle: const TextStyle(
+                              color: Color(0xFFBBAFBA), fontSize: 14),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 12),
+                          filled: true,
+                          fillColor: context.hg.input,
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant)),
+                          enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant)),
+                          focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(color: context.hg.plum)),
+                          suffixIcon: _controller.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () {
+                                    _controller.clear();
+                                    _clearResults();
+                                  },
+                                ),
                         ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (_loading && _rows.isEmpty)
-                const Expanded(
-                    child: Center(child: CircularProgressIndicator()))
-              else if (_error != null && _rows.isEmpty)
-                Expanded(
-                  child: Center(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(_error!),
-                      const SizedBox(height: 8),
-                      FilledButton.tonal(
-                        onPressed: () => _load(replace: true),
-                        child: const Text('Reintentar'),
                       ),
+                      const SizedBox(height: 12),
+                      if (_loading && _rows.isEmpty)
+                        const Expanded(
+                            child: Center(child: CircularProgressIndicator()))
+                      else if (_error != null && _rows.isEmpty)
+                        Expanded(
+                          child: Center(
+                            child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(_error!),
+                                  const SizedBox(height: 8),
+                                  FilledButton.tonal(
+                                    onPressed: () => _load(replace: true),
+                                    child: const Text('Reintentar'),
+                                  ),
+                                ]),
+                          ),
+                        )
+                      else if (_rows.isEmpty)
+                        Expanded(
+                          child: Center(
+                            child: Text(_controller.text.trim().isEmpty
+                                ? 'Escribe para buscar una factura'
+                                : 'No existen resultados.'),
+                          ),
+                        )
+                      else
+                        Expanded(child: _results(context, layout, geometry)),
                     ]),
-                  ),
-                )
-              else if (_rows.isEmpty)
-                Expanded(
-                  child: Center(
-                    child: Text(_controller.text.trim().isEmpty
-                        ? 'Escribe para buscar una factura'
-                        : 'No existen resultados.'),
-                  ),
-                )
-              else
-                Expanded(child: _results(context, layout, geometry)),
-            ]),
+              ),
+            ),
           );
         },
       );

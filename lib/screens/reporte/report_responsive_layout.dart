@@ -187,9 +187,14 @@ class _ReportTableContentFrameState extends State<ReportTableContentFrame> {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) => Scrollbar(
-          controller: _controller,
-          child: SingleChildScrollView(
+        builder: (context, constraints) {
+          // The horizontal scrollbar must represent real overflow.  The old
+          // implementation always wrapped the table in a Scrollbar, so the
+          // bar remained visible even when the table width matched the
+          // viewport.
+          final needsHorizontalScroll =
+              widget.minimumWidth > constraints.maxWidth + .5;
+          final horizontal = SingleChildScrollView(
             key: const ValueKey('report-table-horizontal-scroll'),
             controller: _controller,
             scrollDirection: Axis.horizontal,
@@ -220,7 +225,10 @@ class _ReportTableContentFrameState extends State<ReportTableContentFrame> {
                       ),
                     ),
             ),
-          ),
-        ),
+          );
+          return needsHorizontalScroll
+              ? Scrollbar(controller: _controller, child: horizontal)
+              : horizontal;
+        },
       );
 }

@@ -19,15 +19,27 @@ class PaymentCalendarController extends ChangeNotifier {
   String? error;
   List<PaymentCalendarEntry> entries = const [];
   final Map<String, List<PaymentCalendarEntry>> _cache = {};
+  Future<void>? _activeLoad;
+  String? _loadedKey;
 
   Map<DateTime, List<PaymentCalendarEntry>> get grouped =>
       entriesByDay(entries);
   String get _key => '${visibleMonth.year}-${visibleMonth.month}';
+  String? get loadedMonthKey => _loadedKey;
 
-  Future<void> load({bool refresh = false}) async {
-    if (loading) return;
+  Future<void> load({bool refresh = false}) {
+    if (loading) return _activeLoad ?? Future<void>.value();
+    final operation = _load(refresh: refresh);
+    _activeLoad = operation;
+    return operation.whenComplete(() {
+      if (identical(_activeLoad, operation)) _activeLoad = null;
+    });
+  }
+
+  Future<void> _load({required bool refresh}) async {
     if (!refresh && _cache.containsKey(_key)) {
       entries = _cache[_key]!;
+      _loadedKey = _key;
       error = null;
       notifyListeners();
       return;
@@ -36,8 +48,13 @@ class PaymentCalendarController extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      entries = await repository.listMonth(visibleMonth);
-      _cache[_key] = entries;
+      final requestedKey = _key;
+      final loaded = await repository.listMonth(visibleMonth);
+      _cache[requestedKey] = loaded;
+      if (requestedKey == _key) {
+        entries = loaded;
+        _loadedKey = requestedKey;
+      }
     } catch (_) {
       error = 'No fue posible cargar el calendario. Inténtalo nuevamente.';
     } finally {

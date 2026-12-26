@@ -98,6 +98,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   final ScrollController _calendarScrollController = ScrollController();
+  final ScrollController _detailScrollController = ScrollController();
   final LayerLink _searchLayerLink = LayerLink();
   final GlobalKey _searchFieldKey = GlobalKey();
   final GlobalKey _detailKey = GlobalKey();
@@ -144,6 +145,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     _searchController.dispose();
     _searchFocus.dispose();
     _calendarScrollController.dispose();
+    _detailScrollController.dispose();
     _searchDebounce?.cancel();
     _removeSearchOverlay();
     _searchFocus.removeListener(_searchFocusChanged);
@@ -899,12 +901,18 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     _removeSearchOverlay();
     _activeSearch = null;
     _activeSearchQuery = '';
-    _searchGeneration++;
+    final navigationGeneration = ++_searchGeneration;
     if (mounted) setState(() {});
     controller.visibleMonth =
         DateTime(hit.entry.reminderDate.year, hit.entry.reminderDate.month);
     await controller.load(refresh: true);
-    if (!mounted) return;
+    if (!mounted || navigationGeneration != _searchGeneration) return;
+    final monthKey =
+        '${controller.visibleMonth.year}-${controller.visibleMonth.month}';
+    if (controller.loadedMonthKey != monthKey) {
+      await controller.load(refresh: true);
+      if (!mounted || navigationGeneration != _searchGeneration) return;
+    }
     controller.select(hit.entry.reminderDate);
     setState(() => _highlightedHit = hit);
     await _revealInvoiceCard(hit.entry.facturaId);
@@ -1059,6 +1067,62 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
         controller.grouped[dateOnly(day)] ?? const <PaymentCalendarEntry>[];
     final pending = entries.where((e) => e.balance > .005).toList();
     final total = pending.fold<double>(0, (sum, e) => sum + e.balance);
+    if (!mobile) {
+      return Card(
+        key: _detailKey,
+        clipBehavior: Clip.antiAlias,
+        margin: EdgeInsets.zero,
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_longDate(day),
+                  style: const TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(pending.isEmpty
+                  ? 'Sin cobros pendientes'
+                  : '${pending.length} ${pending.length == 1 ? 'factura pendiente' : 'facturas pendientes'} · \$${total.toStringAsFixed(2)}'),
+            ]),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: Scrollbar(
+              controller: _detailScrollController,
+              thumbVisibility: true,
+              child: ListView.separated(
+                controller: _detailScrollController,
+                primary: false,
+                padding: const EdgeInsets.all(12),
+                itemCount: entries.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (_, index) => PendingInvoiceCard(
+                  key: _cardKey(entries[index].facturaId),
+                  entry: entries[index],
+                  highlighted: _highlightedHit?.entry.facturaId ==
+                      entries[index].facturaId,
+                  onEdit: () => _edit(entries[index]),
+                  onHistory: () => _history(entries[index], day),
+                  onOpenDetail: () => _openInvoiceDetail(entries[index]),
+                  onPayment: () => _payment(entries[index]),
+                  onPaid: () => _paid(entries[index]),
+                ),
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+            child: FilledButton(
+              onPressed: _canSchedule(day) ? () => _addInvoiceToDay(day) : null,
+              child: const Text('+ AÃ±adir factura'),
+            ),
+          ),
+        ]),
+      );
+    }
     return Card(
       key: _detailKey,
       clipBehavior: Clip.antiAlias,

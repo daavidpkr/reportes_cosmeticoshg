@@ -138,34 +138,21 @@ class PendingInvoiceCard extends StatelessWidget {
               buttons.add(_action('Ver historial del cliente', 'Historial',
                   Icons.history, onHistory));
               if (wide) {
-                final primary = buttons.whereType<FilledButton>().toList();
-                final secondary =
-                    buttons.where((button) => button is! FilledButton).toList();
-                return Column(
+                return Row(
                     key: const ValueKey('invoice-actions-row'),
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (primary.isNotEmpty) primary.first,
-                      if (primary.isNotEmpty && secondary.isNotEmpty)
-                        const SizedBox(height: 6),
-                      if (secondary.isNotEmpty)
-                        Row(children: [
-                          for (var i = 0; i < secondary.length; i++) ...[
-                            Expanded(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: secondary[i],
-                              ),
-                            ),
-                            if (i < secondary.length - 1)
-                              const SizedBox(width: 6),
-                          ],
-                        ]),
+                      for (var i = 0; i < buttons.length; i++) ...[
+                        Expanded(child: buttons[i]),
+                        if (i < buttons.length - 1) const SizedBox(width: 5),
+                      ],
                     ]);
               }
-              final primary = buttons.whereType<FilledButton>().toList();
-              final secondary =
-                  buttons.where((button) => button is! FilledButton).toList();
+              final primary = entry.balance > .005 && buttons.length >= 3
+                  ? <Widget>[buttons[2]]
+                  : const <Widget>[];
+              final secondary = entry.balance > .005
+                  ? <Widget>[buttons[0], buttons[1], buttons[3]]
+                  : <Widget>[buttons[0]];
               return Column(
                 key: const ValueKey('invoice-actions-grid'),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -209,18 +196,31 @@ class PendingInvoiceCard extends StatelessWidget {
   Widget _action(
       String tooltip, String label, IconData icon, VoidCallback? callback,
       {bool filled = false}) {
-    final child = filled
+    final compactStyle = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
+      fixedSize: const WidgetStatePropertyAll(Size.fromHeight(30)),
+      padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 7, vertical: 0)),
+      visualDensity: VisualDensity.standard,
+      textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+      shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(999))),
+    );
+    final compactChild = filled
         ? FilledButton.icon(
             onPressed: callback,
-            icon: Icon(icon, size: 18),
-            label: Text(label, maxLines: 1))
+            style: compactStyle,
+            icon: Icon(icon, size: 14),
+            label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis))
         : OutlinedButton.icon(
             onPressed: callback,
-            icon: Icon(icon, size: 18),
-            label: Text(label, maxLines: 1));
+            style: compactStyle,
+            icon: Icon(icon, size: 14),
+            label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis));
     return Semantics(
         label: tooltip,
         button: true,
-        child: Tooltip(message: tooltip, child: child));
+        child: Tooltip(message: tooltip, child: compactChild));
   }
 }

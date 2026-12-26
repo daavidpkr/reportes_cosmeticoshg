@@ -2027,23 +2027,50 @@ class _ReporteScreenState extends State<ReporteScreen>
   Widget _encabezado(String titulo, String columna) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(titulo),
+          AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            style: TextStyle(
+              color: _filtersController.sortColumn == columna
+                  ? const Color(0xFFF5EFF4)
+                  : context.hg.mutedText,
+              fontWeight: _filtersController.sortColumn == columna
+                  ? FontWeight.w700
+                  : FontWeight.w600,
+            ),
+            child: Text(titulo),
+          ),
           PopupMenuButton<String>(
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
             tooltip: 'Ordenar o filtrar $titulo',
-            icon: Container(
+            icon: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
               width: 26,
               height: 26,
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.secondaryContainer,
+                color: _filtersController.sortColumn == columna
+                    ? const Color(0xFF7A1F3D)
+                    : Theme.of(context).colorScheme.secondaryContainer,
+                border: Border.all(
+                  color: _filtersController.sortColumn == columna
+                      ? const Color(0xFFC9A8D4)
+                      : Colors.transparent,
+                ),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
-                _filtrosColumnas.containsKey(columna)
-                    ? Icons.filter_alt
-                    : Icons.unfold_more,
-                color: context.hg.plum,
+                _filtersController.sortColumn == columna
+                    ? (_filtersController.sortAscending
+                        ? Icons.arrow_upward
+                        : Icons.arrow_downward)
+                    : _filtrosColumnas.containsKey(columna)
+                        ? Icons.filter_alt
+                        : Icons.unfold_more,
+                color: _filtersController.sortColumn == columna
+                    ? Colors.white
+                    : context.hg.plum,
                 size: 18,
               ),
             ),
