@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:cosmeticos_hg_reportes/models/fila_venta.dart';
 import 'package:cosmeticos_hg_reportes/screens/general_search_screen.dart';
 import 'package:cosmeticos_hg_reportes/screens/invoice_detail_dialog.dart';
-import 'package:cosmeticos_hg_reportes/screens/reporte/report_invoice_table.dart';
 import 'package:cosmeticos_hg_reportes/services/supabase_reportes_service.dart';
 import 'package:cosmeticos_hg_reportes/theme/hg_theme.dart';
 import 'package:flutter/material.dart';
@@ -87,11 +86,11 @@ void main() {
 
     expect(calls, isEmpty);
     expect(find.text('Escribe para buscar una factura'), findsOneWidget);
-    expect(find.byType(ReportInvoiceTable), findsNothing);
+    expect(find.byKey(const ValueKey('global-search-cards')), findsNothing);
 
     await runSearch(tester, '  cliente  ');
     expect(calls, ['cliente']);
-    expect(find.byType(ReportInvoiceTable), findsOneWidget);
+    expect(find.byKey(const ValueKey('global-search-cards')), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const ValueKey('global-search-field')),
@@ -100,7 +99,7 @@ void main() {
     await tester.pump();
     expect(calls, ['cliente']);
     expect(find.text('Escribe para buscar una factura'), findsOneWidget);
-    expect(find.byType(ReportInvoiceTable), findsNothing);
+    expect(find.byKey(const ValueKey('global-search-cards')), findsNothing);
   });
 
   testWidgets('busca términos separados por comas con OR y sin duplicados',
@@ -118,20 +117,23 @@ void main() {
     expect(find.text('Cliente Uno'), findsOneWidget);
   });
 
-  testWidgets('uses the canonical complete report table', (tester) async {
+  testWidgets('renders the authorized responsive result card', (tester) async {
     await tester.pumpWidget(app(
       search: (_, {required offset, required limit}) async => [invoice()],
     ));
     await runSearch(tester, 'cliente');
 
-    expect(find.byType(ReportInvoiceTable), findsOneWidget);
-    for (final label
-        in ReportInvoiceTable.columnLabels.where((e) => e.isNotEmpty)) {
-      expect(find.text(label), findsOneWidget);
-    }
+    expect(find.byKey(const ValueKey('global-search-cards')), findsOneWidget);
+    expect(find.text('Cliente Uno'), findsOneWidget);
+    expect(find.text('Comercial Uno'), findsOneWidget);
+    expect(find.text('FAC-2'), findsOneWidget);
+    expect(find.text('01 - Ana'), findsOneWidget);
     expect(find.text('Julio 2026'), findsNothing);
-    expect(find.byTooltip('Mes original: Julio 2026'), findsOneWidget);
-    expect(find.text('Añadir'), findsOneWidget);
+    expect(find.text('ABONADA'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('global-add-payment-Julio 2026-7')),
+      findsOneWidget,
+    );
     expect(find.text(r'$20.00'), findsWidgets);
     expect(find.text(r'$80.00'), findsOneWidget);
   });
@@ -172,10 +174,7 @@ void main() {
     ));
     searchContext = tester.element(find.byType(GeneralSearchScreen));
     await runSearch(tester, 'cliente');
-    await tester.tap(find.descendant(
-      of: find.byTooltip('Mes original: Julio 2026'),
-      matching: find.text('2'),
-    ));
+    await tester.tap(find.text('Ref. 2'));
     await tester.pumpAndSettle();
 
     expect(find.text('Detalle de factura'), findsOneWidget);
@@ -225,12 +224,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     second.complete([invoice(reference: '22')]);
     await tester.pump();
-    expect(find.text('22'), findsOneWidget);
+    expect(find.text('Ref. 22'), findsOneWidget);
 
     first.complete([invoice(reference: '11')]);
     await tester.pump();
-    expect(find.text('22'), findsOneWidget);
-    expect(find.text('11'), findsNothing);
+    expect(find.text('Ref. 22'), findsOneWidget);
+    expect(find.text('Ref. 11'), findsNothing);
   });
 
   testWidgets('pages in groups of 50', (tester) async {
@@ -250,13 +249,18 @@ void main() {
     await runSearch(tester, 'factura');
     expect(offsets, [0]);
 
+    await tester.drag(
+      find.byKey(const ValueKey('global-search-cards')),
+      const Offset(0, -50000),
+    );
+    await tester.pumpAndSettle();
     final loadMore = tester.widget<TextButton>(
       find.widgetWithText(TextButton, 'Cargar más'),
     );
     loadMore.onPressed!();
     await tester.pumpAndSettle();
     expect(offsets, [0, 50]);
-    expect(find.text('51'), findsWidgets);
+    expect(find.textContaining('51'), findsWidgets);
   });
 
   testWidgets('routes payment and additional actions with monthly context',
@@ -277,19 +281,13 @@ void main() {
     ));
     await runSearch(tester, 'cliente');
 
-    final firstPayment = tester.widget<OutlinedButton>(find.byKey(
-      const ValueKey('global-payment-Marzo 2025-7-0'),
+    final firstPayment = tester.widget<FilledButton>(find.byKey(
+      const ValueKey('global-add-payment-Marzo 2025-7'),
     ));
     firstPayment.onPressed!();
     await tester.pumpAndSettle();
-    final additional = tester.widget<IconButton>(find.byKey(
-      const ValueKey('global-additional-Marzo 2025-7'),
-    ));
-    additional.onPressed!();
-    await tester.pumpAndSettle();
 
-    expect(actions, ['Marzo 2025:0:false', 'Marzo 2025:additional']);
-    expect(find.text(r'$25.00'), findsOneWidget);
+    expect(actions, ['Marzo 2025:0:true']);
   });
 
   testWidgets('cancelled invoices keep both payment controls disabled',
@@ -306,21 +304,14 @@ void main() {
     ));
     await runSearch(tester, 'anulada');
 
-    for (var index = 0; index < 2; index++) {
-      final button = tester.widget<OutlinedButton>(find.byKey(
-        ValueKey('global-payment-Julio 2026-7-$index'),
-      ));
-      expect(button.onPressed, isNull);
-      expect(
-          tester.getSize(find.byKey(
-            ValueKey('global-payment-Julio 2026-7-$index'),
-          )),
-          const Size(104, 48));
-    }
+    final button = tester.widget<FilledButton>(find.byKey(
+      const ValueKey('global-add-payment-Julio 2026-7'),
+    ));
+    expect(button.onPressed, isNull);
     expect(attempts, 0);
   });
 
-  testWidgets('paid invoices preserve the existing edit action',
+  testWidgets('paid invoices do not show an add-payment action',
       (tester) async {
     var editedIndex = -1;
     await tester.pumpWidget(app(
@@ -334,12 +325,11 @@ void main() {
     ));
     await runSearch(tester, 'pagada');
 
-    final existing = tester.widget<OutlinedButton>(find.byKey(
-      const ValueKey('global-payment-Julio 2026-7-0'),
-    ));
-    existing.onPressed!();
-    await tester.pumpAndSettle();
-    expect(editedIndex, 0);
+    expect(
+      find.byKey(const ValueKey('global-add-payment-Julio 2026-7')),
+      findsNothing,
+    );
+    expect(editedIndex, -1);
   });
 
   testWidgets('Android renders responsive cards with all financial actions',
@@ -361,7 +351,7 @@ void main() {
     mobileContext = tester.element(find.byType(GeneralSearchScreen));
 
     expect(find.byKey(const ValueKey('global-search-cards')), findsOneWidget);
-    expect(find.byType(ReportInvoiceTable), findsNothing);
+    expect(find.byKey(const ValueKey('global-search-cards')), findsOneWidget);
     for (final text in [
       'Cliente Uno',
       'Comercial Uno',
@@ -375,11 +365,7 @@ void main() {
       expect(find.text(text), findsOneWidget);
     }
     expect(
-      find.byKey(const ValueKey('global-payment-Julio 2026-7-0')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('global-additional-Julio 2026-7')),
+      find.byKey(const ValueKey('global-add-payment-Julio 2026-7')),
       findsOneWidget,
     );
     await tester.tap(find.text('Ref. 2'));

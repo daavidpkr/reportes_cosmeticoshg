@@ -356,7 +356,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
             });
           return RefreshIndicator(
             onRefresh: _reload,
-            child: ListView(
+            child: ListView.builder(
               padding: EdgeInsets.fromLTRB(
                   ((MediaQuery.sizeOf(context).width - 1240) / 2)
                       .clamp(16.0, double.infinity),
@@ -365,104 +365,115 @@ class _ClientesScreenState extends State<ClientesScreen> {
                       .clamp(16.0, double.infinity),
                   24),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              children: [
-                LayoutBuilder(builder: (context, box) {
-                  final actions = Wrap(spacing: 8, runSpacing: 8, children: [
-                    _HeaderAction(
-                        key: const ValueKey('review-bulk-schedules'),
-                        icon: Icons.calendar_month_outlined,
-                        label: 'Revisar programaciones',
-                        onTap: _bulkBusy ? null : _reviewSchedules),
-                    _HeaderAction(
-                        key: const ValueKey('download-customers'),
-                        icon: Icons.download_outlined,
-                        label: 'Descargar clientes',
-                        onTap: _exporting ? null : _downloadCustomers),
-                  ]);
-                  const title = Text('Clientes',
-                      style:
-                          TextStyle(fontSize: 21, fontWeight: FontWeight.w700));
-                  if (box.maxWidth < 1000) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [title, const SizedBox(height: 8), actions],
-                    );
+              itemCount: filtered.isEmpty ? 2 : filtered.length + 1,
+              itemBuilder: (context, index) {
+                if (index > 0) {
+                  if (filtered.isEmpty) {
+                    return _CustomersEmptyState(
+                        filtered: values.isNotEmpty, onClear: _clearFilters);
                   }
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [title, actions],
-                  );
-                }),
-                const SizedBox(height: 12),
-                _ReferenceCustomerKpis(customers: values),
-                const SizedBox(height: 10),
-                TextField(
-                    key: const ValueKey('customer-search'),
-                    controller: _searchController,
-                    onChanged: (value) => setState(() => _query = value),
-                    decoration: InputDecoration(
-                        hintText: 'Buscar cliente o nombre comercial',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: _query.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Limpiar búsqueda',
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() => _query = '');
-                                },
-                                icon: const Icon(Icons.close)))),
-                const SizedBox(height: 8),
-                Row(children: [
-                  Expanded(
-                      child: _ReferenceDropdown<Object?>(
-                          value: _selectedTerm,
-                          items: [null, ...terms],
-                          text: (v) => v == null
-                              ? 'Todos los plazos'
-                              : v == pendingTerm
-                                  ? 'Pendiente'
-                                  : '$v días',
-                          onChanged: (v) => setState(() => _selectedTerm = v))),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      child: _ReferenceDropdown<String>(
-                          value: _sort,
-                          items: const ['recent', 'name', 'debt'],
-                          text: (v) => {
-                                'recent': 'Más recientes',
-                                'name': 'Nombre A-Z',
-                                'debt': 'Mayor deuda'
-                              }[v]!,
-                          onChanged: (v) =>
-                              setState(() => _sort = v ?? _sort))),
-                ]),
-                const SizedBox(height: 8),
-                SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(children: [
-                      for (final item in const [
-                        ('todos', 'Todos'),
-                        ('atrasado', 'Atrasados'),
-                        ('cobrar', 'Por cobrar'),
-                        ('dia', 'Al día')
-                      ])
-                        Padding(
-                            padding: const EdgeInsets.only(right: 7),
-                            child: ChoiceChip(
-                                label: Text(item.$2),
-                                selected: _status == item.$1,
-                                onSelected: (_) =>
-                                    setState(() => _status = item.$1))),
-                    ])),
-                const SizedBox(height: 8),
-                if (filtered.isEmpty)
-                  _CustomersEmptyState(
-                      filtered: values.isNotEmpty, onClear: _clearFilters)
-                else
-                  ...filtered.map((customer) => _ReferenceCustomerCard(
-                      customer: customer, onOpen: () => _openDetail(customer))),
-              ],
+                  final customer = filtered[index - 1];
+                  return _ReferenceCustomerCard(
+                      customer: customer, onOpen: () => _openDetail(customer));
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LayoutBuilder(builder: (context, box) {
+                      final actions =
+                          Wrap(spacing: 8, runSpacing: 8, children: [
+                        _HeaderAction(
+                            key: const ValueKey('review-bulk-schedules'),
+                            icon: Icons.calendar_month_outlined,
+                            label: 'Revisar programaciones',
+                            onTap: _bulkBusy ? null : _reviewSchedules),
+                        _HeaderAction(
+                            key: const ValueKey('download-customers'),
+                            icon: Icons.download_outlined,
+                            label: 'Descargar clientes',
+                            onTap: _exporting ? null : _downloadCustomers),
+                      ]);
+                      const title = Text('Clientes',
+                          style: TextStyle(
+                              fontSize: 21, fontWeight: FontWeight.w700));
+                      if (box.maxWidth < 1000) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [title, const SizedBox(height: 8), actions],
+                        );
+                      }
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [title, actions],
+                      );
+                    }),
+                    const SizedBox(height: 12),
+                    _ReferenceCustomerKpis(customers: values),
+                    const SizedBox(height: 10),
+                    TextField(
+                        key: const ValueKey('customer-search'),
+                        controller: _searchController,
+                        onChanged: (value) => setState(() => _query = value),
+                        decoration: InputDecoration(
+                            hintText: 'Buscar cliente o nombre comercial',
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon: _query.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Limpiar búsqueda',
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() => _query = '');
+                                    },
+                                    icon: const Icon(Icons.close)))),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(
+                          child: _ReferenceDropdown<Object?>(
+                              value: _selectedTerm,
+                              items: [null, ...terms],
+                              text: (v) => v == null
+                                  ? 'Todos los plazos'
+                                  : v == pendingTerm
+                                      ? 'Pendiente'
+                                      : '$v días',
+                              onChanged: (v) =>
+                                  setState(() => _selectedTerm = v))),
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: _ReferenceDropdown<String>(
+                              value: _sort,
+                              items: const ['recent', 'name', 'debt'],
+                              text: (v) => {
+                                    'recent': 'Más recientes',
+                                    'name': 'Nombre A-Z',
+                                    'debt': 'Mayor deuda'
+                                  }[v]!,
+                              onChanged: (v) =>
+                                  setState(() => _sort = v ?? _sort))),
+                    ]),
+                    const SizedBox(height: 8),
+                    SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(children: [
+                          for (final item in const [
+                            ('todos', 'Todos'),
+                            ('atrasado', 'Atrasados'),
+                            ('cobrar', 'Por cobrar'),
+                            ('dia', 'Al día')
+                          ])
+                            Padding(
+                                padding: const EdgeInsets.only(right: 7),
+                                child: ChoiceChip(
+                                    label: Text(item.$2),
+                                    selected: _status == item.$1,
+                                    onSelected: (_) =>
+                                        setState(() => _status = item.$1))),
+                        ])),
+                    const SizedBox(height: 8),
+                  ],
+                );
+              },
             ),
           );
         },

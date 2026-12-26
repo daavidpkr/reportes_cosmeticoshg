@@ -367,6 +367,16 @@ class ReportEditableInvoiceRow {
         ),
       );
 
+  /// Defers construction of all editable cells until the row enters the
+  /// viewport. The custom desktop layout already uses a lazy ListView, so
+  /// eagerly creating the DataRow here defeated that virtualization.
+  ReportInvoiceRow lazyRow(BuildContext context) => ReportInvoiceRow.lazy(
+        status: data.status,
+        dataBuilder: (context) => row(context).buildData(context),
+        customRowBuilder:
+            data.geometry.availableWidth >= 800 ? _customRow : null,
+      );
+
   Color _rowBackground() => switch (data.status) {
         ReportInvoiceRowStatus.paid => const Color(0xFF2F3F34),
         ReportInvoiceRowStatus.partialPayment => const Color(0xFF433722),
@@ -467,8 +477,7 @@ class ReportEditableInvoiceRow {
                   fontSize: 14.5, fontWeight: FontWeight.w700))),
     ];
     return Container(
-      key: ValueKey(
-          'desktop-row-${data.number}-${data.invoiceNumber}-${data.reference}'),
+      key: ValueKey('desktop-row-${data.number}'),
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(

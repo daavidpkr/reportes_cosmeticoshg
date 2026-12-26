@@ -320,6 +320,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   bool _mostrarResumen = true;
   int _versionCobrosMensuales = 0;
   final Set<String> _receiptPromptOperations = <String>{};
+  List<MapEntry<int, FilaVenta>>? _visibleRowsForBuild;
   ReportAggregates get _historicalAggregates => _syncController.aggregates;
   bool get _actualizando => _syncController.refreshing;
 
@@ -1984,7 +1985,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   }
 
   List<MapEntry<int, FilaVenta>> get _filasVisibles {
-    return _filterEngine.filter(
+    return _visibleRowsForBuild ??= _filterEngine.filter(
       rows: _filas,
       criteria: _filtersController.criteria,
     );
@@ -2246,6 +2247,10 @@ class _ReporteScreenState extends State<ReporteScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Several sections consume the same filtered rows during one build. Keep
+    // one immutable result for that frame; the next build gets a fresh result
+    // after data or criteria have changed.
+    _visibleRowsForBuild = null;
     if (_esReleaseMovil) return _vistaMovil();
 
     return Scaffold(

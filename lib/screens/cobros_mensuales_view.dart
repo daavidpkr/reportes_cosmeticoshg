@@ -121,11 +121,15 @@ class _MonthlyDesktopView extends StatefulWidget {
 
 class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
   String? _selectedId;
+  List<VentaMensual>? _sortedMonths;
 
-  List<VentaMensual> get _months {
-    final result = [...widget.resumen.meses]
-      ..sort((a, b) => a.id.compareTo(b.id));
-    return result;
+  List<VentaMensual> get _months => _sortedMonths ??= [...widget.resumen.meses]
+    ..sort((a, b) => a.id.compareTo(b.id));
+
+  @override
+  void didUpdateWidget(covariant _MonthlyDesktopView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.resumen, widget.resumen)) _sortedMonths = null;
   }
 
   VentaMensual? get _selected {
@@ -507,14 +511,24 @@ class _MonthlyMobileView extends StatefulWidget {
 
 class _MonthlyMobileViewState extends State<_MonthlyMobileView> {
   int _selected = 0;
+  List<VentaMensual>? _sortedMonths;
+
+  List<VentaMensual> get _months =>
+      _sortedMonths ??= [...widget.resumen.meses]..sort((a, b) {
+          final left = a.anio * 100 + a.mes;
+          final right = b.anio * 100 + b.mes;
+          return left.compareTo(right);
+        });
+
+  @override
+  void didUpdateWidget(covariant _MonthlyMobileView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.resumen, widget.resumen)) _sortedMonths = null;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final months = [...widget.resumen.meses]..sort((a, b) {
-        final left = a.anio * 100 + a.mes;
-        final right = b.anio * 100 + b.mes;
-        return left.compareTo(right);
-      });
+    final months = _months;
     if (_selected >= months.length) {
       _selected = months.isEmpty ? 0 : months.length - 1;
     }

@@ -65,11 +65,23 @@ class ReportInvoiceRow {
     required this.data,
     required this.status,
     this.customRowBuilder,
-  });
+  }) : dataBuilder = null;
 
+  const ReportInvoiceRow.lazy({
+    required this.status,
+    required this.dataBuilder,
+    this.customRowBuilder,
+  }) : data = const DataRow(cells: <DataCell>[]);
+
+  // Kept non-null for compatibility with read-only consumers and tests. Lazy
+  // rows use this only as a placeholder; buildData creates the real row when
+  // a DataTable actually needs it.
   final DataRow data;
+  final DataRow Function(BuildContext context)? dataBuilder;
   final ReportInvoiceRowStatus status;
   final Widget Function(BuildContext context)? customRowBuilder;
+
+  DataRow buildData(BuildContext context) => dataBuilder?.call(context) ?? data;
 }
 
 typedef ReportInvoiceHeaderBuilder = Widget Function(
@@ -234,7 +246,7 @@ class ReportInvoiceTable extends StatelessWidget {
       SizedBox(width: width, child: headerBuilder(label, filterKey));
 
   DataRow _styledRow(BuildContext context, ReportInvoiceRow item) {
-    final row = item.data;
+    final row = item.buildData(context);
     final background = reportInvoiceRowBackground(context, item.status);
     return DataRow(
       key: row.key,

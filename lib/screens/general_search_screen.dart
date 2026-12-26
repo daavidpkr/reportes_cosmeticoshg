@@ -128,14 +128,17 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
         if (replace) _rows.clear();
         _rows.addAll(page);
         _hasMore = pages.any((items) => items.length == pageSize);
+        _loading = false;
       });
     } catch (_) {
       if (!mounted || generation != _generation) return;
-      setState(() => _error = 'No se pudo buscar facturas.');
+      setState(() {
+        _error = 'No se pudo buscar facturas.';
+        _loading = false;
+      });
     } finally {
-      if (mounted && generation == _generation) {
-        setState(() => _loading = false);
-      }
+      // Successful requests clear loading together with the result update,
+      // avoiding a second full-screen rebuild.
     }
   }
 

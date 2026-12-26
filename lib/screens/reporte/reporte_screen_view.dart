@@ -65,7 +65,7 @@ extension _ReporteScreenView on _ReporteScreenState {
         },
         onPaymentPressed: (paymentIndex) => _editarAbono(fila, paymentIndex),
         onAdditionalPayments: () => _gestionarAbonosAdicionales(fila),
-      ).row(context);
+      ).lazyRow(context);
 
   ButtonStyle get _estiloAccionMovil => FilledButton.styleFrom(
         foregroundColor: context.hg.plum,

@@ -18,12 +18,12 @@ class PaymentCalendarController extends ChangeNotifier {
   bool loading = false;
   String? error;
   List<PaymentCalendarEntry> entries = const [];
+  Map<DateTime, List<PaymentCalendarEntry>> _grouped = const {};
   final Map<String, List<PaymentCalendarEntry>> _cache = {};
   Future<void>? _activeLoad;
   String? _loadedKey;
 
-  Map<DateTime, List<PaymentCalendarEntry>> get grouped =>
-      entriesByDay(entries);
+  Map<DateTime, List<PaymentCalendarEntry>> get grouped => _grouped;
   String get _key => '${visibleMonth.year}-${visibleMonth.month}';
   String? get loadedMonthKey => _loadedKey;
 
@@ -38,7 +38,7 @@ class PaymentCalendarController extends ChangeNotifier {
 
   Future<void> _load({required bool refresh}) async {
     if (!refresh && _cache.containsKey(_key)) {
-      entries = _cache[_key]!;
+      _setEntries(_cache[_key]!);
       _loadedKey = _key;
       error = null;
       notifyListeners();
@@ -52,7 +52,7 @@ class PaymentCalendarController extends ChangeNotifier {
       final loaded = await repository.listMonth(visibleMonth);
       _cache[requestedKey] = loaded;
       if (requestedKey == _key) {
-        entries = loaded;
+        _setEntries(loaded);
         _loadedKey = requestedKey;
       }
     } catch (_) {
@@ -87,12 +87,13 @@ class PaymentCalendarController extends ChangeNotifier {
       final saved = await repository.updateReminder(
           entry: entry, reminderDate: date, comment: comment);
       _cache.clear();
-      entries =
+      final updated =
           entries.where((item) => item.reminderId != entry.reminderId).toList();
       if (saved.reminderDate.year == visibleMonth.year &&
           saved.reminderDate.month == visibleMonth.month) {
-        entries = [...entries, saved];
+        updated.add(saved);
       }
+      _setEntries(updated);
       _cache[_key] = entries;
       notifyListeners();
       return true;
@@ -153,5 +154,10 @@ class PaymentCalendarController extends ChangeNotifier {
 
   Future<bool> payInFull(PaymentCalendarEntry entry) async {
     return recordPayment(entry, entry.balance, payInFull: true);
+  }
+
+  void _setEntries(List<PaymentCalendarEntry> value) {
+    entries = value;
+    _grouped = entriesByDay(value);
   }
 }
