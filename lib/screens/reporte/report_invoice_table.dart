@@ -204,6 +204,7 @@ class ReportInvoiceTable extends StatelessWidget {
     required this.dataFontSize,
     required this.rows,
     required this.headerBuilder,
+    this.footer,
     super.key,
   });
 
@@ -228,6 +229,7 @@ class ReportInvoiceTable extends StatelessWidget {
   final double dataFontSize;
   final List<ReportInvoiceRow> rows;
   final ReportInvoiceHeaderBuilder headerBuilder;
+  final Widget? footer;
 
   bool get usesCustomRows => rows.any((row) => row.customRowBuilder != null);
 
@@ -319,11 +321,11 @@ class ReportInvoiceTable extends StatelessWidget {
     82, // FACTURA
     250, // CLIENTE
     190, // NOMBRE COMERCIAL
-    70, // FECHA
+    112, // FECHA
     125, // VENDEDOR
     60, // ESMALTE
     85, // VENTA
-    150, // ABONOS
+    110, // ABONOS
     90, // TOT. ABONO
     90, // SALDO
   ];
@@ -394,9 +396,10 @@ class ReportInvoiceTable extends StatelessWidget {
         Expanded(
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            itemCount: rows.length,
+            itemCount: rows.length + (footer == null ? 0 : 1),
             separatorBuilder: (_, __) => const SizedBox(height: 4),
             itemBuilder: (context, index) {
+              if (index == rows.length) return footer!;
               final row = rows[index];
               final custom = row.customRowBuilder;
               return custom == null ? const SizedBox.shrink() : custom(context);

@@ -474,7 +474,7 @@ class ReportEditableInvoiceRow {
               ])),
       _customerLink(data.customer, data.geometry.clientWidth, 'nombre'),
       _commercialName(),
-      Text(data.date),
+      Text(data.date, maxLines: 1, softWrap: false),
       _compactSellerField(),
       _compactNailPolishField(),
       Align(
