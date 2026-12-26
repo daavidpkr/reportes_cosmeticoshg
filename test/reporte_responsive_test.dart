@@ -1,10 +1,50 @@
 import 'package:cosmeticos_hg_reportes/screens/reporte_screen.dart';
+import 'package:cosmeticos_hg_reportes/screens/reporte/report_header.dart';
 import 'package:cosmeticos_hg_reportes/screens/reporte/report_invoice_table.dart';
+import 'package:cosmeticos_hg_reportes/services/reportes_store.dart';
 import 'package:cosmeticos_hg_reportes/theme/hg_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('el encabezado desktop comparte fila cuando hay ancho suficiente',
+      (tester) async {
+    final report = ReporteMensual(anio: 2026, mes: 2);
+
+    Future<void> pumpAt(double width) async {
+      await tester.binding.setSurfaceSize(Size(width, 300));
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topCenter,
+            child: ReportDesktopHeader(
+              layout: ReportResponsiveLayout.forWidth(width),
+              reports: [report],
+              activeReportId: report.id,
+              invoiceCount: 0,
+              showSummary: true,
+              onCreateMonth: () {},
+              onToggleSummary: (_) {},
+              onImportInvoices: () {},
+              onReportChanged: (_) {},
+              onDownloadPdf: () {},
+              onMonthlyReport: () {},
+            ),
+          ),
+        ),
+      ));
+      expect(tester.takeException(), isNull);
+    }
+
+    await pumpAt(1366);
+    expect(find.byKey(const ValueKey('report-desktop-header-row')),
+        findsOneWidget);
+    await pumpAt(1024);
+    expect(
+        find.byKey(const ValueKey('report-desktop-header-row')), findsNothing);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+  });
+
   test('los seis resúmenes conservan textos, orden y tonos semánticos', () {
     expect(reportSummaryLabels, const [
       'Total de ventas histórico',

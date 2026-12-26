@@ -36,6 +36,8 @@ class ReportDesktopHeader extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) {
           final title = Text('Reporte de ventas',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
@@ -108,13 +110,23 @@ class ReportDesktopHeader extends StatelessWidget {
               ),
             ],
           );
-          if (constraints.maxWidth >= 1500) {
+          // The complete desktop header fits in one row from this width on.
+          // Below it, keep the existing stacked fallback so the actions can
+          // wrap without colliding with the title on smaller desktop windows.
+          if (constraints.maxWidth >= 1120) {
             return Row(
+                key: const ValueKey('report-desktop-header-row'),
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(child: title),
                   const SizedBox(width: 12),
-                  controls,
+                  Flexible(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: controls,
+                    ),
+                  ),
                 ]);
           }
           return Column(
