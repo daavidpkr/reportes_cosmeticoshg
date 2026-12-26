@@ -107,7 +107,7 @@ class ReportPaymentButton extends StatelessWidget {
     super.key,
   });
 
-  static const double width = 104;
+  static const double width = 92;
   static const double visualHeight = 40;
   static const double touchHeight = 48;
 
@@ -141,7 +141,7 @@ class ReportPaymentButton extends StatelessWidget {
                 Size(width, visualHeight),
               ),
               padding: const WidgetStatePropertyAll(
-                EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                EdgeInsets.symmetric(horizontal: 9, vertical: 8),
               ),
               side: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.disabled)) {
@@ -209,17 +209,14 @@ class ReportInvoiceTable extends StatelessWidget {
 
   static const columnLabels = <String>[
     'NRO',
-    'REF. (FACT)',
+    'FACTURA',
     'CLIENTE',
     'NOMBRE COMERCIAL',
     'FECHA',
-    'NRO. FACT.',
     'VENDEDOR',
     'ESMALTE',
     'VENTA',
-    'ABONO 1',
-    'ABONO 2',
-    '',
+    'ABONOS',
     'TOT. ABONO',
     'SALDO',
   ];
@@ -302,21 +299,15 @@ class ReportInvoiceTable extends StatelessWidget {
                       columnLabels[3], 'nombre', geometry.businessNameWidth)),
               DataColumn(label: _header(columnLabels[4], 'fecha', 72 * scale)),
               DataColumn(
-                  label: _header(columnLabels[5], 'factura', 76 * scale)),
+                  label: _header(
+                      columnLabels[5], 'vendedor', geometry.sellerWidth)),
+              DataColumn(label: _header(columnLabels[6], null, 58 * scale)),
+              DataColumn(label: _header(columnLabels[7], 'venta', 64 * scale)),
               DataColumn(
                   label: _header(
-                      columnLabels[6], 'vendedor', geometry.sellerWidth)),
-              DataColumn(label: _header(columnLabels[7], null, 58 * scale)),
-              DataColumn(label: _header(columnLabels[8], 'venta', 64 * scale)),
-              DataColumn(
-                  label: _header(
-                      columnLabels[9], null, ReportPaymentButton.width)),
-              DataColumn(
-                  label: _header(
-                      columnLabels[10], null, ReportPaymentButton.width)),
-              const DataColumn(label: SizedBox.shrink()),
-              DataColumn(label: _header(columnLabels[12], null, 78 * scale)),
-              DataColumn(label: _header(columnLabels[13], 'saldo', 68 * scale)),
+                      columnLabels[8], null, ReportPaymentButton.width * 2)),
+              DataColumn(label: _header(columnLabels[9], null, 78 * scale)),
+              DataColumn(label: _header(columnLabels[10], 'saldo', 68 * scale)),
             ],
             rows: rows.map((row) => _styledRow(context, row)).toList(),
           ),
@@ -324,23 +315,25 @@ class ReportInvoiceTable extends StatelessWidget {
 
   /// Proporciones compartidas por el encabezado y las filas de escritorio.
   static const customColumnFlex = <int>[
-    35,
-    90,
-    200,
-    75,
-    120,
-    60,
-    75,
-    180,
-    85,
-    80
+    38, // NRO
+    82, // FACTURA
+    250, // CLIENTE
+    190, // NOMBRE COMERCIAL
+    70, // FECHA
+    125, // VENDEDOR
+    60, // ESMALTE
+    85, // VENTA
+    150, // ABONOS
+    90, // TOT. ABONO
+    90, // SALDO
   ];
 
   Widget _buildCustom(BuildContext context) {
     const labels = [
       'Nro.',
       'Factura',
-      'Cliente / Nombre comercial',
+      'Cliente',
+      'Nombre comercial',
       'Fecha',
       'Vendedor',
       'Esmalte',
@@ -379,6 +372,7 @@ class ReportInvoiceTable extends StatelessWidget {
                 'nro',
                 'referencia',
                 'cliente',
+                'nombre',
                 'fecha',
                 null,
                 null,
@@ -389,7 +383,7 @@ class ReportInvoiceTable extends StatelessWidget {
               ][index],
             ),
             index,
-            right: index == 6 || index >= 8,
+            right: index == 7 || index >= 9,
           ),
       ]),
     );

@@ -114,7 +114,7 @@ void main() {
     final empty = buttons.elementAt(0).style!;
     final registered = buttons.elementAt(1).style!;
     final disabled = buttons.elementAt(2).style!;
-    expect(empty.minimumSize!.resolve({}), const Size(104, 40));
+    expect(empty.minimumSize!.resolve({}), const Size(92, 40));
     expect(registered.side!.resolve({})!.width,
         greaterThan(empty.side!.resolve({})!.width));
     expect(disabled.side!.resolve({WidgetState.disabled}), isNotNull);

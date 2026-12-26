@@ -299,7 +299,7 @@ void main() {
                   dataFontSize: layout.tableFontSize,
                   headerBuilder: (label, _) => Text(
                     label,
-                    key: label == 'REF. (FACT)'
+                    key: label == 'FACTURA'
                         ? const ValueKey('reference-heading')
                         : null,
                   ),

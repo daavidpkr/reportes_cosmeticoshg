@@ -337,21 +337,14 @@ class ReportEditableInvoiceRow {
               data.geometry.clientWidth,
               'nombre',
             )),
-            DataCell(_customerLink(
-              data.businessName,
-              data.geometry.businessNameWidth,
-              'nombre comercial',
-            )),
+            DataCell(_commercialName()),
             DataCell(Text(data.date)),
-            DataCell(Text(data.invoiceNumber)),
             DataCell(_sellerField()),
             DataCell(_nailPolishField()),
             DataCell(Text(data.cancelled
                 ? 'ANULADA'
                 : '\$${data.sale.toStringAsFixed(2)}')),
-            DataCell(_paymentButton(0)),
-            DataCell(_paymentButton(1)),
-            DataCell(_additionalPayments()),
+            DataCell(_paymentsDataTable()),
             DataCell(Text(data.cancelled
                 ? 'ANULADA'
                 : '\$${data.totalPayments.toStringAsFixed(2)}')),
@@ -421,6 +414,43 @@ class ReportEditableInvoiceRow {
     );
   }
 
+  Widget _commercialName() {
+    final value = data.businessName.trim();
+    final display =
+        value.isEmpty || value.toLowerCase() == 'sin nombre comercial'
+            ? '—'
+            : value;
+    return Tooltip(
+      message: value.isEmpty ? 'Nombre comercial no registrado' : value,
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          display,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style:
+              value.isEmpty ? const TextStyle(color: Color(0xFF9D909D)) : null,
+        ),
+      ),
+    );
+  }
+
+  Widget _paymentsDataTable() => Align(
+        alignment: Alignment.centerLeft,
+        child: Wrap(
+          spacing: 4,
+          runSpacing: 3,
+          children: [
+            for (var i = 0; i < data.payments.length && i < 2; i++)
+              if (_hasPayment(i)) _paymentButton(i),
+            if (data.payments.length > 2)
+              _additionalPayments()
+            else if (data.balance > 0 && !data.cancelled)
+              _additionalPayments(),
+          ],
+        ),
+      );
+
   Widget _customRow(BuildContext context) {
     final values = <Widget>[
       Center(
@@ -442,17 +472,8 @@ class ReportEditableInvoiceRow {
                     style:
                         const TextStyle(color: Color(0xFFCDC2CC), fontSize: 11))
               ])),
-      InkWell(
-        onTap: data.customerId?.trim().isNotEmpty == true
-            ? onOpenCustomerProfile
-            : null,
-        child: Text(
-          '${data.customer}\n${data.businessName.isEmpty ? 'Sin nombre comercial' : data.businessName}',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(height: 1.05),
-        ),
-      ),
+      _customerLink(data.customer, data.geometry.clientWidth, 'nombre'),
+      _commercialName(),
       Text(data.date),
       _compactSellerField(),
       _compactNailPolishField(),

@@ -49,8 +49,8 @@ void main() {
                 onAdditionalPayments: () {},
               );
               return DataTable(
-                columns: List.generate(
-                    14, (index) => DataColumn(label: Text('$index'))),
+                columns: List.generate(ReportInvoiceTable.columnLabels.length,
+                    (index) => DataColumn(label: Text('$index'))),
                 rows: [widget.row(context).data],
               );
             },
@@ -62,13 +62,12 @@ void main() {
     expect(find.text('—'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
     expect(find.byType(TextFormField), findsNothing);
-    expect(find.byType(OutlinedButton), findsNWidgets(2));
+    expect(find.byType(OutlinedButton), findsNothing);
     for (final button
         in tester.widgetList<OutlinedButton>(find.byType(OutlinedButton))) {
       expect(button.onPressed, isNull);
     }
-    expect(
-        tester.widget<IconButton>(find.byType(IconButton)).onPressed, isNull);
+    expect(find.byType(IconButton), findsNothing);
   });
 
   test('cancelled conserva borde fluorescente en claro y oscuro', () {

@@ -12,7 +12,7 @@ void main() {
       1000,
       (index) => ReportInvoiceRow.lazy(
         status: ReportInvoiceRowStatus.normal,
-        dataBuilder: (_) => DataRow(cells: const <DataCell>[]),
+        dataBuilder: (_) => const DataRow(cells: <DataCell>[]),
         customRowBuilder: (_) {
           builtRows++;
           return SizedBox(
