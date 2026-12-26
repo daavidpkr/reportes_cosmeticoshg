@@ -126,7 +126,7 @@ class ReportDesktopHeader extends StatelessWidget {
           // The complete desktop header fits in one row from this width on.
           // Below it, keep the existing stacked fallback so the actions can
           // wrap without colliding with the title on smaller desktop windows.
-          if (constraints.maxWidth >= 1700) {
+          if (constraints.maxWidth >= 1100) {
             return Row(
                 key: const ValueKey('report-desktop-header-row'),
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -136,7 +136,11 @@ class ReportDesktopHeader extends StatelessWidget {
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerRight,
-                      child: wideControls,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: wideControls,
+                      ),
                     ),
                   ),
                 ]);

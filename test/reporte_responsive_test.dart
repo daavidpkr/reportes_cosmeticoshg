@@ -38,19 +38,32 @@ void main() {
       expect(tester.takeException(), isNull);
     }
 
-    await pumpAt(1920);
-    expect(find.byKey(const ValueKey('report-desktop-header-row')),
-        findsOneWidget);
-    final title = tester.getRect(find.text('Reporte de ventas'));
-    final pdf = tester.getRect(find.widgetWithText(OutlinedButton, 'PDF'));
-    final monthly =
-        tester.getRect(find.widgetWithText(FilledButton, 'Reporte mensual'));
-    expect(pdf.center.dy, closeTo(monthly.center.dy, .01));
-    expect(title.center.dy, closeTo(pdf.center.dy, 2));
-    expect(pdf.top, lessThan(60));
-    await pumpAt(1366);
-    expect(
-        find.byKey(const ValueKey('report-desktop-header-row')), findsNothing);
+    for (final width in [1440.0, 1600.0, 1920.0]) {
+      await pumpAt(width);
+      final header = find.byKey(const ValueKey('report-desktop-header-row'));
+      expect(header, findsOneWidget);
+      final title = tester.getRect(find.text('Reporte de ventas'));
+      final controls = [
+        tester.getRect(find.widgetWithText(TextButton, 'Ocultar resumen')),
+        tester.getRect(find.byType(DropdownButtonFormField<String>)),
+        tester.getRect(find.widgetWithText(OutlinedButton, 'Nuevo mes')),
+        tester
+            .getRect(find.widgetWithText(OutlinedButton, 'Subir facturas (0)')),
+        tester.getRect(find.widgetWithText(OutlinedButton, 'PDF')),
+        tester.getRect(find.widgetWithText(FilledButton, 'Reporte mensual')),
+      ];
+      final headerRect = tester.getRect(header);
+      expect(headerRect.height, lessThanOrEqualTo(56));
+      for (final control in controls) {
+        expect(control.center.dy, closeTo(title.center.dy, 2));
+        expect(control.top, greaterThanOrEqualTo(headerRect.top));
+        expect(control.bottom, lessThanOrEqualTo(headerRect.bottom));
+      }
+      for (var i = 1; i < controls.length; i++) {
+        expect(controls[i].left, greaterThanOrEqualTo(controls[i - 1].right));
+      }
+      expect(tester.takeException(), isNull);
+    }
     addTearDown(() => tester.binding.setSurfaceSize(null));
   });
 
