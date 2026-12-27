@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/vendedores_store.dart';
+import '../theme/hg_theme.dart';
 
 class VendedoresScreen extends StatelessWidget {
   const VendedoresScreen({required this.store, super.key});
@@ -236,7 +237,33 @@ class _VendedoresContentState extends State<VendedoresContent> {
       ).showSnackBar(SnackBar(content: Text(texto)));
 
   @override
-  Widget build(BuildContext context) => _buildReference(context);
+  Widget build(BuildContext context) => Theme(
+        data: Theme.of(context).copyWith(
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: const Color(0xFF171217),
+          inputDecorationTheme: const InputDecorationTheme(
+            filled: true,
+            fillColor: Color(0xFF2D232E),
+            labelStyle: TextStyle(color: Color(0xFFBBAFBA), fontSize: 12),
+            hintStyle: TextStyle(color: Color(0xFF81747F)),
+            prefixIconColor: Color(0xFFC9A8D4),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide(color: Color(0xFF493A49)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide(color: Color(0xFF493A49)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide(color: Color(0xFFC9A8D4)),
+            ),
+          ),
+          extensions: const [HgThemeColors.dark],
+        ),
+        child: _buildReference(context),
+      );
 
   Widget _buildReference(BuildContext context) {
     final query = _query.trim().toLowerCase();
@@ -245,56 +272,107 @@ class _VendedoresContentState extends State<VendedoresContent> {
         .toList();
     return ColoredBox(
       color: const Color(0xFF171217),
-      child: Stack(children: [
-        ListView(padding: const EdgeInsets.fromLTRB(14, 16, 14, 96), children: [
-          const Text('Vendedores',
-              style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFFF5EFF4))),
-          const SizedBox(height: 4),
-          Text(
-              '${widget.store.vendedores.length}${widget.store.vendedores.length == 1 ? ' vendedor' : ' vendedores'}',
-              style: const TextStyle(fontSize: 13.5, color: Color(0xFFBBAFBA))),
-          const SizedBox(height: 16),
-          TextField(
-              onChanged: (v) => setState(() => _query = v),
-              decoration: const InputDecoration(
-                  hintText: 'Buscar por nombre o código',
-                  prefixIcon: Icon(Icons.search))),
-          const SizedBox(height: 10),
-          if (values.isEmpty)
-            Container(
-                padding: const EdgeInsets.all(30),
-                alignment: Alignment.center,
+      child: LayoutBuilder(builder: (context, constraints) {
+        final desktop = constraints.maxWidth > 760;
+        return Stack(children: [
+          ListView(
+              padding: EdgeInsets.fromLTRB(desktop ? 362 : 14,
+                  desktop ? 24 : 16, desktop ? 24 : 14, desktop ? 24 : 96),
+              children: [
+                const Text('Vendedores',
+                    style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFF5EFF4))),
+                const SizedBox(height: 4),
+                Text(
+                    '${widget.store.vendedores.length}${widget.store.vendedores.length == 1 ? ' vendedor' : ' vendedores'}',
+                    style: const TextStyle(
+                        fontSize: 13.5, color: Color(0xFFBBAFBA))),
+                const SizedBox(height: 16),
+                TextField(
+                    onChanged: (v) => setState(() => _query = v),
+                    decoration: const InputDecoration(
+                        hintText: 'Buscar por nombre o código',
+                        prefixIcon: Icon(Icons.search))),
+                const SizedBox(height: 10),
+                if (values.isEmpty)
+                  Container(
+                      padding: const EdgeInsets.all(30),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                          border: Border.all(
+                              color: const Color(0xFF493A49),
+                              style: BorderStyle.solid),
+                          borderRadius: BorderRadius.circular(16)),
+                      child: Text(
+                          widget.store.vendedores.isEmpty
+                              ? 'Todavía no hay vendedores guardados.'
+                              : 'No hay resultados.',
+                          style: const TextStyle(color: Color(0xFFBBAFBA))))
+                else
+                  ...values.map((vendedor) => _SellerReferenceCard(
+                      vendedor: vendedor,
+                      onEdit: () => _editar(vendedor),
+                      onDelete: () => _eliminar(vendedor))),
+              ]),
+          if (desktop)
+            Positioned(
+              left: 24,
+              top: 24,
+              width: 320,
+              child: Container(
+                padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                    border: Border.all(
-                        color: const Color(0xFF493A49),
-                        style: BorderStyle.solid),
-                    borderRadius: BorderRadius.circular(16)),
-                child: Text(
-                    widget.store.vendedores.isEmpty
-                        ? 'Todavía no hay vendedores guardados.'
-                        : 'No hay resultados.',
-                    style: const TextStyle(color: Color(0xFFBBAFBA))))
-          else
-            ...values.map((vendedor) => _SellerReferenceCard(
-                vendedor: vendedor,
-                onEdit: () => _editar(vendedor),
-                onDelete: () => _eliminar(vendedor))),
-        ]),
-        Positioned(
-            left: 14,
-            right: 14,
-            bottom: 16,
-            child: FilledButton(
-                onPressed: () => _openNewSeller(context),
-                style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    backgroundColor: const Color(0xFF7A1F3D)),
-                child: const Text('+ Nuevo vendedor',
-                    style: TextStyle(fontWeight: FontWeight.w700)))),
-      ]),
+                    color: const Color(0xFF251C26),
+                    border: Border.all(color: const Color(0xFF493A49)),
+                    borderRadius: BorderRadius.circular(18)),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('Nuevo vendedor',
+                          style: TextStyle(
+                              color: Color(0xFFF5EFF4),
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 12),
+                      TextField(
+                          controller: _codigo,
+                          textCapitalization: TextCapitalization.characters,
+                          decoration:
+                              const InputDecoration(labelText: 'Código')),
+                      const SizedBox(height: 12),
+                      TextField(
+                          controller: _nombre,
+                          decoration:
+                              const InputDecoration(labelText: 'Nombre')),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                          height: 48,
+                          child: FilledButton(
+                              onPressed: _guardar,
+                              style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xFF7A1F3D)),
+                              child: const Text('+ Crear vendedor',
+                                  style:
+                                      TextStyle(fontWeight: FontWeight.w700)))),
+                    ]),
+              ),
+            ),
+          if (!desktop)
+            Positioned(
+                left: 14,
+                right: 14,
+                bottom: 16,
+                child: FilledButton(
+                    onPressed: () => _openNewSeller(context),
+                    style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        backgroundColor: const Color(0xFF7A1F3D)),
+                    child: const Text('+ Nuevo vendedor',
+                        style: TextStyle(fontWeight: FontWeight.w700)))),
+        ]);
+      }),
     );
   }
 

@@ -1,7 +1,7 @@
 name: cosmeticos_hg_reportes
 description: "Sistema de reportes de ventas para Cosméticos HG."
 publish_to: 'none'
-version: 2.20.10+104
+version: 2.20.11+105
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -41,3 +41,4 @@ flutter:
   assets:
     - env
     - web/icons/Icon-192.png
+    - web/icons/Icon-512.png

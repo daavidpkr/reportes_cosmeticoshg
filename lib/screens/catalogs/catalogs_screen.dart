@@ -543,39 +543,56 @@ class _CatalogsScreenState extends State<CatalogsScreen> {
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, constraints) {
-        final mobile = constraints.maxWidth < 650;
-        return ColoredBox(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          child: RefreshIndicator(
-            onRefresh: _refreshAll,
-            child: CustomScrollView(
-              key: const Key('catalogs-scroll'),
-              controller: _scroll,
-              slivers: [
-                SliverList.list(children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      mobile ? 16 : 32,
-                      28,
-                      mobile ? 16 : 32,
-                      18,
-                    ),
-                    child: _header(mobile),
-                  ),
-                  if (_error != null)
+        final mobile = constraints.maxWidth < 700;
+        return Theme(
+          data: Theme.of(context).copyWith(
+            brightness: Brightness.dark,
+            scaffoldBackgroundColor: const Color(0xFF171217),
+            canvasColor: const Color(0xFF1D161E),
+            cardTheme: const CardThemeData(
+              color: Color(0xFF251C26),
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(18)),
+                side: BorderSide(color: Color(0xFF3A2E3B)),
+              ),
+            ),
+            extensions: const [HgThemeColors.dark],
+          ),
+          child: ColoredBox(
+            color: const Color(0xFF171217),
+            child: RefreshIndicator(
+              onRefresh: _refreshAll,
+              child: CustomScrollView(
+                key: const Key('catalogs-scroll'),
+                controller: _scroll,
+                slivers: [
+                  SliverList.list(children: [
                     Padding(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: mobile ? 16 : 32),
-                      child: _notice(),
+                      padding: EdgeInsets.fromLTRB(
+                        mobile ? 12 : 20,
+                        mobile ? 14 : 22,
+                        mobile ? 12 : 20,
+                        18,
+                      ),
+                      child: _header(mobile),
                     ),
-                  _catalogBody(mobile),
-                  if (_loadingMore)
-                    const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                ]),
-              ],
+                    if (_error != null)
+                      Padding(
+                        padding:
+                            EdgeInsets.symmetric(horizontal: mobile ? 16 : 32),
+                        child: _notice(),
+                      ),
+                    _catalogBody(mobile),
+                    if (_loadingMore)
+                      const Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                  ]),
+                ],
+              ),
             ),
           ),
         );
@@ -596,26 +613,18 @@ class _CatalogsScreenState extends State<CatalogsScreen> {
         mobile ? 16 : 32,
         28,
       ),
-      child: mobile
-          ? ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _catalogs.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (_, index) => _card(_catalogs[index], true),
-            )
-          : GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _catalogs.length,
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 310,
-                mainAxisExtent: 430,
-                mainAxisSpacing: 18,
-                crossAxisSpacing: 18,
-              ),
-              itemBuilder: (_, index) => _card(_catalogs[index], false),
-            ),
+      child: GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: _catalogs.length,
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: mobile ? 230 : 280,
+          mainAxisExtent: mobile ? 325 : 458,
+          mainAxisSpacing: mobile ? 10 : 16,
+          crossAxisSpacing: mobile ? 10 : 16,
+        ),
+        itemBuilder: (_, index) => _card(_catalogs[index], mobile),
+      ),
     );
   }
 
@@ -627,13 +636,13 @@ class _CatalogsScreenState extends State<CatalogsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                 Text('Catálogos',
-                    style: Theme.of(context)
-                        .textTheme
-                        .headlineMedium
-                        ?.copyWith(fontWeight: FontWeight.w800)),
+                    style: TextStyle(
+                        fontSize: mobile ? 21 : 25,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFFF5EFF4))),
                 const SizedBox(height: 4),
-                Text('Descubre y consulta nuestras colecciones',
-                    style: TextStyle(color: context.hg.mutedText)),
+                const Text('Descubre y consulta nuestras colecciones',
+                    style: TextStyle(fontSize: 13, color: Color(0xFFBBAFBA))),
               ])),
           IconButton(
             key: const Key('catalogs-refresh'),
@@ -742,7 +751,7 @@ class _CatalogsScreenState extends State<CatalogsScreen> {
           ],
           const SizedBox(height: 12),
           Row(children: [
-            if (mobile)
+            if (mobile && _catalogs.isEmpty)
               IconButton.filledTonal(
                   tooltip: 'Ver catálogo',
                   onPressed: _fileActionsEnabled(catalog)
@@ -791,23 +800,11 @@ class _CatalogsScreenState extends State<CatalogsScreen> {
         ]),
       ),
     ]);
-    if (!mobile) {
-      return Card(
-        key: ValueKey('catalog-list-${catalog.id}-v${catalog.version}'),
-        clipBehavior: Clip.antiAlias,
-        child: content,
-      );
-    }
-    return SizedBox(
-        key: ValueKey('catalog-list-${catalog.id}-v${catalog.version}'),
-        height: 260,
-        child: Card(
-            clipBehavior: Clip.antiAlias,
-            child: Row(children: [
-              SizedBox(width: 110, child: _coverWidget(catalog)),
-              Expanded(
-                  child: Column(children: content.children.skip(1).toList()))
-            ])));
+    return Card(
+      key: ValueKey('catalog-list-${catalog.id}-v${catalog.version}'),
+      clipBehavior: Clip.antiAlias,
+      child: content,
+    );
   }
 
   Widget _coverWidget(Catalog catalog) {

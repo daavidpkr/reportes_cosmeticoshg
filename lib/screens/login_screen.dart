@@ -84,48 +84,128 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final oscuro = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: oscuro
-                ? const [Color(0xFF171217), Color(0xFF1D161E)]
-                : const [Color(0xFFF8F5F9), Color(0xFFEFE9F0)],
+      backgroundColor: const Color(0xFF171217),
+      body: LayoutBuilder(builder: (context, constraints) {
+        final mobile = constraints.maxWidth <= 760;
+        final brand = Container(
+          padding: EdgeInsets.all(mobile ? 20 : 36),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF591530), Color(0xFF3D1A4A)],
+            ),
           ),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const Positioned(
-              left: -130,
-              top: -120,
-              child: _Glow(size: 410, color: Color(0x59C9A8D4)),
-            ),
-            const Positioned(
-              right: -120,
-              bottom: -150,
-              child: _Glow(size: 430, color: Color(0x40C9A24C)),
-            ),
-            SafeArea(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 380),
-                    child: _buildCard(context),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+          child: Stack(children: [
+            const Positioned.fill(child: _LoginGlowBackground()),
+            Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ClipOval(
+                  child: Image.asset('web/icons/Icon-512.png',
+                      width: mobile ? 118 : 190,
+                      height: mobile ? 118 : 190,
+                      fit: BoxFit.cover)),
+              SizedBox(height: mobile ? 8 : 14),
+              Text('COSMÉTICOS HG',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: mobile ? 22 : 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1)),
+              if (!mobile) ...[
+                const SizedBox(height: 14),
+                Container(
+                    width: 60,
+                    height: 3,
+                    decoration: BoxDecoration(
+                        color: _gold, borderRadius: BorderRadius.circular(3))),
+                const SizedBox(height: 14),
+                const Text('Ventas, cobros y clientes en un solo lugar.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Color(0xFFE4D5E2), fontSize: 14)),
+              ],
+            ])),
+          ]),
+        );
+        final side = Container(
+          color: const Color(0xFF171217),
+          padding: EdgeInsets.symmetric(
+              horizontal: mobile ? 20 : 24, vertical: mobile ? 26 : 32),
+          alignment: Alignment.center,
+          child: SingleChildScrollView(
+              child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 370),
+                  child: _buildAuthorizedForm(context))),
+        );
+        return SafeArea(
+            child: mobile
+                ? Column(children: [
+                    SizedBox(width: double.infinity, child: brand),
+                    Expanded(child: side)
+                  ])
+                : Row(children: [
+                    Expanded(flex: 105, child: brand),
+                    Expanded(child: side)
+                  ]));
+      }),
     );
   }
 
+  Widget _buildAuthorizedForm(BuildContext context) => AutofillGroup(
+        child: Form(
+          key: _formKey,
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Bienvenido',
+                style: TextStyle(
+                    color: Color(0xFFF5EFF4),
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            const Text('Inicia sesión para acceder a los reportes',
+                style: TextStyle(color: Color(0xFFBBAFBA), fontSize: 13.5)),
+            const SizedBox(height: 22),
+            _buildEmailField(),
+            const SizedBox(height: 14),
+            _buildPasswordField(),
+            const SizedBox(height: 6),
+            CheckboxListTile(
+                key: const Key('recordarPerfil'),
+                value: _guardarContrasena,
+                onChanged: _iniciandoSesion
+                    ? null
+                    : (value) =>
+                        setState(() => _guardarContrasena = value ?? false),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                title: const Text('Guardar contraseña',
+                    style: TextStyle(color: Color(0xFFF5EFF4), fontSize: 13.5)),
+                subtitle: const Text(
+                    'Con el administrador de contraseñas del navegador',
+                    style:
+                        TextStyle(color: Color(0xFFBBAFBA), fontSize: 11.5))),
+            if (_errorAcceso != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                  decoration: BoxDecoration(
+                      color: const Color(0xFF4B2632),
+                      border: Border.all(color: const Color(0xFFE17A91)),
+                      borderRadius: BorderRadius.circular(12)),
+                  child: Text(_errorAcceso!,
+                      style: const TextStyle(
+                          color: Color(0xFFFFD5DD), fontSize: 13)))
+            ],
+            const SizedBox(height: 14),
+            _buildLoginButton(),
+          ]),
+        ),
+      );
+
+  // ignore: unused_element
   Widget _buildCard(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
@@ -249,6 +329,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  // ignore: unused_element
   Widget _buildLockIcon() {
     return Container(
       width: 64,
@@ -284,8 +365,8 @@ class _LoginScreenState extends State<LoginScreen> {
       keyboardType: TextInputType.emailAddress,
       textInputAction: TextInputAction.next,
       autofillHints: const [AutofillHints.username, AutofillHints.email],
-      style: TextStyle(
-        color: Theme.of(context).colorScheme.onSurface,
+      style: const TextStyle(
+        color: Color(0xFFF5EFF4),
         fontSize: 13.5,
       ),
       decoration: _fieldDecoration(
@@ -310,8 +391,8 @@ class _LoginScreenState extends State<LoginScreen> {
       textInputAction: TextInputAction.done,
       autofillHints: const [AutofillHints.password],
       onFieldSubmitted: (_) => _iniciarSesion(),
-      style: TextStyle(
-        color: Theme.of(context).colorScheme.onSurface,
+      style: const TextStyle(
+        color: Color(0xFFF5EFF4),
         fontSize: 13.5,
       ),
       decoration: _fieldDecoration(
@@ -349,16 +430,16 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return InputDecoration(
       hintText: hintText,
-      hintStyle: TextStyle(color: context.hg.disabledText, fontSize: 13.5),
-      prefixIcon: Icon(prefixIcon, color: context.hg.burgundy, size: 19),
+      hintStyle: const TextStyle(color: Color(0xFF81747F), fontSize: 13.5),
+      prefixIcon: Icon(prefixIcon, color: const Color(0xFFC9A8D4), size: 19),
       suffixIcon: suffix,
       filled: true,
-      fillColor: context.hg.input,
+      fillColor: const Color(0xFF2D232E),
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-      border: border(Theme.of(context).colorScheme.outlineVariant),
-      enabledBorder: border(Theme.of(context).colorScheme.outlineVariant),
-      focusedBorder: border(context.hg.burgundy, 1.5),
+      border: border(const Color(0xFF493A49)),
+      enabledBorder: border(const Color(0xFF493A49)),
+      focusedBorder: border(const Color(0xFFC9A8D4), 1.5),
       errorBorder: border(const Color(0xFFB3261E)),
       focusedErrorBorder: border(const Color(0xFFB3261E), 1.5),
       errorStyle: const TextStyle(fontSize: 11.5),
@@ -424,6 +505,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+// ignore: unused_element
 class _Glow extends StatelessWidget {
   const _Glow({required this.size, required this.color});
 
@@ -437,6 +519,21 @@ class _Glow extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: RadialGradient(colors: [color, color.withAlpha(0)]),
+        ),
+      );
+}
+
+class _LoginGlowBackground extends StatelessWidget {
+  const _LoginGlowBackground();
+
+  @override
+  Widget build(BuildContext context) => const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(-.7, -.8),
+            radius: 1.1,
+            colors: [Color(0x33C9A8D4), Colors.transparent],
+          ),
         ),
       );
 }
