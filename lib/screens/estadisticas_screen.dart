@@ -97,10 +97,10 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
       child: LayoutBuilder(
         builder: (context, c) => SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.all(c.maxWidth < 600 ? 14 : 24),
+          padding: EdgeInsets.all(c.maxWidth < 760 ? 13 : 22),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1500),
+              constraints: const BoxConstraints(maxWidth: 1180),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -120,6 +120,7 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
                                 .headlineSmall
                                 ?.copyWith(
                                   fontWeight: FontWeight.w700,
+                                  fontSize: c.maxWidth < 760 ? 21 : 25,
                                   color: context.hg.plum,
                                 ),
                           ),
@@ -131,7 +132,7 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
                         ],
                       ),
                       SizedBox(
-                        width: 240,
+                        width: c.maxWidth < 760 ? c.maxWidth : 230,
                         child: DropdownButtonFormField<String>(
                           initialValue: _periodo,
                           decoration: const InputDecoration(
@@ -160,16 +161,19 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
                       texto: 'Este período no tiene movimientos.',
                     )
                   else ...[
+                    _FinancialCard(
+                      resumen: r,
+                      dinero: _dinero,
+                      variacion: variacion,
+                      anterior: anterior,
+                    ),
+                    const SizedBox(height: 14),
                     LayoutBuilder(
                       builder: (context, k) => GridView.count(
-                        crossAxisCount: k.maxWidth >= 1100
-                            ? 4
-                            : k.maxWidth >= 650
-                                ? 2
-                                : 1,
-                        childAspectRatio: k.maxWidth >= 650 ? 2.35 : 3.2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
+                        crossAxisCount: k.maxWidth >= 760 ? 5 : 2,
+                        childAspectRatio: k.maxWidth >= 760 ? 1.55 : 1.85,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         children: [
@@ -185,16 +189,6 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
                             positivo: variacion != null && variacion >= 0,
                           ),
                           _Kpi(
-                            'TOTAL COBRADO',
-                            _dinero(r.cobrado),
-                            Icons.payments_outlined,
-                          ),
-                          _Kpi(
-                            'POR COBRAR',
-                            _dinero(r.porCobrar),
-                            Icons.account_balance_wallet_outlined,
-                          ),
-                          _Kpi(
                             'FACTURAS',
                             '${r.facturas}',
                             Icons.receipt_long_outlined,
@@ -205,7 +199,7 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
                             Icons.people_outline,
                           ),
                           _Kpi(
-                            'ESMALTES VENDIDOS',
+                            'ESMALTES',
                             '${r.esmaltes}',
                             Icons.auto_awesome_outlined,
                           ),
@@ -215,18 +209,36 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
                             Icons.calculate_outlined,
                           ),
                           _Mayor(registro: d.mayorVenta(p), dinero: _dinero),
-                        ],
+                        ].skip(1).toList(),
                       ),
                     ),
                     const SizedBox(height: 16),
                     _Seccion(
                       titulo: 'Evolución de ventas y cobros',
-                      child: SizedBox(
-                        height: 280,
-                        child: _LineChart(
-                          puntos: d.evolucion(p),
-                          dinero: _dinero,
-                        ),
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            height: c.maxWidth < 760 ? 210 : 260,
+                            child: _LineChart(
+                              puntos: d.evolucion(p),
+                              dinero: _dinero,
+                            ),
+                          ),
+                          ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            title: const Text('Ver en tabla'),
+                            children: d
+                                .evolucion(p)
+                                .map((point) => ListTile(
+                                      dense: true,
+                                      title: Text(point.etiqueta),
+                                      trailing: Text(
+                                          '${_dinero(point.ventas)} · ${_dinero(point.cobros)}'),
+                                      subtitle: const Text('Ventas · Cobros'),
+                                    ))
+                                .toList(),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -317,6 +329,139 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
   }
 }
 
+class _FinancialCard extends StatelessWidget {
+  const _FinancialCard({
+    required this.resumen,
+    required this.dinero,
+    required this.variacion,
+    required this.anterior,
+  });
+
+  final ResumenEstadisticas resumen;
+  final String Function(double) dinero;
+  final double? variacion;
+  final PeriodoEstadisticas? anterior;
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = resumen.porcentajeCobranza.clamp(0, 100).toDouble();
+    final colors = context.hg;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF591530), Color(0xFF3D1A4A)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF591530).withValues(alpha: .22),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 620;
+          final left = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('VENTAS TOTALES',
+                  style: TextStyle(
+                      color: Color(0xFFD9C6D6),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: .7)),
+              const SizedBox(height: 7),
+              FittedBox(
+                  child: Text(dinero(resumen.ventas),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 38,
+                          fontWeight: FontWeight.w800))),
+              if (variacion != null || anterior != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  variacion == null
+                      ? 'Sin período anterior comparable'
+                      : '${variacion! >= 0 ? '↑' : '↓'} ${variacion!.abs().toStringAsFixed(1)}% vs. ${anterior!.etiqueta}',
+                  style: TextStyle(
+                      color: variacion == null
+                          ? const Color(0xFFD9C6D6)
+                          : const Color(0xFF72B88A),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600),
+                ),
+              ],
+            ],
+          );
+          final right = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Expanded(
+                    child: _FinancialValue('COBRADO', dinero(resumen.cobrado))),
+                Expanded(
+                    child: _FinancialValue(
+                        'POR COBRAR', dinero(resumen.porCobrar))),
+              ]),
+              const SizedBox(height: 18),
+              ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                      value: pct / 100,
+                      minHeight: 12,
+                      backgroundColor: Colors.white.withValues(alpha: .18),
+                      color: colors.gold)),
+              const SizedBox(height: 7),
+              Text(
+                  '${resumen.porcentajeCobranza.toStringAsFixed(1)}% de cobranza',
+                  style: const TextStyle(
+                      color: Color(0xFFF5EFF4),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700)),
+            ],
+          );
+          return compact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [left, const SizedBox(height: 18), right])
+              : Row(children: [
+                  Expanded(child: left),
+                  const SizedBox(width: 24),
+                  Expanded(flex: 13, child: right)
+                ]);
+        },
+      ),
+    );
+  }
+}
+
+class _FinancialValue extends StatelessWidget {
+  const _FinancialValue(this.label, this.value);
+  final String label, value;
+  @override
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label,
+            style: const TextStyle(
+                color: Color(0xFFD9C6D6),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: .6)),
+        const SizedBox(height: 5),
+        FittedBox(
+            child: Text(value,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800))),
+      ]);
+}
+
 class _Kpi extends StatelessWidget {
   const _Kpi(
     this.titulo,
@@ -324,13 +469,20 @@ class _Kpi extends StatelessWidget {
     this.icono, {
     this.detalle,
     this.positivo = false,
+    this.borderColor,
   });
   final String titulo, valor;
   final IconData icono;
   final String? detalle;
   final bool positivo;
+  final Color? borderColor;
   @override
   Widget build(BuildContext c) => Card(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side:
+              BorderSide(color: borderColor ?? Theme.of(c).colorScheme.outline),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
@@ -401,6 +553,7 @@ class _Mayor extends StatelessWidget {
       'MAYOR VENTA',
       r == null ? '—' : dinero(r.venta),
       Icons.emoji_events_outlined,
+      borderColor: c.hg.gold,
       detalle: r == null
           ? null
           : '${r.cliente.isEmpty ? 'Sin cliente' : r.cliente} · ${r.fecha}',

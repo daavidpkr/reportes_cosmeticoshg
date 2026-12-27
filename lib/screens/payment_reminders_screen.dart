@@ -14,6 +14,8 @@ import '../services/customer_terms_repository.dart';
 import '../services/payment_reminders_repository.dart';
 import '../widgets/notification_permission_dialog.dart';
 import '../widgets/hg_dialog_shell.dart';
+import '../widgets/hg_alert_dialog.dart';
+import '../theme/hg_theme.dart';
 
 class PaymentRemindersScreen extends StatefulWidget {
   const PaymentRemindersScreen({
@@ -259,13 +261,18 @@ class _PaymentRemindersScreenState extends State<PaymentRemindersScreen> {
                                   'No tienes pagos programados. Usa “Programar” para escoger una factura.',
                                   textAlign: TextAlign.center)));
                     }
+                    final ordered = [...values]..sort((a, b) {
+                        if (a.active != b.active) return a.active ? -1 : 1;
+                        return a.paymentDate.compareTo(b.paymentDate);
+                      });
                     return Column(
-                        children: values
+                        children: ordered
                             .map((item) => Card(
                                     child: ListTile(
-                                  leading: Icon(item.active
+                                  leading: _ReminderDateBadge(item: item),
+                                  /* Icon(item.active
                                       ? Icons.event_available_outlined
-                                      : Icons.event_busy_outlined),
+                                      : Icons.event_busy_outlined), */
                                   title: Text('Factura ${item.facturaId}'),
                                   subtitle: Text(
                                       'Cliente: ${_valueOrFallback(item.cliente)}\nNombre comercial: ${_valueOrFallback(item.nombreComercial)}\n${_format(item.paymentDate)} · ${item.active ? 'Activo' : 'Inactivo'}\nSe notifica únicamente ese mismo día'),
@@ -308,6 +315,48 @@ class _PaymentRemindersScreenState extends State<PaymentRemindersScreen> {
       '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
   static String _valueOrFallback(String value) =>
       value.trim().isEmpty ? 'Sin registrar' : value.trim();
+}
+
+class _ReminderDateBadge extends StatelessWidget {
+  const _ReminderDateBadge({required this.item});
+  final PaymentReminder item;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = item.paymentDate;
+    final color = item.active ? context.hg.burgundy : context.hg.disabledText;
+    const months = [
+      'ENE',
+      'FEB',
+      'MAR',
+      'ABR',
+      'MAY',
+      'JUN',
+      'JUL',
+      'AGO',
+      'SEP',
+      'OCT',
+      'NOV',
+      'DIC',
+    ];
+    return Container(
+      width: 48,
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: color.withValues(alpha: .3)),
+      ),
+      child: Column(children: [
+        Text('${date.day}',
+            style: TextStyle(
+                fontSize: 18, fontWeight: FontWeight.w800, color: color)),
+        Text(months[date.month - 1],
+            style: TextStyle(
+                fontSize: 9, fontWeight: FontWeight.w700, color: color)),
+      ]),
+    );
+  }
 }
 
 class _ReminderEditor extends StatefulWidget {
@@ -486,6 +535,28 @@ class _ReminderEditorState extends State<_ReminderEditor> {
   Future<void> _delete() async {
     final id = widget.reminder?.id;
     if (id == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => HgAlertDialog(
+        icon: Icons.delete_outline,
+        title: const Text('Eliminar recordatorio'),
+        content: Text(
+          '¿Eliminar el recordatorio de la factura ${widget.invoice.secuencial} para ${widget.invoice.nombreComercial.isEmpty ? widget.invoice.cliente : widget.invoice.nombreComercial}?',
+        ),
+        actions: [
+          OutlinedButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: context.hg.danger),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _saving = true);
     try {
       await widget.repository.delete(id);

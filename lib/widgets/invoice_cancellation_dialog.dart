@@ -55,9 +55,44 @@ class _InvoiceCancellationDialogState
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text('Estado de factura ${widget.reference}'),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        titlePadding: EdgeInsets.zero,
+        title: Container(
+          padding: const EdgeInsets.fromLTRB(20, 16, 10, 16),
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF591530), Color(0xFF3D1A4A)],
+            ),
+          ),
+          child: Row(children: [
+            const Expanded(
+              child: Text('Estado de la factura',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700)),
+            ),
+            IconButton(
+              tooltip: 'Cerrar',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close, color: Colors.white),
+            ),
+          ]),
+        ),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Factura ${widget.reference}',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      )),
+            ),
+            const SizedBox(height: 10),
             const Text(
               'Esta opción solo registra en la aplicación una anulación ya realizada ante el SRI o respaldada mediante nota de crédito. No anula el comprobante automáticamente en el SRI.',
             ),

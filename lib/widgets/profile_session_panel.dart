@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/profile_session_service.dart';
+import '../theme/hg_theme.dart';
 
 typedef ProfileAction = Future<bool> Function(StoredProfile profile);
 
-const _panel = Color(0xFF2B2029);
-const _panel2 = Color(0xFF382936);
 const _border = Color(0xFF503D4D);
 const _muted = Color(0xFFB7A8B3);
 const _green = Color(0xFF31C68E);
@@ -198,14 +197,15 @@ class _ProfileSessionDialogState extends State<ProfileSessionDialog> {
       showDialog<bool>(
         context: context,
         builder: (_) => AlertDialog(
-          backgroundColor: _panel2,
+          backgroundColor: context.hg.panel,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
               side: const BorderSide(color: Color(0xFF655060))),
           titleTextStyle: const TextStyle(
               color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700),
-          contentTextStyle: const TextStyle(color: _muted, fontSize: 14),
+          contentTextStyle:
+              TextStyle(color: context.hg.mutedText, fontSize: 14),
           title: Text(title),
           content: Text(message),
           actions: [
@@ -226,7 +226,7 @@ class _ProfileSessionDialogState extends State<ProfileSessionDialog> {
     final active = _active ?? _service.profileFor(user);
     final width = MediaQuery.sizeOf(context).width;
     return Dialog(
-      backgroundColor: _panel,
+      backgroundColor: context.hg.panel,
       insetPadding:
           EdgeInsets.symmetric(horizontal: width < 450 ? 8 : 24, vertical: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -368,8 +368,9 @@ class _SaveSection extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-                color: _panel2,
-                border: Border.all(color: _border),
+                color: context.hg.input,
+                border:
+                    Border.all(color: Theme.of(context).colorScheme.outline),
                 borderRadius: BorderRadius.circular(14)),
             child: Row(children: [
               const Expanded(
@@ -475,9 +476,11 @@ class _ProfileCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-            color: active ? _green.withValues(alpha: .07) : _panel2,
+            color: active ? _green.withValues(alpha: .07) : context.hg.input,
             border: Border.all(
-                color: active ? _green.withValues(alpha: .55) : _border),
+                color: active
+                    ? _green.withValues(alpha: .55)
+                    : Theme.of(context).colorScheme.outline),
             borderRadius: BorderRadius.circular(14)),
         child: Row(children: [
           Container(
@@ -529,15 +532,15 @@ class _ManageProfilesDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        backgroundColor: _panel2,
+        backgroundColor: context.hg.panel,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
             side: const BorderSide(color: Color(0xFF655060))),
         titleTextStyle: const TextStyle(
             color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700),
-        contentTextStyle: const TextStyle(color: _muted, fontSize: 14),
-        title: const Text('Administrar perfiles'),
+        contentTextStyle: TextStyle(color: context.hg.mutedText, fontSize: 14),
+        title: Text('Administrar perfiles (${profiles.length})'),
         content: SizedBox(
             width: 360,
             child: profiles.isEmpty
@@ -766,6 +769,7 @@ class _AddProfileDialogState extends State<_AddProfileDialog> {
   final _password = TextEditingController();
   bool _remember = true;
   bool _busy = false;
+  bool _showPassword = false;
   String? _error;
   @override
   void dispose() {
@@ -794,14 +798,15 @@ class _AddProfileDialogState extends State<_AddProfileDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-          backgroundColor: _panel2,
+          backgroundColor: context.hg.panel,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
               side: const BorderSide(color: Color(0xFF655060))),
           titleTextStyle: const TextStyle(
               color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700),
-          contentTextStyle: const TextStyle(color: _muted, fontSize: 14),
+          contentTextStyle:
+              TextStyle(color: context.hg.mutedText, fontSize: 14),
           title: const Text('Agregar otro perfil'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(
@@ -811,8 +816,18 @@ class _AddProfileDialogState extends State<_AddProfileDialog> {
             const SizedBox(height: 10),
             TextField(
                 controller: _password,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Contraseña')),
+                obscureText: !_showPassword,
+                decoration: InputDecoration(
+                    labelText: 'Contraseña',
+                    suffixIcon: IconButton(
+                        tooltip: 'Mostrar u ocultar contraseña',
+                        onPressed: _busy
+                            ? null
+                            : () =>
+                                setState(() => _showPassword = !_showPassword),
+                        icon: Icon(_showPassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined)))),
             SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Recordar este perfil'),
@@ -849,4 +864,17 @@ String _environmentType(StoredProfile? profile) {
 }
 
 String _profileInitials(StoredProfile? profile) =>
-    profile?.environment.toLowerCase().contains('prueb') == true ? 'PT' : 'PR';
+    _initialsFrom(profile?.organizationName, profile?.email);
+
+String _initialsFrom(String? organization, String? email) {
+  final value = (organization?.trim().isNotEmpty == true
+          ? organization!.trim()
+          : (email ?? '').split('@').first)
+      .replaceAll(RegExp(r'[^A-Za-zÀ-ÿ0-9 ]'), ' ')
+      .trim();
+  if (value.isEmpty) return 'HG';
+  final words =
+      value.split(RegExp(r'\s+')).where((item) => item.isNotEmpty).toList();
+  if (words.length > 1) return '${words.first[0]}${words[1][0]}'.toUpperCase();
+  return value.substring(0, value.length >= 2 ? 2 : 1).toUpperCase();
+}

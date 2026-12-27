@@ -205,7 +205,7 @@ class EstadisticasData {
             ? b.porCobrar.compareTo(a.porCobrar)
             : b.compras.compareTo(a.compras),
       );
-    return lista.take(10).toList();
+    return lista.take(8).toList();
   }
 
   List<PromedioDia> promedioPorDia(PeriodoEstadisticas p) {
@@ -244,23 +244,15 @@ class EstadisticasData {
     for (final r in fechados) {
       porCliente.putIfAbsent(_clave(r.cliente), () => []).add(r.fechaDate!);
     }
-    late DateTime inicio, referencia;
+    late DateTime inicio;
     if (p.esTodo) {
       inicio = fechados
           .map((r) => r.fechaDate!)
           .reduce((a, b) => a.isBefore(b) ? a : b);
-      referencia = fechados
-          .map((r) => r.fechaDate!)
-          .reduce((a, b) => a.isAfter(b) ? a : b);
     } else if (p.mes != null) {
       inicio = DateTime(p.anio!, p.mes!);
-      referencia = DateTime(
-        p.anio!,
-        p.mes! + 1,
-      ).subtract(const Duration(days: 1));
     } else {
       inicio = DateTime(p.anio!);
-      referencia = DateTime(p.anio! + 1).subtract(const Duration(days: 1));
     }
     final compradores = filtrar(
       p,
@@ -275,9 +267,14 @@ class EstadisticasData {
           recurrentes++;
         }
       }
-      final anteriores = e.value.where((f) => !f.isAfter(referencia)).toList();
-      if (anteriores.isNotEmpty &&
-          referencia.difference(anteriores.last).inDays > 60) {
+      // La inactividad es comercial, no depende del período seleccionado:
+      // siempre se mide contra la fecha actual del dispositivo/sesión.
+      final hoy = DateTime.now();
+      final ultima = e.value.where((f) => !f.isAfter(hoy)).fold<DateTime?>(
+          null,
+          (actual, fecha) =>
+              actual == null || fecha.isAfter(actual) ? fecha : actual);
+      if (ultima != null && hoy.difference(ultima).inDays > 60) {
         inactivos++;
       }
     }
