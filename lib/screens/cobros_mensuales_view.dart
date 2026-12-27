@@ -8,9 +8,12 @@ import '../services/supabase_reportes_service.dart';
 import '../theme/hg_theme.dart';
 
 class CobrosMensualesView extends StatefulWidget {
-  const CobrosMensualesView({super.key, this.service});
+  const CobrosMensualesView({super.key, this.service, this.loader});
 
   final SupabaseReportesService? service;
+  // Controlled fixtures may inject the same summary boundary in widget tests;
+  // production routes leave this null and use SupabaseReportesService.
+  final Future<ReportesMensualesResumen> Function()? loader;
 
   @override
   State<CobrosMensualesView> createState() => _CobrosMensualesViewState();
@@ -26,8 +29,9 @@ class _CobrosMensualesViewState extends State<CobrosMensualesView> {
   }
 
   Future<ReportesMensualesResumen> _cargar() async {
-    final resumen = await (widget.service ?? SupabaseReportesService())
-        .obtenerReportesMensualesResumen();
+    final resumen = await (widget.loader?.call() ??
+        (widget.service ?? SupabaseReportesService())
+            .obtenerReportesMensualesResumen());
     final monthlyTotal = resumen.meses.fold<double>(
       0,
       (sum, month) => sum + month.valorPorCobrar,
@@ -194,14 +198,14 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
           Expanded(
               child: _monthlyKpi('Cobrado', _formatMoney(collected),
                   '${(ratio * 100).round()}% de las ventas',
-                  dot: const Color(0xFF3E9C6E))),
+                  dot: context.hg.positive)),
           const SizedBox(width: 10),
           Expanded(
               child: _monthlyKpi(
                   'Total por cobrar',
                   _formatMoney(widget.resumen.totalPorCobrar),
                   '${((1 - ratio) * 100).round()}% de las ventas',
-                  dot: const Color(0xFFB8893A))),
+                  dot: context.hg.warning)),
         ]),
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -223,8 +227,9 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
       Container(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
         decoration: BoxDecoration(
-          color: const Color(0xFF251C26),
-          border: Border.all(color: const Color(0xFF493A49)),
+          color: context.hg.panel,
+          border:
+              Border.all(color: Theme.of(context).colorScheme.outlineVariant),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -238,15 +243,14 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
               const SizedBox(width: 7),
             ],
             Text(label,
-                style:
-                    const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12.5)),
+                style: TextStyle(color: context.hg.mutedText, fontSize: 12.5)),
           ]),
           const SizedBox(height: 3),
           Text(value,
               style:
                   const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
           Text(detail,
-              style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
+              style: TextStyle(color: context.hg.mutedText, fontSize: 12)),
         ]),
       );
 
@@ -256,24 +260,25 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-          color: const Color(0xFF251C26),
-          border: Border.all(color: const Color(0xFF493A49)),
+          color: context.hg.panel,
+          border:
+              Border.all(color: Theme.of(context).colorScheme.outlineVariant),
           borderRadius: BorderRadius.circular(16)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           const Expanded(
               child: Text('Ventas por mes',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
-          _legend(const Color(0xFF3E9C6E), 'Cobrado'),
+          _legend(context.hg.positive, 'Cobrado'),
           const SizedBox(width: 10),
-          _legend(const Color(0xFFB8893A), 'Por cobrar'),
+          _legend(context.hg.warning, 'Por cobrar'),
         ]),
         const SizedBox(height: 12),
         Expanded(
           child: months.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text('No hay datos mensuales disponibles.',
-                      style: TextStyle(color: Color(0xFFBBAFBA))))
+                      style: TextStyle(color: context.hg.mutedText)))
               : Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -283,7 +288,7 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
         ),
         const SizedBox(height: 12),
         if (_selected case final selected?)
-          SizedBox(height: 56, child: _monthlyDetail(selected)),
+          SizedBox(height: 68, child: _monthlyDetail(selected)),
       ]),
     );
   }
@@ -291,7 +296,7 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
   Widget _chartBar(VentaMensual month, double maxValue) {
     final selected = month.id == _selected?.id;
     final totalHeight =
-        maxValue <= 0 ? 0.0 : 220 * month.valorVentas / maxValue;
+        maxValue <= 0 ? 0.0 : 205 * month.valorVentas / maxValue;
     final receivableHeight = month.valorVentas <= 0
         ? 0.0
         : totalHeight *
@@ -307,18 +312,18 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               SizedBox(
-                height: 220,
+                height: 205,
                 child: Align(
                   alignment: Alignment.bottomCenter,
                   child: Container(
                     width: 24,
                     height: totalHeight,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF3E9C6E),
+                      color: context.hg.positive,
                       borderRadius:
                           const BorderRadius.vertical(top: Radius.circular(5)),
                       border: selected
-                          ? Border.all(color: const Color(0xFFC9A8D4), width: 2)
+                          ? Border.all(color: context.hg.lilac, width: 2)
                           : null,
                     ),
                     child: Align(
@@ -326,10 +331,10 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
                       child: Container(
                         height: receivableHeight,
                         width: double.infinity,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFB8893A),
-                          borderRadius:
-                              BorderRadius.vertical(top: Radius.circular(4)),
+                        decoration: BoxDecoration(
+                          color: context.hg.warning,
+                          borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(4)),
                         ),
                       ),
                     ),
@@ -341,9 +346,8 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
                   style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                      color: selected
-                          ? const Color(0xFFC9A8D4)
-                          : const Color(0xFFBBAFBA))),
+                      color:
+                          selected ? context.hg.lilac : context.hg.mutedText)),
             ],
           ),
         ),
@@ -356,7 +360,7 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
     return Container(
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
-            color: const Color(0xFF1D161E),
+            color: context.hg.tableHeader,
             borderRadius: BorderRadius.circular(13)),
         child: Row(children: [
           _detailValue('Mes', month.nombre),
@@ -371,18 +375,19 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label,
-            style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 10.5)),
+            style: TextStyle(color: context.hg.mutedText, fontSize: 10.5)),
         const SizedBox(height: 2),
         Text(value,
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))
       ]));
 
   Widget _table(BuildContext context, List<VentaMensual> months) => Container(
         decoration: BoxDecoration(
-            color: const Color(0xFF251C26),
-            border: Border.all(color: const Color(0xFF493A49)),
+            color: context.hg.panel,
+            border:
+                Border.all(color: Theme.of(context).colorScheme.outlineVariant),
             borderRadius: BorderRadius.circular(16)),
         clipBehavior: Clip.antiAlias,
         child:
@@ -392,7 +397,7 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
               child: Text('Detalle por mes',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
           Container(
-              color: const Color(0xFF1D161E),
+              color: context.hg.tableHeader,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: const Row(children: [
                 Expanded(child: Text('Mes')),
@@ -411,6 +416,7 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
                 controller: _monthlyTableController,
                 thumbVisibility: true,
                 child: ListView.builder(
+                  key: const Key('monthly-detail-scroll'),
                   controller: _monthlyTableController,
                   padding: EdgeInsets.zero,
                   itemCount: months.length,
@@ -436,7 +442,7 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
     return InkWell(
         onTap: () => _selectMonth(month.id),
         child: Container(
-            color: selected ? const Color(0xFF482232) : null,
+            color: selected ? context.hg.plum.withValues(alpha: .18) : null,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             child: Row(children: [
               Expanded(child: Text(month.nombre)),
@@ -453,22 +459,22 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
                       children: [
                         Text(_percent(collected, month.valorVentas),
                             textAlign: TextAlign.right,
-                            style: const TextStyle(
-                                color: Color(0xFF9AD6AF),
+                            style: TextStyle(
+                                color: context.hg.positive,
                                 fontWeight: FontWeight.w700)),
                         const SizedBox(height: 3),
                         Container(
                             width: 62,
                             height: 4,
                             decoration: BoxDecoration(
-                                color: const Color(0xFF3A293E),
+                                color: context.hg.positiveContainer,
                                 borderRadius: BorderRadius.circular(99)),
                             child: FractionallySizedBox(
                                 alignment: Alignment.centerLeft,
                                 widthFactor: percentage,
                                 child: Container(
                                     decoration: BoxDecoration(
-                                        color: const Color(0xFF3E9C6E),
+                                        color: context.hg.positive,
                                         borderRadius:
                                             BorderRadius.circular(99)))))
                       ]))
@@ -477,8 +483,10 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
 
   Widget _tableTotal() => Container(
       padding: const EdgeInsets.fromLTRB(14, 11, 14, 13),
-      decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Color(0xFF493A49)))),
+      decoration: BoxDecoration(
+          border: Border(
+              top: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant))),
       child: Row(children: [
         const Expanded(
             child:
@@ -607,7 +615,7 @@ class _MonthlyMobileViewState extends State<_MonthlyMobileView> {
             'Total de ventas',
             _formatMoney(widget.resumen.totalVentas),
             '${months.length} meses',
-            const Color(0xFFF5EFF4)),
+            context.hg.plum),
         const SizedBox(height: 8),
         Row(children: [
           Expanded(
@@ -616,7 +624,7 @@ class _MonthlyMobileViewState extends State<_MonthlyMobileView> {
                   'Cobrado',
                   _formatMoney(collected.clamp(0, double.infinity).toDouble()),
                   '${(ratio * 100).round()}% de las ventas',
-                  const Color(0xFF72B88A))),
+                  context.hg.positive)),
           const SizedBox(width: 8),
           Expanded(
               child: _kpi(
@@ -624,7 +632,7 @@ class _MonthlyMobileViewState extends State<_MonthlyMobileView> {
                   'Total por cobrar',
                   _formatMoney(widget.resumen.totalPorCobrar),
                   '${((1 - ratio).clamp(0, 1) * 100).round()}% de las ventas',
-                  const Color(0xFFD4AC5B))),
+                  context.hg.warning)),
         ]),
         const SizedBox(height: 12),
         _chartCard(context, months),
@@ -639,18 +647,18 @@ class _MonthlyMobileViewState extends State<_MonthlyMobileView> {
       Container(
         padding: const EdgeInsets.fromLTRB(13, 11, 13, 12),
         decoration: BoxDecoration(
-            color: const Color(0xFF251C26),
+            color: context.hg.panel,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF493A49))),
+            border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title,
-              style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12.5)),
+              style: TextStyle(color: context.hg.mutedText, fontSize: 12.5)),
           const SizedBox(height: 3),
           Text(value,
               style: TextStyle(
                   color: color, fontSize: 22, fontWeight: FontWeight.w700)),
-          Text(sub,
-              style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 11))
+          Text(sub, style: TextStyle(color: context.hg.mutedText, fontSize: 11))
         ]),
       );
 

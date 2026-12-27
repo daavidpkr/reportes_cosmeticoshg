@@ -4,13 +4,17 @@ import '../services/estadisticas_service.dart';
 import '../theme/hg_theme.dart';
 
 class EstadisticasScreen extends StatefulWidget {
-  const EstadisticasScreen({super.key});
+  const EstadisticasScreen({super.key, this.loader});
+
+  // Tests can provide a controlled snapshot while production continues to
+  // load through EstadisticasService.
+  final Future<EstadisticasData> Function()? loader;
   @override
   State<EstadisticasScreen> createState() => _EstadisticasScreenState();
 }
 
 class _EstadisticasScreenState extends State<EstadisticasScreen> {
-  final _service = EstadisticasService();
+  late final _service = EstadisticasService();
   EstadisticasData? _data;
   Object? _error;
   bool _cargando = true, _porDeuda = false;
@@ -27,7 +31,7 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
       _error = null;
     });
     try {
-      final d = await _service.cargar();
+      final d = await (widget.loader?.call() ?? _service.cargar());
       if (mounted) setState(() => _data = d);
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -135,6 +139,7 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
                         width: c.maxWidth < 760 ? c.maxWidth : 230,
                         child: DropdownButtonFormField<String>(
                           initialValue: _periodo,
+                          isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Período',
                             prefixIcon: Icon(Icons.calendar_month_outlined),
@@ -171,7 +176,7 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
                     LayoutBuilder(
                       builder: (context, k) => GridView.count(
                         crossAxisCount: k.maxWidth >= 760 ? 5 : 2,
-                        childAspectRatio: k.maxWidth >= 760 ? 1.55 : 1.85,
+                        childAspectRatio: k.maxWidth >= 760 ? 1.4 : 1.35,
                         crossAxisSpacing: 10,
                         mainAxisSpacing: 10,
                         shrinkWrap: true,

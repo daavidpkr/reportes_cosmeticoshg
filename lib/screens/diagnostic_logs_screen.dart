@@ -10,7 +10,12 @@ import '../services/document_download_service.dart';
 import '../theme/hg_theme.dart';
 
 class DiagnosticLogsScreen extends StatefulWidget {
-  const DiagnosticLogsScreen({super.key});
+  const DiagnosticLogsScreen({super.key, this.entriesForTesting});
+
+  // Only widget tests provide fixtures. Production routes use the persisted
+  // DiagnosticLogger instance and never pass this value.
+  final List<DiagnosticLogEntry>? entriesForTesting;
+
   @override
   State<DiagnosticLogsScreen> createState() => _DiagnosticLogsScreenState();
 }
@@ -28,9 +33,12 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
   @override
   void initState() {
     super.initState();
-    _subscription = _logger.changes.listen((_) {
-      if (mounted) setState(() {});
-    });
+    _loading = widget.entriesForTesting == null;
+    if (widget.entriesForTesting == null) {
+      _subscription = _logger.changes.listen((_) {
+        if (mounted) setState(() {});
+      });
+    }
     _load();
   }
 
@@ -42,6 +50,9 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
   }
 
   Future<void> _load() async {
+    if (widget.entriesForTesting != null) {
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -58,9 +69,12 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
     }
   }
 
+  List<DiagnosticLogEntry> get _sourceEntries =>
+      widget.entriesForTesting ?? _logger.entries;
+
   List<DiagnosticLogEntry> get _filtered {
     final q = _search.text.trim().toLowerCase();
-    return _logger.entries.where((entry) {
+    return _sourceEntries.where((entry) {
       if (_severity != null && entry.severity != _severity) return false;
       if (_module != null && entry.module != _module) return false;
       if (_range != null &&
@@ -137,7 +151,7 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
                 label: const Text('Reintentar'))
           ])));
     final entries = _filtered;
-    final recent = _logger.entries.where((e) =>
+    final recent = _sourceEntries.where((e) =>
         e.lastSeen.isAfter(DateTime.now().subtract(const Duration(hours: 24))));
     final errors = recent
         .where((e) =>
@@ -146,7 +160,7 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
         .length;
     final warnings =
         recent.where((e) => e.severity == DiagnosticSeverity.warning).length;
-    final modules = _logger.entries.map((e) => e.module).toSet().toList()
+    final modules = _sourceEntries.map((e) => e.module).toSet().toList()
       ..sort();
     final colors = context.hg;
     return Scaffold(
@@ -245,7 +259,7 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
                                         ]),
                                     const SizedBox(height: 8),
                                     Text(
-                                        '${entries.length} registros${_logger.entries.isEmpty ? '' : ' · más antiguo: ${_logger.entries.last.lastSeen.toLocal()}'}',
+                                        '${entries.length} registros${_sourceEntries.isEmpty ? '' : ' · más antiguo: ${_sourceEntries.last.lastSeen.toLocal()}'}',
                                         style: TextStyle(
                                             color: colors.mutedText,
                                             fontSize: 12)),
@@ -281,95 +295,141 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
   }
 
   Widget _summary(BuildContext context, int errors, int warnings, int total) =>
-      Row(children: [
-        _metric(context, 'Errores (24 h)', errors, context.hg.danger),
-        const SizedBox(width: 10),
-        _metric(context, 'Advertencias (24 h)', warnings, context.hg.warning),
-        const SizedBox(width: 10),
-        _metric(context, 'Registros (24 h)', total, context.hg.plum)
-      ]);
+      LayoutBuilder(builder: (context, constraints) {
+        final metrics = [
+          _metric(context, 'Errores (24 h)', errors, context.hg.danger),
+          _metric(context, 'Advertencias (24 h)', warnings, context.hg.warning),
+          _metric(context, 'Registros (24 h)', total, context.hg.plum),
+        ];
+        if (constraints.maxWidth < 620) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < metrics.length; i++) ...[
+                metrics[i],
+                if (i < metrics.length - 1) const SizedBox(height: 10),
+              ],
+            ],
+          );
+        }
+        return Row(
+          children: [
+            for (var i = 0; i < metrics.length; i++) ...[
+              Expanded(child: metrics[i]),
+              if (i < metrics.length - 1) const SizedBox(width: 10),
+            ],
+          ],
+        );
+      });
   Widget _metric(BuildContext context, String label, int value, Color color) =>
-      Expanded(
-          child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                  color: context.hg.panel,
-                  border: Border(
-                      top: BorderSide(color: color, width: 4),
-                      left: BorderSide(
-                          color: Theme.of(context).colorScheme.outlineVariant),
-                      right: BorderSide(
-                          color: Theme.of(context).colorScheme.outlineVariant),
-                      bottom: BorderSide(
-                          color: Theme.of(context).colorScheme.outlineVariant)),
-                  borderRadius: BorderRadius.circular(16)),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('$value',
-                        style: TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w700,
-                            color: color)),
-                    Text(label,
-                        style: TextStyle(
-                            color: context.hg.mutedText, fontSize: 12))
-                  ])));
+      Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+              color: context.hg.panel,
+              border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant),
+              borderRadius: BorderRadius.circular(16)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+                height: 4,
+                width: double.infinity,
+                child: ColoredBox(color: color)),
+            Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('$value',
+                          style: TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w700,
+                              color: color)),
+                      Text(label,
+                          style: TextStyle(
+                              color: context.hg.mutedText, fontSize: 12))
+                    ]))
+          ]));
   Widget _card(DiagnosticLogEntry entry) {
     final color = _color(context, entry.severity);
     return Container(
         margin: const EdgeInsets.only(bottom: 9),
-        decoration: BoxDecoration(
-            color: context.hg.panel,
-            border: Border(
-                left: BorderSide(color: color, width: 5),
-                top: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant),
-                right: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant),
-                bottom: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant)),
-            borderRadius: BorderRadius.circular(15)),
-        child: InkWell(
-            onTap: () => _detail(entry),
+        child: ClipRRect(
             borderRadius: BorderRadius.circular(15),
-            child: Padding(
-                padding: const EdgeInsets.all(13),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 9, vertical: 2),
-                            decoration: BoxDecoration(
-                                border: Border.all(color: color),
-                                borderRadius: BorderRadius.circular(99)),
-                            child: Text(entry.severity.label,
-                                style: TextStyle(
-                                    color: color,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700))),
-                        const SizedBox(width: 8),
-                        Expanded(
-                            child: Text(entry.module,
+            child: DecoratedBox(
+                decoration: BoxDecoration(
+                    color: context.hg.panel,
+                    border: Border.all(
+                        color: Theme.of(context).colorScheme.outlineVariant)),
+                child: Stack(children: [
+                  InkWell(
+                    onTap: () => _detail(entry),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 13, 13, 13),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          LayoutBuilder(builder: (context, constraints) {
+                            final badge = Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 9, vertical: 2),
+                                decoration: BoxDecoration(
+                                    border: Border.all(color: color),
+                                    borderRadius: BorderRadius.circular(99)),
+                                child: Text(entry.severity.label,
+                                    style: TextStyle(
+                                        color: color,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700)));
+                            final module = Text(entry.module,
                                 style: const TextStyle(
                                     fontSize: 14.5,
-                                    fontWeight: FontWeight.w700))),
-                        Text(_when(entry.lastSeen),
-                            style: TextStyle(
-                                color: context.hg.mutedText, fontSize: 12))
-                      ]),
-                      const SizedBox(height: 6),
-                      Text(entry.message,
-                          style: const TextStyle(fontSize: 13.5, height: 1.45)),
-                      if (entry.repetitions > 1)
-                        Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text('Se repitió ${entry.repetitions} veces',
+                                    fontWeight: FontWeight.w700));
+                            final date = Text(_when(entry.lastSeen),
                                 style: TextStyle(
-                                    color: context.hg.gold, fontSize: 12)))
-                    ]))));
+                                    color: context.hg.mutedText, fontSize: 12));
+                            if (constraints.maxWidth < 420) {
+                              return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(children: [
+                                      badge,
+                                      const SizedBox(width: 8),
+                                      Expanded(child: module)
+                                    ]),
+                                    const SizedBox(height: 4),
+                                    date
+                                  ]);
+                            }
+                            return Row(children: [
+                              badge,
+                              const SizedBox(width: 8),
+                              Expanded(child: module),
+                              date
+                            ]);
+                          }),
+                          const SizedBox(height: 6),
+                          Text(entry.message,
+                              style: const TextStyle(
+                                  fontSize: 13.5, height: 1.45)),
+                          if (entry.repetitions > 1)
+                            Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                    'Se repitió ${entry.repetitions} veces',
+                                    style: TextStyle(
+                                        color: context.hg.gold, fontSize: 12)))
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                      left: 0,
+                      top: 0,
+                      bottom: 0,
+                      width: 5,
+                      child: ColoredBox(color: color)),
+                ]))));
   }
 
   Color _color(BuildContext context, DiagnosticSeverity value) =>
