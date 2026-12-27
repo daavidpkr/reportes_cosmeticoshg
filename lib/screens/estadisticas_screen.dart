@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../services/estadisticas_service.dart';
 import '../theme/hg_theme.dart';
+import '../widgets/hg_menu_widgets.dart';
 
 class EstadisticasScreen extends StatefulWidget {
   const EstadisticasScreen({super.key, this.loader});
@@ -137,7 +138,7 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
                       ),
                       SizedBox(
                         width: c.maxWidth < 760 ? c.maxWidth : 230,
-                        child: DropdownButtonFormField<String>(
+                        child: HgSelectField<String>(
                           initialValue: _periodo,
                           isExpanded: true,
                           decoration: const InputDecoration(

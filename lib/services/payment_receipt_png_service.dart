@@ -213,7 +213,9 @@ class PaymentReceiptPngService {
     final snapshotOrganization = snapshot?.organizationId?.trim() ?? '';
     String? organizationId =
         snapshotOrganization.isNotEmpty ? snapshotOrganization : null;
-    if (organizationId == null && reference.isNotEmpty) {
+    if (organizationId == null &&
+        _organizationId == null &&
+        reference.isNotEmpty) {
       try {
         organizationId = await _organizationLoader(reference);
       } catch (_) {
@@ -254,7 +256,12 @@ class PaymentReceiptPngService {
     ui.Image? logoImage;
     var inserted = false;
     try {
-      logoImage = await loadLogoImage();
+      logoImage = await loadLogoImage().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => throw TimeoutException(
+          'El comprobante no pudo cargar el logotipo.',
+        ),
+      );
       entry = OverlayEntry(
         builder: (_) => Positioned(
           left: -1200,
@@ -325,7 +332,12 @@ class PaymentReceiptPngService {
     final fallback = PaymentReceiptData(invoice: invoice);
     try {
       final data = await hydrate(invoice);
-      final bytes = await render(data.invoice, context, data: data);
+      final bytes = await render(data.invoice, context, data: data).timeout(
+        const Duration(seconds: 20),
+        onTimeout: () => throw TimeoutException(
+          'El comprobante excedió el tiempo de generación.',
+        ),
+      );
       if (kIsWeb) {
         try {
           final result = await SharePlus.instance.share(ShareParams(
@@ -367,14 +379,23 @@ class PaymentReceiptPngService {
           ? PaymentReceiptShareStatus.dismissed
           : PaymentReceiptShareStatus.shared;
     } catch (error, stackTrace) {
-      await DiagnosticLogger.instance.error(
-        'Comprobante PNG',
-        'No se pudo generar o compartir el comprobante',
-        code: 'receipt_share_failed',
-        context: {'reference': fallback.reference},
-        error: error,
-        stackTrace: stackTrace,
-      );
+      // Diagnostic persistence is auxiliary to the user-facing failure. A
+      // storage/plugin Future must never keep share() pending indefinitely,
+      // especially while an overlay is being torn down in a widget test.
+      try {
+        await DiagnosticLogger.instance
+            .error(
+              'Comprobante PNG',
+              'No se pudo generar o compartir el comprobante',
+              code: 'receipt_share_failed',
+              context: {'reference': fallback.reference},
+              error: error,
+              stackTrace: stackTrace,
+            )
+            .timeout(const Duration(seconds: 2));
+      } catch (_) {
+        // El resultado funcional sigue siendo fallo controlado.
+      }
       return PaymentReceiptShareStatus.failed;
     }
   }

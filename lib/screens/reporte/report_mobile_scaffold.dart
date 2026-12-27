@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../widgets/profile_session_panel.dart';
+import '../../widgets/hg_menu_widgets.dart';
 
 import 'report_navigation_widgets.dart';
 
@@ -96,7 +97,7 @@ class ReportMobileScaffold extends StatelessWidget {
             titleSpacing: 16,
             title: logoMenu,
             actions: [
-              PopupMenuButton<ReportMobileMenuAction>(
+              HgActionMenuButton<ReportMobileMenuAction>(
                 tooltip: 'Abrir menú',
                 icon: const Icon(Icons.menu),
                 onSelected: (action) {

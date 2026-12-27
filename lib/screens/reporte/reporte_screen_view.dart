@@ -232,7 +232,7 @@ extension _ReporteScreenView on _ReporteScreenState {
 
   Widget _filtroVendedorRedisenado() => SizedBox(
         width: 145,
-        child: DropdownButtonFormField<String>(
+        child: HgSelectField<String>(
           isExpanded: true,
           initialValue: _filtroVendedor,
           decoration: const InputDecoration(
@@ -265,7 +265,7 @@ extension _ReporteScreenView on _ReporteScreenState {
 
   Widget _filtroPlazoWidget({bool compact = false}) => SizedBox(
         width: compact ? 155 : 180,
-        child: DropdownButtonFormField<String>(
+        child: HgSelectField<String>(
           isExpanded: true,
           initialValue: _filtroPlazo,
           decoration: InputDecoration(
@@ -709,7 +709,7 @@ extension _ReporteScreenView on _ReporteScreenState {
     );
   }
 
-  Widget _filtroVendedorMovil() => DropdownButtonFormField<String>(
+  Widget _filtroVendedorMovil() => HgSelectField<String>(
         isExpanded: true,
         initialValue: _filtroVendedor,
         decoration: InputDecoration(

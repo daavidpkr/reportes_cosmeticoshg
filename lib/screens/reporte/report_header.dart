@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/reportes_store.dart';
 import '../../theme/hg_theme.dart';
+import '../../widgets/hg_menu_widgets.dart';
 import 'report_responsive_layout.dart';
 
 class ReportDesktopHeader extends StatelessWidget {
@@ -58,7 +59,7 @@ class ReportDesktopHeader extends StatelessWidget {
             ),
             SizedBox(
               width: 190,
-              child: DropdownButtonFormField<String>(
+              child: HgSelectField<String>(
                 isExpanded: true,
                 initialValue: activeReportId,
                 decoration: const InputDecoration(
@@ -192,7 +193,7 @@ class ReportMobileHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
             ),
             child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
+              child: HgSelectButton<String>(
                 value: activeReportId,
                 isExpanded: true,
                 icon: const Icon(Icons.keyboard_arrow_down),

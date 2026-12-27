@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../services/diagnostic_logger.dart';
 import '../services/document_download_service.dart';
 import '../theme/hg_theme.dart';
+import '../widgets/hg_menu_widgets.dart';
 
 class DiagnosticLogsScreen extends StatefulWidget {
   const DiagnosticLogsScreen({super.key, this.entriesForTesting});
@@ -217,7 +218,7 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
                                         spacing: 10,
                                         runSpacing: 10,
                                         children: [
-                                          DropdownButton<String?>(
+                                          HgSelectButton<String?>(
                                               value: _module,
                                               hint: const Text('Origen'),
                                               items: [

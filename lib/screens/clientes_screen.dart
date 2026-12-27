@@ -10,6 +10,7 @@ import '../services/payment_calendar_refresh.dart';
 import '../services/reporte_exporter.dart';
 import '../widgets/hg_dialog_shell.dart';
 import '../widgets/hg_alert_dialog.dart';
+import '../widgets/hg_menu_widgets.dart';
 import 'customer_history_screen.dart';
 
 class ClientesScreen extends StatefulWidget {
@@ -618,7 +619,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
                                     icon: const Icon(Icons.close)),
                           ),
                         );
-                        final term = DropdownButtonFormField<Object?>(
+                        final term = HgSelectField<Object?>(
                           key: ValueKey('payment-term-filter-$_selectedTerm'),
                           initialValue: terms.contains(_selectedTerm)
                               ? _selectedTerm
@@ -640,7 +641,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
                           onChanged: (value) =>
                               setState(() => _selectedTerm = value),
                         );
-                        final sort = DropdownButtonFormField<String>(
+                        final sort = HgSelectField<String>(
                           initialValue: _sort,
                           isExpanded: true,
                           decoration: const InputDecoration(
@@ -790,7 +791,7 @@ class _ReferenceDropdown<T> extends StatelessWidget {
   final String Function(T?) text;
   final ValueChanged<T?> onChanged;
   @override
-  Widget build(BuildContext context) => DropdownButtonFormField<T?>(
+  Widget build(BuildContext context) => HgSelectField<T?>(
       initialValue: value,
       isExpanded: true,
       decoration: const InputDecoration(
@@ -1268,7 +1269,7 @@ class _BulkScheduleDialogState extends State<_BulkScheduleDialog> {
                       prefixIcon: Icon(Icons.search),
                       hintText: 'Buscar cliente o factura'),
                   onChanged: (value) => setState(() => query = value)),
-              DropdownButton<String>(
+              HgSelectButton<String>(
                   isExpanded: true,
                   value: reason,
                   items: [

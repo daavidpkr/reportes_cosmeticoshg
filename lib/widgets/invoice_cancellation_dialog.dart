@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/factura.dart';
+import 'hg_menu_widgets.dart';
 
 Future<InvoiceCancellation?> showInvoiceCancellationDialog(
   BuildContext context, {
@@ -97,7 +98,7 @@ class _InvoiceCancellationDialogState
               'Esta opción solo registra en la aplicación una anulación ya realizada ante el SRI o respaldada mediante nota de crédito. No anula el comprobante automáticamente en el SRI.',
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
+            HgSelectField<String>(
               initialValue: _state,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Estado'),
@@ -112,7 +113,7 @@ class _InvoiceCancellationDialogState
             ),
             if (_state == 'cancelled') ...[
               const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
+              HgSelectField<String>(
                 initialValue: _method,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Método'),

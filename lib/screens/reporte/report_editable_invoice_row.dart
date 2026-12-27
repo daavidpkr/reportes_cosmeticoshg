@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/fila_venta.dart';
 import '../../theme/hg_theme.dart';
+import '../../widgets/hg_menu_widgets.dart';
 import 'report_invoice_table.dart';
 import 'report_responsive_layout.dart';
 
@@ -159,7 +160,7 @@ class ReportEditableInvoiceRow {
           width: data.geometry.sellerWidth,
           child: Semantics(
             label: 'Vendedor de factura anulada; ANULADA no es un vendedor',
-            child: DropdownButtonFormField<String>(
+            child: HgSelectField<String>(
               initialValue: data.seller,
               isExpanded: true,
               icon: const SizedBox.shrink(),
@@ -232,7 +233,7 @@ class ReportEditableInvoiceRow {
         )
       : SizedBox(
           width: data.geometry.sellerWidth,
-          child: DropdownButtonFormField<String>(
+          child: HgSelectField<String>(
             initialValue: data.seller.isEmpty ? null : data.seller,
             isExpanded: true,
             icon: const SizedBox.shrink(),
@@ -562,7 +563,7 @@ class ReportEditableInvoiceRow {
     final value = data.cancelled ? data.cancelledSellerOption : data.seller;
     return SizedBox(
       height: 30,
-      child: DropdownButtonFormField<String>(
+      child: HgSelectField<String>(
         initialValue: value.isEmpty ? null : value,
         isExpanded: true,
         icon: const Icon(Icons.keyboard_arrow_down, size: 16),

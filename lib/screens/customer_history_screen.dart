@@ -7,6 +7,7 @@ import '../models/billing_customer.dart';
 import '../models/customer_history.dart';
 import '../models/invoice_status.dart';
 import '../services/customer_history_repository.dart';
+import '../widgets/hg_menu_widgets.dart';
 import 'reporte/report_invoice_table.dart';
 
 typedef CustomerInvoiceDetail = Future<void> Function(
@@ -515,7 +516,7 @@ class _CustomerHistoryScreenState extends State<CustomerHistoryScreen> {
               setState(() => status = item.key);
               _load();
             }),
-      DropdownButton<String>(
+      HgSelectButton<String>(
           value: sort,
           items: const [
             DropdownMenuItem(value: 'recent', child: Text('Más recientes')),

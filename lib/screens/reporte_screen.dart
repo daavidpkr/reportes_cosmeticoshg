@@ -71,6 +71,7 @@ import '../services/diagnostic_logger.dart';
 import '../services/payment_receipt_png_service.dart';
 import '../services/payment_completion.dart';
 import '../widgets/payment_receipt_prompt.dart';
+import '../widgets/hg_menu_widgets.dart';
 
 export 'reporte/report_responsive_layout.dart';
 
@@ -165,11 +166,9 @@ class ReportLogoMenu extends StatelessWidget {
       button: true,
       label: 'Menú de Cosméticos HG',
       hint: 'Abre las opciones Vendedores y Estadísticas',
-      child: PopupMenuButton<ReportDestination>(
+      child: HgActionMenuButton<ReportDestination>(
         key: const Key('report-logo-menu'),
         tooltip: 'Abrir menú de Cosméticos HG',
-        position: PopupMenuPosition.under,
-        offset: const Offset(0, 4),
         constraints: const BoxConstraints(minWidth: 220, maxWidth: 280),
         onSelected: onSelected,
         itemBuilder: (_) => [
@@ -747,7 +746,7 @@ class _ReporteScreenState extends State<ReporteScreen>
             child: Row(
               children: [
                 Expanded(
-                  child: DropdownButtonFormField<int>(
+                  child: HgSelectField<int>(
                     initialValue: mes,
                     decoration: const InputDecoration(
                       labelText: 'Mes',
@@ -1635,7 +1634,7 @@ class _ReporteScreenState extends State<ReporteScreen>
                 ),
                 const SizedBox(height: 12),
                 if (!porRango)
-                  DropdownButtonFormField<String>(
+                  HgSelectField<String>(
                     initialValue: mes,
                     decoration: const InputDecoration(
                         labelText: 'Mes', border: OutlineInputBorder()),
@@ -1649,7 +1648,7 @@ class _ReporteScreenState extends State<ReporteScreen>
                   Row(
                     children: [
                       Expanded(
-                        child: DropdownButtonFormField<String>(
+                        child: HgSelectField<String>(
                           initialValue: desde,
                           decoration: const InputDecoration(
                             labelText: 'Desde',
@@ -1669,7 +1668,7 @@ class _ReporteScreenState extends State<ReporteScreen>
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: DropdownButtonFormField<String>(
+                        child: HgSelectField<String>(
                           initialValue: hasta,
                           decoration: const InputDecoration(
                             labelText: 'Hasta',
@@ -1690,7 +1689,7 @@ class _ReporteScreenState extends State<ReporteScreen>
                     ],
                   ),
                 const SizedBox(height: 14),
-                DropdownButtonFormField<String?>(
+                HgSelectField<String?>(
                   initialValue: vendedor,
                   decoration: const InputDecoration(
                     labelText: 'Contenido',
@@ -1893,7 +1892,7 @@ class _ReporteScreenState extends State<ReporteScreen>
           title: const Text('Eliminar reporte de un cliente'),
           content: SizedBox(
             width: 440,
-            child: DropdownButtonFormField<int>(
+            child: HgSelectField<int>(
               initialValue: seleccionada.numero,
               isExpanded: true,
               decoration: const InputDecoration(

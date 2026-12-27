@@ -21,6 +21,7 @@ import '../theme/hg_theme.dart';
 import '../widgets/payment_editor_dialog.dart';
 import '../widgets/invoice_cancellation_dialog.dart';
 import '../widgets/hg_alert_dialog.dart';
+import '../widgets/hg_menu_widgets.dart';
 
 const _maxPaymentTermDays = 3650;
 const _vendedorAnulacion = 'ANULADA';
@@ -505,7 +506,7 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                         children: [
                           SizedBox(
                               width: 300,
-                              child: DropdownButtonFormField<String>(
+                              child: HgSelectField<String>(
                                 key: const ValueKey('assign-all-seller'),
                                 // ignore: deprecated_member_use
                                 value: _masivo,
@@ -1041,7 +1042,7 @@ class _CancellationDialogState extends State<_CancellationDialog> {
               'Esta opción solo registra en la aplicación una anulación ya realizada ante el SRI o respaldada mediante nota de crédito. No anula el comprobante automáticamente en el SRI.',
             ),
             const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
+            HgSelectField<String>(
               initialValue: _state,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Estado'),
@@ -1055,7 +1056,7 @@ class _CancellationDialogState extends State<_CancellationDialog> {
             ),
             if (_state == 'cancelled') ...[
               const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
+              HgSelectField<String>(
                 initialValue: _method,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Método'),

@@ -154,6 +154,7 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       themeMode: _themeMode,
       theme: ThemeData(
+        fontFamily: 'Roboto',
         colorScheme: const ColorScheme.light(
           primary: _burgundy,
           onPrimary: Colors.white,
@@ -217,6 +218,21 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
             side: BorderSide(color: _line),
           ),
         ),
+        popupMenuTheme: const PopupMenuThemeData(
+          color: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          elevation: 12,
+          shadowColor: Color(0x66000000),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(16)),
+            side: BorderSide(color: Color(0xFFB9A7B8)),
+          ),
+          textStyle: TextStyle(
+            color: _ink,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: Colors.white,
           indicatorColor: Colors.transparent,
@@ -269,6 +285,7 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
       ),
       darkTheme: ThemeData(
         brightness: Brightness.dark,
+        fontFamily: 'Roboto',
         colorScheme: const ColorScheme.dark(
           primary: Color(0xFFA84D70),
           onPrimary: Colors.white,
@@ -360,6 +377,21 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
         dialogTheme: const DialogThemeData(
           backgroundColor: Color(0xFF251C26),
           surfaceTintColor: Colors.transparent,
+        ),
+        popupMenuTheme: const PopupMenuThemeData(
+          color: Color(0xFF251C26),
+          surfaceTintColor: Colors.transparent,
+          elevation: 14,
+          shadowColor: Color(0xAA000000),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(16)),
+            side: BorderSide(color: Color(0xFF5D465B)),
+          ),
+          textStyle: TextStyle(
+            color: Color(0xFFF5EFF4),
+            fontSize: 13.5,
+            fontWeight: FontWeight.w500,
+          ),
         ),
         dropdownMenuTheme: const DropdownMenuThemeData(
           menuStyle: MenuStyle(

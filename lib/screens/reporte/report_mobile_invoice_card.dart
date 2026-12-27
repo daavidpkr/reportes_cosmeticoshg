@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'report_invoice_table.dart';
 import '../../theme/hg_theme.dart';
+import '../../widgets/hg_menu_widgets.dart';
 
 const _mobileText = Color(0xFFF5EFF4);
 const _mobileMuted = Color(0xFFCDC2CC);
@@ -214,7 +215,7 @@ class ReportMobileInvoiceCard extends StatelessWidget {
       decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(99)),
-      child: DropdownButton<String>(
+      child: HgSelectButton<String>(
         value: value,
         isDense: true,
         isExpanded: true,

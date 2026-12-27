@@ -12,6 +12,7 @@ import '../../services/catalog_pdf_service.dart';
 import '../../services/catalog_repository.dart';
 import '../../services/document_download_service.dart';
 import '../../theme/hg_theme.dart';
+import '../../widgets/hg_menu_widgets.dart';
 import 'catalog_cover.dart';
 import 'catalog_viewer_screen.dart';
 
@@ -778,7 +779,7 @@ class _CatalogsScreenState extends State<CatalogsScreen> {
                     ? () => _download(catalog)
                     : null,
                 icon: const Icon(Icons.download_outlined)),
-            PopupMenuButton<String>(
+            HgActionMenuButton<String>(
               tooltip: 'Administrar catálogo',
               onSelected: (value) => _action(catalog, value),
               itemBuilder: (_) => [
