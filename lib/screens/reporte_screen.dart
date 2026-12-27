@@ -25,6 +25,7 @@ import '../services/vendedores_store.dart';
 import '../theme/hg_theme.dart';
 import '../widgets/invoice_cancellation_dialog.dart';
 import '../widgets/payment_editor_dialog.dart';
+import '../widgets/hg_alert_dialog.dart';
 
 import 'carga_facturas_screen.dart';
 import 'cobros_mensuales_view.dart';
@@ -739,7 +740,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, actualizar) => AlertDialog(
+        builder: (context, actualizar) => HgAlertDialog(
           title: const Text('Crear nuevo reporte'),
           content: SizedBox(
             width: 340,
@@ -937,7 +938,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     if (fila.anulada && canonical != null) {
       final confirmar = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
+        builder: (dialogContext) => HgAlertDialog(
           title: const Text('Reactivar factura'),
           content: const Text(
             '¿Reactivar factura? Sus valores volverán a incluirse en los reportes',
@@ -1069,7 +1070,7 @@ class _ReporteScreenState extends State<ReporteScreen>
       final confirmado = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
+        builder: (dialogContext) => HgAlertDialog(
           title: const Text('Eliminar este abono'),
           content: Text(
             '¿Eliminar este abono? Esta acción modificará el total pagado y el saldo pendiente.\n\n'
@@ -1101,7 +1102,7 @@ class _ReporteScreenState extends State<ReporteScreen>
       final confirmado = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
+        builder: (dialogContext) => HgAlertDialog(
           title: const Text('Confirmar cambios del abono'),
           content: Text(
             'Valor: \$${abono.valor.toStringAsFixed(2)} → \$${pagoResultado.valor.toStringAsFixed(2)}\n'
@@ -1336,7 +1337,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     );
     final days = await showDialog<int>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HgAlertDialog(
         title: const Text('Plazo habitual de pago'),
         content: TextField(
           controller: input,
@@ -1368,7 +1369,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     if (!mounted) return null;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HgAlertDialog(
         title: const Text('Confirmar plazo'),
         content: Text(
           impacted == 0
@@ -1398,7 +1399,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   Future<void> _scheduleProfileCustomer(BillingCustomer customer) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HgAlertDialog(
         title: const Text('Programar facturas pendientes'),
         content: Text(
           'Se programarán las facturas elegibles de ${customer.name} sin modificar recordatorios existentes.',
@@ -1422,7 +1423,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   Future<bool> _deleteProfileCustomer(BillingCustomer customer) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HgAlertDialog(
         title: const Text('Eliminar cliente'),
         content: const Text(
           'Se quitará al cliente del apartado Clientes. Sus facturas, abonos y recordatorios se conservarán.',
@@ -1615,7 +1616,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     final opcion = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, actualizar) => AlertDialog(
+        builder: (context, actualizar) => HgAlertDialog(
           title: const Text('Descargar PDF'),
           content: SizedBox(
             width: 430,
@@ -1804,7 +1805,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, actualizar) => AlertDialog(
+        builder: (context, actualizar) => HgAlertDialog(
           title: const Text('Eliminar reporte'),
           content: SizedBox(
             width: 430,
@@ -1888,7 +1889,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     final elegir = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, actualizar) => AlertDialog(
+        builder: (context, actualizar) => HgAlertDialog(
           title: const Text('Eliminar reporte de un cliente'),
           content: SizedBox(
             width: 440,
@@ -1940,7 +1941,7 @@ class _ReporteScreenState extends State<ReporteScreen>
         : seleccionada.cliente;
     final confirmar = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => HgAlertDialog(
         title: const Text('Confirmar eliminación'),
         content: Text(
           '¿Deseas eliminar del reporte de ${_reportes.activo.nombre} el registro de $cliente?',
@@ -1996,7 +1997,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     final controller = TextEditingController(text: _filtrosColumnas[columna]);
     final valor = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => HgAlertDialog(
         title: Text('Filtrar $titulo'),
         content: TextField(
           controller: controller,

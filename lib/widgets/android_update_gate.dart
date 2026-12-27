@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/updates_screen.dart';
 import '../services/android_update_controller.dart';
+import 'hg_alert_dialog.dart';
 
 class AndroidUpdateGate extends StatefulWidget {
   const AndroidUpdateGate({required this.child, super.key});
@@ -48,8 +49,9 @@ class _AndroidUpdateGateState extends State<AndroidUpdateGate> {
     if (!mounted || _controller.manifest?.build != build) return;
     final now = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => HgAlertDialog(
         title: Text(_controller.manifest!.title),
+        icon: Icons.system_update_alt_outlined,
         content: Text(
           'Versión ${_controller.manifest!.version} '
           '(${_controller.manifest!.build})\n\n${_controller.manifest!.description}',

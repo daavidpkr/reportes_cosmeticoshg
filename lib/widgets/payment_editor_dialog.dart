@@ -86,7 +86,9 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   var fullPayment = initialFullPayment || lockFullPayment;
   var saving = false;
   String? paymentMethod = initialPayment.metodoPago ?? 'efectivo';
-  var showComment = commentController.text.trim().isNotEmpty;
+  // The comment is part of the payment record and must be directly editable
+  // when a payment is prepared, even when the existing comment is empty.
+  var showComment = true;
   if (fullPayment && availableBalance > .005) {
     amountController.text = availableBalance.toStringAsFixed(2);
   }
@@ -347,6 +349,13 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                         ),
                     ],
                   ),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text('Selecciona un método de pago.'),
+                    ),
+                  ),
                   if (paymentMethod == 'cheque') ...[
                     const SizedBox(height: 12),
                     _responsivePaymentField(
@@ -548,7 +557,12 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                     );
                   },
             child: Text(
-                saving ? 'Guardando...' : _saveLabel(amountController.text)),
+              saving
+                  ? 'Guardando...'
+                  : initialFullPayment
+                      ? 'Guardar'
+                      : _saveLabel(amountController.text),
+            ),
           ),
         ],
       ),
@@ -564,17 +578,17 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   return result;
 }
 
+String _saveLabel(String raw) {
+  final amount = double.tryParse(raw.trim().replaceAll(',', '.'));
+  return amount != null && amount > 0
+      ? 'Guardar \$${amount.toStringAsFixed(2)}'
+      : 'Guardar abono';
+}
+
 String _formatDate(DateTime value) =>
     '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
 
 double _remainingBalance(String raw, double available) {
   final amount = double.tryParse(raw.trim().replaceAll(',', '.')) ?? 0;
   return (available - amount).clamp(0, double.infinity).toDouble();
-}
-
-String _saveLabel(String raw) {
-  final amount = double.tryParse(raw.trim().replaceAll(',', '.'));
-  return amount != null && amount > 0
-      ? 'Guardar \$${amount.toStringAsFixed(2)}'
-      : 'Guardar abono';
 }

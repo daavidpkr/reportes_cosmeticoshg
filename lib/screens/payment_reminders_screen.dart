@@ -13,6 +13,7 @@ import '../services/notification_schedule.dart';
 import '../services/customer_terms_repository.dart';
 import '../services/payment_reminders_repository.dart';
 import '../widgets/notification_permission_dialog.dart';
+import '../widgets/hg_dialog_shell.dart';
 
 class PaymentRemindersScreen extends StatefulWidget {
   const PaymentRemindersScreen({
@@ -412,18 +413,24 @@ class _ReminderEditorState extends State<_ReminderEditor> {
     if (plan.manualSchedule && proposed != plan.currentPaymentDate) {
       confirmManual = await showDialog<bool>(
               context: context,
-              builder: (context) => AlertDialog(
-                    title: const Text('Programación manual existente'),
-                    content: Text(
+              builder: (context) => HgDialogShell(
+                    title: 'Programación manual existente',
+                    subtitle: '¿Deseas reemplazarla?',
+                    icon: Icons.swap_horiz,
+                    maxWidth: 520,
+                    onClose: () => Navigator.pop(context, false),
+                    footer: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton(
+                              onPressed: () => Navigator.pop(context, false),
+                              child: const Text('Conservar manual')),
+                          FilledButton(
+                              onPressed: () => Navigator.pop(context, true),
+                              child: const Text('Reemplazar')),
+                        ]),
+                    child: Text(
                         'Fecha manual: ${plan.currentPaymentDate == null ? 'Sin fecha' : PaymentRemindersScreenStateHelper.format(plan.currentPaymentDate!)}\nFecha calculada: ${proposed == null ? 'Sin fecha' : PaymentRemindersScreenStateHelper.format(proposed)}\n¿Deseas reemplazarla?'),
-                    actions: [
-                      TextButton(
-                          onPressed: () => Navigator.pop(context, false),
-                          child: const Text('Conservar manual')),
-                      FilledButton(
-                          onPressed: () => Navigator.pop(context, true),
-                          child: const Text('Reemplazar')),
-                    ],
                   )) ??
           false;
       if (!confirmManual) return;

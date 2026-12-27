@@ -20,6 +20,7 @@ import '../services/vendedores_store.dart';
 import '../theme/hg_theme.dart';
 import '../widgets/payment_editor_dialog.dart';
 import '../widgets/invoice_cancellation_dialog.dart';
+import '../widgets/hg_alert_dialog.dart';
 
 const _maxPaymentTermDays = 3650;
 const _vendedorAnulacion = 'ANULADA';
@@ -53,7 +54,7 @@ class InvoiceIssuesDialog extends StatelessWidget {
   final InvoiceBatchReview review;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => HgAlertDialog(
         title: const Text('No hay facturas para importar'),
         content: SizedBox(
           width: 560,
@@ -174,7 +175,7 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
     if (_asignadas > 0) {
       final replace = await showDialog<bool>(
         context: context,
-        builder: (_) => AlertDialog(
+        builder: (_) => HgAlertDialog(
           title: const Text('Reemplazar asignaciones'),
           content: const Text(
               'Ya existen selecciones individuales. ¿Deseas reemplazarlas todas?'),
@@ -229,7 +230,7 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
       await showDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (_) => AlertDialog(
+        builder: (_) => HgAlertDialog(
           title: const Text('Quitar pago completo'),
           content: Text('$message\n\n¿Deseas continuar?'),
           actions: [
@@ -333,7 +334,7 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
         items.fold<double>(0, (sum, item) => sum + item.factura.total);
     final confirmed = await showDialog<bool>(
           context: context,
-          builder: (_) => AlertDialog(
+          builder: (_) => HgAlertDialog(
             title: const Text('Marcar todas como pagadas'),
             content: Text('${items.length} factura(s) por un total de '
                 '\$${total.toStringAsFixed(2)}. Los pagos quedarán como borradores hasta importar.'),
@@ -363,7 +364,7 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
     if (items.isEmpty) return;
     final confirmed = await showDialog<bool>(
           context: context,
-          builder: (_) => AlertDialog(
+          builder: (_) => HgAlertDialog(
             title: const Text('Quitar pagos de todas'),
             content: Text(
                 'Se quitarán los pagos de ${items.length} factura(s) antes de importar.'),
@@ -391,7 +392,7 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
     if (_asignadas == 0) return true;
     return await showDialog<bool>(
           context: context,
-          builder: (_) => AlertDialog(
+          builder: (_) => HgAlertDialog(
             title: const Text('Descartar asignaciones'),
             content: const Text(
                 'Las selecciones de vendedor se perderán y no se importará ninguna factura.'),
@@ -422,351 +423,383 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
         }
       },
       child: Dialog(
+        backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.all(12),
         child: SafeArea(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1050, maxHeight: 820),
-            child: Column(children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
-                child: Row(children: [
-                  Expanded(
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                        const Text('Revisar facturas',
-                            style: TextStyle(
-                                fontSize: 24, fontWeight: FontWeight.w700)),
-                        const Text('Asigna vendedor y plazo antes de importar',
-                            style: TextStyle(
-                                fontSize: 13.5, color: Color(0xffbbafba))),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xff171217),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xff493a49)),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(21),
+                child: Column(children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 8, 12),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xff591530), Color(0xff3d1a4a)],
+                      ),
+                    ),
+                    child: Row(children: [
+                      Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                            const Text('Revisar facturas',
+                                style: TextStyle(
+                                    fontSize: 24, fontWeight: FontWeight.w700)),
+                            const Text(
+                                'Asigna vendedor y plazo antes de importar',
+                                style: TextStyle(
+                                    fontSize: 13.5, color: Color(0xffbbafba))),
+                            Text(
+                                '$_asignadas con vendedor · $_plazosPendientes plazos pendientes'),
+                          ])),
+                      IconButton(
+                          tooltip: 'Cancelar importación',
+                          onPressed: () async {
+                            if (await _confirmarDescarte() && context.mounted) {
+                              Navigator.pop(context);
+                            }
+                          },
+                          icon: const Icon(Icons.close)),
+                    ]),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(9),
+                          child: LinearProgressIndicator(
+                            minHeight: 7,
+                            value: widget.review.invoices.isEmpty
+                                ? 0
+                                : _asignadas / widget.review.invoices.length,
+                            backgroundColor: const Color(0xff2d232e),
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                                Color(0xff72b88a)),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
                         Text(
-                            '$_asignadas con vendedor · $_plazosPendientes plazos pendientes'),
-                      ])),
-                  IconButton(
-                      tooltip: 'Cancelar importación',
-                      onPressed: () async {
-                        if (await _confirmarDescarte() && context.mounted) {
-                          Navigator.pop(context);
-                        }
-                      },
-                      icon: const Icon(Icons.close)),
+                            '$_asignadas de ${widget.review.invoices.length} con vendedor · $_plazosPendientes sin plazo',
+                            style: const TextStyle(
+                                color: Color(0xffbbafba), fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          SizedBox(
+                              width: 300,
+                              child: DropdownButtonFormField<String>(
+                                key: const ValueKey('assign-all-seller'),
+                                // ignore: deprecated_member_use
+                                value: _masivo,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                    labelText: 'Asignar vendedor a todas'),
+                                items: [
+                                  const DropdownMenuItem(
+                                    value: _vendedorAnulacion,
+                                    child: Text(_vendedorAnulacion),
+                                  ),
+                                  ...widget.vendedores.map((v) =>
+                                      DropdownMenuItem(
+                                          value: v.codigo,
+                                          child: Text(v.etiqueta,
+                                              overflow:
+                                                  TextOverflow.ellipsis))),
+                                ],
+                                onChanged: (value) {
+                                  if (value != null) _aplicarATodas(value);
+                                },
+                              )),
+                          SizedBox(
+                              width: 190,
+                              child: TextFormField(
+                                initialValue: _plazoMasivo,
+                                enabled: widget.review.invoices.any((item) =>
+                                    !item.termEstablished &&
+                                    !item.customerAmbiguous),
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly
+                                ],
+                                decoration: const InputDecoration(
+                                    labelText: 'Asignar días a pendientes'),
+                                onChanged: (value) {
+                                  final days = int.tryParse(value);
+                                  final validDays = days != null &&
+                                          days >= 0 &&
+                                          days <= _maxPaymentTermDays
+                                      ? days
+                                      : null;
+                                  setState(() {
+                                    _plazoMasivo = value;
+                                    for (final invoice in widget.review.invoices
+                                        .where((i) =>
+                                            !i.termEstablished &&
+                                            !i.customerAmbiguous)) {
+                                      invoice.paymentTermDays = validDays;
+                                    }
+                                  });
+                                },
+                              )),
+                        ]),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                          children: List.generate(3, (index) {
+                        const labels = [
+                          'Sin plazo de días',
+                          'Al contado',
+                          'A crédito'
+                        ];
+                        final enabled = tabCounts[index] > 0;
+                        final colors = Theme.of(context).colorScheme;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: InkWell(
+                            key: ValueKey('invoice-tab-$index'),
+                            onTap: enabled
+                                ? () => setState(() => _selectedTab = index)
+                                : null,
+                            borderRadius: BorderRadius.circular(12),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: activeTab == index
+                                    ? colors.primaryContainer
+                                    : colors.surface,
+                                border: Border.all(
+                                    color: activeTab == index
+                                        ? colors.primary
+                                        : colors.outlineVariant,
+                                    width: activeTab == index ? 2 : 1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(labels[index],
+                                        style: TextStyle(
+                                            fontWeight: activeTab == index
+                                                ? FontWeight.w800
+                                                : FontWeight.w600,
+                                            color: enabled
+                                                ? null
+                                                : colors.onSurface
+                                                    .withValues(alpha: .45))),
+                                    const SizedBox(width: 8),
+                                    CircleAvatar(
+                                        radius: 10,
+                                        backgroundColor: enabled
+                                            ? colors.secondaryContainer
+                                            : colors.surfaceContainerHighest,
+                                        child: Text('${tabCounts[index]}',
+                                            style:
+                                                const TextStyle(fontSize: 11))),
+                                  ]),
+                            ),
+                          ),
+                        );
+                      })),
+                    ),
+                  ),
+                  if (_faltanVendedores > 0)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                      child: Text(
+                        'Faltan $_faltanVendedores factura(s) normales sin vendedor; no se puede importar.',
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error),
+                      ),
+                    ),
+                  if (activeTab == 1)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                      child: Wrap(spacing: 8, children: [
+                        OutlinedButton.icon(
+                          onPressed: _pagablesEnContado.isEmpty
+                              ? null
+                              : _marcarTodasComoPagadas,
+                          icon: const Icon(Icons.done_all),
+                          label: const Text('Marcar todas como pagadas'),
+                        ),
+                        TextButton(
+                          onPressed: widget.review.invoices.any((item) =>
+                                  _esContado(item) && item.pago != null)
+                              ? _quitarPagosDeTodas
+                              : null,
+                          child: const Text('Quitar pagos de todas'),
+                        ),
+                      ]),
+                    ),
+                  if (widget.vendedores.isEmpty)
+                    const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text(
+                            'No hay vendedores disponibles en el catálogo sincronizado; ANULADA sigue disponible.')),
+                  if (widget.review.invoices
+                      .any((item) => item.customerAmbiguous))
+                    Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                            'Hay clientes ambiguos. Corrige o vincula su perfil antes de importar; no se seleccionará uno automáticamente.',
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error))),
+                  const Divider(),
+                  Expanded(
+                      child: ListView.builder(
+                    shrinkWrap: true,
+                    scrollCacheExtent: const ScrollCacheExtent.pixels(2000),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    itemCount: visibles.length,
+                    itemBuilder: (_, index) {
+                      final invoice = visibles[index];
+                      final firstForCustomer = widget.review.invoices
+                          .firstWhere((item) =>
+                              item.customerKey == invoice.customerKey);
+                      return _InvoiceReviewCard(
+                          invoice: invoice,
+                          showTermEditor: identical(invoice, firstForCustomer),
+                          vendedores: widget.vendedores,
+                          onSellerChanged: (value) =>
+                              _cambiarVendedor(invoice, value),
+                          onEditPayment: () => _editarPago(invoice),
+                          onRemovePayment: () => _quitarPago(invoice),
+                          onTermChanged: (days) => setState(() {
+                                for (final sameCustomer
+                                    in widget.review.invoices.where((item) =>
+                                        item.customerKey ==
+                                            invoice.customerKey &&
+                                        !item.termEstablished)) {
+                                  sameCustomer.paymentTermDays = days;
+                                }
+                              }),
+                          onEsmalteChanged: (value) =>
+                              setState(() => invoice.esmaltes = value));
+                    },
+                  )),
+                  if (widget.review.fileIssues.isNotEmpty ||
+                      widget.review.issues.isNotEmpty)
+                    ExpansionTile(
+                        title: Text(
+                            '${widget.review.fileIssues.length + widget.review.issues.length} archivo(s) omitido(s)'),
+                        children: [
+                          ...widget.review.fileIssues.map((e) => ListTile(
+                              dense: true,
+                              title: Text(e.fileName),
+                              subtitle: Text(e.message))),
+                          ...widget.review.issues.map((e) => ListTile(
+                              dense: true,
+                              title: Text(e.fileName),
+                              subtitle: Text(e.message))),
+                        ]),
+                  SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              TextButton(
+                                  onPressed: _guardando
+                                      ? null
+                                      : () async {
+                                          if (await _confirmarDescarte() &&
+                                              context.mounted) {
+                                            Navigator.pop(context);
+                                          }
+                                        },
+                                  child: const Text('Cancelar')),
+                              FilledButton.icon(
+                                  key: const ValueKey('confirm-invoice-import'),
+                                  onPressed: _faltanVendedores > 0 ||
+                                          !_plazosListos ||
+                                          _guardando
+                                      ? null
+                                      : () async {
+                                          final invalid = widget.review.invoices
+                                              .where((item) =>
+                                                  item.cancellation == null &&
+                                                  !widget.vendedores.any(
+                                                      (seller) =>
+                                                          seller.codigo ==
+                                                          item.vendedor))
+                                              .toList();
+                                          if (invalid.isNotEmpty) {
+                                            await showDialog<void>(
+                                              context: context,
+                                              builder: (_) => HgAlertDialog(
+                                                title: const Text(
+                                                    'Vendedor inválido'),
+                                                content: Text(invalid
+                                                    .map((item) =>
+                                                        'Factura ${item.factura.secuencial}: ${item.vendedor ?? 'vacío'}')
+                                                    .join('\n')),
+                                                actions: [
+                                                  TextButton(
+                                                      onPressed: () =>
+                                                          Navigator.pop(
+                                                              context),
+                                                      child:
+                                                          const Text('Cerrar'))
+                                                ],
+                                              ),
+                                            );
+                                            return;
+                                          }
+                                          setState(() => _guardando = true);
+                                          Navigator.pop(
+                                              context,
+                                              widget.review.invoices
+                                                  .map((item) => FacturaAsignada(
+                                                      factura: item.factura,
+                                                      vendedor: canonicalSellerCode(
+                                                              item.vendedor,
+                                                              widget
+                                                                  .vendedores) ??
+                                                          '',
+                                                      paymentTermDays: item
+                                                              .termEstablished
+                                                          ? null
+                                                          : item
+                                                              .paymentTermDays,
+                                                      pago: item.pago,
+                                                      cancellation:
+                                                          item.cancellation))
+                                                  .toList());
+                                        },
+                                  icon: const Icon(Icons.upload_file),
+                                  label: const Text('Importar facturas')),
+                            ]),
+                      )),
                 ]),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(9),
-                      child: LinearProgressIndicator(
-                        minHeight: 7,
-                        value: widget.review.invoices.isEmpty
-                            ? 0
-                            : _asignadas / widget.review.invoices.length,
-                        backgroundColor: const Color(0xff2d232e),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                            Color(0xff72b88a)),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                        '$_asignadas de ${widget.review.invoices.length} con vendedor · $_plazosPendientes sin plazo',
-                        style: const TextStyle(
-                            color: Color(0xffbbafba), fontSize: 12.5)),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      SizedBox(
-                          width: 300,
-                          child: DropdownButtonFormField<String>(
-                            key: const ValueKey('assign-all-seller'),
-                            // ignore: deprecated_member_use
-                            value: _masivo,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                                labelText: 'Asignar vendedor a todas'),
-                            items: [
-                              const DropdownMenuItem(
-                                value: _vendedorAnulacion,
-                                child: Text(_vendedorAnulacion),
-                              ),
-                              ...widget.vendedores.map((v) => DropdownMenuItem(
-                                  value: v.codigo,
-                                  child: Text(v.etiqueta,
-                                      overflow: TextOverflow.ellipsis))),
-                            ],
-                            onChanged: (value) {
-                              if (value != null) _aplicarATodas(value);
-                            },
-                          )),
-                      SizedBox(
-                          width: 190,
-                          child: TextFormField(
-                            initialValue: _plazoMasivo,
-                            enabled: widget.review.invoices.any((item) =>
-                                !item.termEstablished &&
-                                !item.customerAmbiguous),
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly
-                            ],
-                            decoration: const InputDecoration(
-                                labelText: 'Asignar días a pendientes'),
-                            onChanged: (value) {
-                              final days = int.tryParse(value);
-                              final validDays = days != null &&
-                                      days >= 0 &&
-                                      days <= _maxPaymentTermDays
-                                  ? days
-                                  : null;
-                              setState(() {
-                                _plazoMasivo = value;
-                                for (final invoice in widget.review.invoices
-                                    .where((i) =>
-                                        !i.termEstablished &&
-                                        !i.customerAmbiguous)) {
-                                  invoice.paymentTermDays = validDays;
-                                }
-                              });
-                            },
-                          )),
-                    ]),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                      children: List.generate(3, (index) {
-                    const labels = [
-                      'Sin plazo de días',
-                      'Al contado',
-                      'A crédito'
-                    ];
-                    final enabled = tabCounts[index] > 0;
-                    final colors = Theme.of(context).colorScheme;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: InkWell(
-                        key: ValueKey('invoice-tab-$index'),
-                        onTap: enabled
-                            ? () => setState(() => _selectedTab = index)
-                            : null,
-                        borderRadius: BorderRadius.circular(12),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: activeTab == index
-                                ? colors.primaryContainer
-                                : colors.surface,
-                            border: Border.all(
-                                color: activeTab == index
-                                    ? colors.primary
-                                    : colors.outlineVariant,
-                                width: activeTab == index ? 2 : 1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Text(labels[index],
-                                style: TextStyle(
-                                    fontWeight: activeTab == index
-                                        ? FontWeight.w800
-                                        : FontWeight.w600,
-                                    color: enabled
-                                        ? null
-                                        : colors.onSurface
-                                            .withValues(alpha: .45))),
-                            const SizedBox(width: 8),
-                            CircleAvatar(
-                                radius: 10,
-                                backgroundColor: enabled
-                                    ? colors.secondaryContainer
-                                    : colors.surfaceContainerHighest,
-                                child: Text('${tabCounts[index]}',
-                                    style: const TextStyle(fontSize: 11))),
-                          ]),
-                        ),
-                      ),
-                    );
-                  })),
-                ),
-              ),
-              if (_faltanVendedores > 0)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                  child: Text(
-                    'Faltan $_faltanVendedores factura(s) normales sin vendedor; no se puede importar.',
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error),
-                  ),
-                ),
-              if (activeTab == 1)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                  child: Wrap(spacing: 8, children: [
-                    OutlinedButton.icon(
-                      onPressed: _pagablesEnContado.isEmpty
-                          ? null
-                          : _marcarTodasComoPagadas,
-                      icon: const Icon(Icons.done_all),
-                      label: const Text('Marcar todas como pagadas'),
-                    ),
-                    TextButton(
-                      onPressed: widget.review.invoices.any(
-                              (item) => _esContado(item) && item.pago != null)
-                          ? _quitarPagosDeTodas
-                          : null,
-                      child: const Text('Quitar pagos de todas'),
-                    ),
-                  ]),
-                ),
-              if (widget.vendedores.isEmpty)
-                const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: Text(
-                        'No hay vendedores disponibles en el catálogo sincronizado; ANULADA sigue disponible.')),
-              if (widget.review.invoices.any((item) => item.customerAmbiguous))
-                Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(
-                        'Hay clientes ambiguos. Corrige o vincula su perfil antes de importar; no se seleccionará uno automáticamente.',
-                        style: TextStyle(
-                            color: Theme.of(context).colorScheme.error))),
-              const Divider(),
-              Expanded(
-                  child: ListView.builder(
-                shrinkWrap: true,
-                scrollCacheExtent: const ScrollCacheExtent.pixels(2000),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                itemCount: visibles.length,
-                itemBuilder: (_, index) {
-                  final invoice = visibles[index];
-                  final firstForCustomer = widget.review.invoices.firstWhere(
-                      (item) => item.customerKey == invoice.customerKey);
-                  return _InvoiceReviewCard(
-                      invoice: invoice,
-                      showTermEditor: identical(invoice, firstForCustomer),
-                      vendedores: widget.vendedores,
-                      onSellerChanged: (value) =>
-                          _cambiarVendedor(invoice, value),
-                      onEditPayment: () => _editarPago(invoice),
-                      onRemovePayment: () => _quitarPago(invoice),
-                      onTermChanged: (days) => setState(() {
-                            for (final sameCustomer in widget.review.invoices
-                                .where((item) =>
-                                    item.customerKey == invoice.customerKey &&
-                                    !item.termEstablished)) {
-                              sameCustomer.paymentTermDays = days;
-                            }
-                          }),
-                      onEsmalteChanged: (value) =>
-                          setState(() => invoice.esmaltes = value));
-                },
-              )),
-              if (widget.review.fileIssues.isNotEmpty ||
-                  widget.review.issues.isNotEmpty)
-                ExpansionTile(
-                    title: Text(
-                        '${widget.review.fileIssues.length + widget.review.issues.length} archivo(s) omitido(s)'),
-                    children: [
-                      ...widget.review.fileIssues.map((e) => ListTile(
-                          dense: true,
-                          title: Text(e.fileName),
-                          subtitle: Text(e.message))),
-                      ...widget.review.issues.map((e) => ListTile(
-                          dense: true,
-                          title: Text(e.fileName),
-                          subtitle: Text(e.message))),
-                    ]),
-              SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Wrap(
-                        alignment: WrapAlignment.end,
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          TextButton(
-                              onPressed: _guardando
-                                  ? null
-                                  : () async {
-                                      if (await _confirmarDescarte() &&
-                                          context.mounted) {
-                                        Navigator.pop(context);
-                                      }
-                                    },
-                              child: const Text('Cancelar')),
-                          FilledButton.icon(
-                              key: const ValueKey('confirm-invoice-import'),
-                              onPressed: _faltanVendedores > 0 ||
-                                      !_plazosListos ||
-                                      _guardando
-                                  ? null
-                                  : () async {
-                                      final invalid = widget.review.invoices
-                                          .where((item) =>
-                                              item.cancellation == null &&
-                                              !widget.vendedores.any((seller) =>
-                                                  seller.codigo ==
-                                                  item.vendedor))
-                                          .toList();
-                                      if (invalid.isNotEmpty) {
-                                        await showDialog<void>(
-                                          context: context,
-                                          builder: (_) => AlertDialog(
-                                            title:
-                                                const Text('Vendedor inválido'),
-                                            content: Text(invalid
-                                                .map((item) =>
-                                                    'Factura ${item.factura.secuencial}: ${item.vendedor ?? 'vacío'}')
-                                                .join('\n')),
-                                            actions: [
-                                              TextButton(
-                                                  onPressed: () =>
-                                                      Navigator.pop(context),
-                                                  child: const Text('Cerrar'))
-                                            ],
-                                          ),
-                                        );
-                                        return;
-                                      }
-                                      setState(() => _guardando = true);
-                                      Navigator.pop(
-                                          context,
-                                          widget.review.invoices
-                                              .map((item) => FacturaAsignada(
-                                                  factura: item.factura,
-                                                  vendedor: canonicalSellerCode(
-                                                          item.vendedor,
-                                                          widget.vendedores) ??
-                                                      '',
-                                                  paymentTermDays: item
-                                                          .termEstablished
-                                                      ? null
-                                                      : item.paymentTermDays,
-                                                  pago: item.pago,
-                                                  cancellation:
-                                                      item.cancellation))
-                                              .toList());
-                                    },
-                              icon: const Icon(Icons.upload_file),
-                              label: const Text('Importar facturas')),
-                        ]),
-                  )),
-            ]),
+            ),
           ),
         ),
       ),
@@ -1000,7 +1033,7 @@ class _CancellationDialogState extends State<_CancellationDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => HgAlertDialog(
         title: Text('Estado de factura ${widget.reference}'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [

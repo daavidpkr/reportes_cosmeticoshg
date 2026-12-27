@@ -37,6 +37,7 @@ class CatalogViewerScreen extends StatefulWidget {
 class _CatalogViewerScreenState extends State<CatalogViewerScreen> {
   PdfControllerPinch? _pinchController;
   PdfController? _simpleController;
+  Future<PdfDocument>? _documentFuture;
   final TransformationController _desktopTransform = TransformationController();
   late final CatalogFullscreenController _fullscreenController;
   late final TextEditingController _pageController;
@@ -57,6 +58,7 @@ class _CatalogViewerScreenState extends State<CatalogViewerScreen> {
       _startupError = 'El archivo recibido está vacío o no comienza con %PDF-.';
     } else {
       final document = PdfDocument.openData(Uint8List.fromList(widget.bytes));
+      _documentFuture = document;
       if (usesPinchCatalogViewer(defaultTargetPlatform, isWeb: kIsWeb)) {
         _pinchController = PdfControllerPinch(document: document);
       } else {
@@ -386,6 +388,98 @@ class _CatalogViewerScreenState extends State<CatalogViewerScreen> {
     );
   }
 
+  Future<PdfPageImage?> _thumbnail(PdfDocument document, int pageNumber) async {
+    final page = await document.getPage(pageNumber);
+    try {
+      return await page.render(
+        width: 88,
+        height: 118,
+        format: PdfPageImageFormat.jpeg,
+        quality: 72,
+        backgroundColor: '#FFFFFF',
+      );
+    } finally {
+      await page.close();
+    }
+  }
+
+  Widget _thumbnailRail() {
+    final documentFuture = _documentFuture;
+    if (documentFuture == null || _pages < 1) return const SizedBox.shrink();
+    return SizedBox(
+      width: 112,
+      child: FutureBuilder<PdfDocument>(
+        future: documentFuture,
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) return const SizedBox.shrink();
+          return ListView.builder(
+            key: const Key('viewer-thumbnails'),
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+            itemCount: _pages,
+            itemBuilder: (context, index) {
+              final page = index + 1;
+              final active = page == _page;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InkWell(
+                  key: ValueKey('viewer-thumbnail-$page'),
+                  onTap: () => _animateToPage(page),
+                  borderRadius: BorderRadius.circular(8),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF251C26),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: active
+                            ? const Color(0xFFC9A8D4)
+                            : const Color(0xFF493A49),
+                        width: active ? 2 : 1,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        FutureBuilder<PdfPageImage?>(
+                          future: _thumbnail(snapshot.data!, page),
+                          builder: (context, image) {
+                            if (!image.hasData) {
+                              return const SizedBox(
+                                height: 118,
+                                child: Center(
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 1.5)),
+                              );
+                            }
+                            return Image.memory(image.data!.bytes,
+                                height: 118,
+                                width: 88,
+                                fit: BoxFit.contain,
+                                gaplessPlayback: true);
+                          },
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Text('$page',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight:
+                                    active ? FontWeight.w800 : FontWeight.w500,
+                                color: active
+                                    ? const Color(0xFFC9A8D4)
+                                    : const Color(0xFFBBAFBA),
+                              )),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final oldVersion = widget.cachedVersion != null &&
@@ -404,35 +498,66 @@ class _CatalogViewerScreenState extends State<CatalogViewerScreen> {
           child: Scaffold(
             appBar: _fullScreen
                 ? null
-                : AppBar(
-                    title: Text(
-                      widget.catalog.title,
-                      overflow: TextOverflow.ellipsis,
+                : PreferredSize(
+                    preferredSize: const Size.fromHeight(60),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFF591530), Color(0xFF3D1A4A)],
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            tooltip: 'Volver',
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(Icons.arrow_back),
+                          ),
+                          Expanded(
+                            child: Text(
+                              widget.catalog.title,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 16.5, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          IconButton(
+                            key: const Key('viewer-enter-fullscreen'),
+                            tooltip: 'Pantalla completa',
+                            onPressed: _enterFullScreen,
+                            icon: const Icon(Icons.fullscreen),
+                          ),
+                          IconButton(
+                            tooltip: 'Descargar',
+                            onPressed: _startupError == null ? _download : null,
+                            icon: const Icon(Icons.download_outlined),
+                          ),
+                          IconButton(
+                            tooltip: 'Compartir',
+                            onPressed: _startupError == null ? _share : null,
+                            icon: const Icon(Icons.share_outlined),
+                          ),
+                          IconButton(
+                            tooltip: 'Abrir con otra aplicaciÃ³n',
+                            onPressed:
+                                _startupError == null ? _openExternal : null,
+                            icon: const Icon(Icons.open_in_new),
+                          ),
+                        ],
+                      ),
                     ),
-                    actions: [
-                      IconButton(
-                        key: const Key('viewer-enter-fullscreen'),
-                        tooltip: 'Pantalla completa',
-                        onPressed: _enterFullScreen,
-                        icon: const Icon(Icons.fullscreen),
-                      ),
-                      IconButton(
-                        tooltip: 'Descargar',
-                        onPressed: _startupError == null ? _download : null,
-                        icon: const Icon(Icons.download_outlined),
-                      ),
-                      IconButton(
-                        tooltip: 'Compartir',
-                        onPressed: _startupError == null ? _share : null,
-                        icon: const Icon(Icons.share_outlined),
-                      ),
+                  ),
+            /* legacy AppBar body removed
                       IconButton(
                         tooltip: 'Abrir con otra aplicación',
                         onPressed: _startupError == null ? _openExternal : null,
                         icon: const Icon(Icons.open_in_new),
                       ),
                     ],
-                  ),
+                  ),*/
             body: Stack(
               children: [
                 Column(
@@ -454,12 +579,17 @@ class _CatalogViewerScreenState extends State<CatalogViewerScreen> {
                       ),
                     ),
                     Expanded(
-                      child: ColoredBox(
-                        key: const Key('viewer-pdf-surface'),
-                        color: Theme.of(context)
-                            .colorScheme
-                            .surfaceContainerHighest,
-                        child: _pdfViewer(),
+                      child: Row(
+                        children: [
+                          if (!_fullScreen) _thumbnailRail(),
+                          Expanded(
+                            child: ColoredBox(
+                              key: const Key('viewer-pdf-surface'),
+                              color: const Color(0xFF100C10),
+                              child: _pdfViewer(),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     Visibility(

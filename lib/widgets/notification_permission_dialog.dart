@@ -2,6 +2,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
 import '../services/firebase_messaging_service.dart';
+import 'hg_dialog_shell.dart';
 
 Future<AuthorizationStatus?> requestNotificationPermissionWithExplanation(
   BuildContext context,
@@ -23,12 +24,13 @@ Future<AuthorizationStatus?> requestNotificationPermissionWithExplanation(
 
   final proceed = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Notificaciones de pagos'),
-          content: const Text(
-            'Activa las notificaciones para recibir los cobros programados del día.',
-          ),
-          actions: [
+        builder: (dialogContext) => HgDialogShell(
+          title: 'Notificaciones de pagos',
+          subtitle: 'Permiso',
+          icon: Icons.notifications_active_outlined,
+          maxWidth: 460,
+          onClose: () => Navigator.pop(dialogContext, false),
+          footer: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Ahora no'),
@@ -37,7 +39,10 @@ Future<AuthorizationStatus?> requestNotificationPermissionWithExplanation(
               onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Continuar'),
             ),
-          ],
+          ]),
+          child: const Text(
+            'Activa las notificaciones para recibir los cobros programados del día.',
+          ),
         ),
       ) ??
       false;
@@ -56,12 +61,13 @@ Future<void> _showDisabledDialog(
 ) =>
     showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Notificaciones desactivadas'),
-        content: const Text(
-          'La aplicación seguirá funcionando. Puedes activar las notificaciones desde la configuración cuando quieras.',
-        ),
-        actions: [
+      builder: (dialogContext) => HgDialogShell(
+        title: 'Notificaciones desactivadas',
+        subtitle: 'La aplicación seguirá funcionando',
+        icon: Icons.notifications_off_outlined,
+        maxWidth: 520,
+        onClose: () => Navigator.pop(dialogContext),
+        footer: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cerrar'),
@@ -73,6 +79,9 @@ Future<void> _showDisabledDialog(
             },
             child: const Text('Abrir configuración'),
           ),
-        ],
+        ]),
+        child: const Text(
+          'La aplicación seguirá funcionando. Puedes activar las notificaciones desde la configuración cuando quieras.',
+        ),
       ),
     );

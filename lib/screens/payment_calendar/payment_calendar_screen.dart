@@ -21,6 +21,7 @@ import 'widgets/calendar_grid.dart';
 import 'widgets/pending_invoice_card.dart';
 import '../../models/fila_venta.dart';
 import '../../widgets/payment_editor_dialog.dart';
+import '../../widgets/hg_dialog_shell.dart';
 
 const _monthNames = [
   'Enero',
@@ -448,18 +449,23 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   Future<void> _paid(PaymentCalendarEntry entry) async {
     final confirmed = await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-              title: const Text('Marcar factura como pagada'),
-              content: Text(
-                  'Factura: ${entry.invoiceNumber.isEmpty ? entry.facturaId : entry.invoiceNumber}\nCliente: ${entry.cliente}\nSaldo pendiente: \$${entry.balance.toStringAsFixed(2)}\n\nSe registrará un abono final por el saldo pendiente.\nLa factura no será anulada ni eliminada.'),
-              actions: [
+        builder: (context) => HgDialogShell(
+              title: 'Marcar factura como pagada',
+              subtitle:
+                  'Factura ${entry.invoiceNumber.isEmpty ? entry.facturaId : entry.invoiceNumber}',
+              icon: Icons.payments_outlined,
+              maxWidth: 520,
+              onClose: () => Navigator.pop(context, false),
+              footer: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
                     child: const Text('Cancelar')),
                 FilledButton(
                     onPressed: () => Navigator.pop(context, true),
                     child: const Text('Marcar como pagada'))
-              ],
+              ]),
+              child: Text(
+                  'Factura: ${entry.invoiceNumber.isEmpty ? entry.facturaId : entry.invoiceNumber}\nCliente: ${entry.cliente}\nSaldo pendiente: \$${entry.balance.toStringAsFixed(2)}\n\nSe registrará un abono final por el saldo pendiente.\nLa factura no será anulada ni eliminada.'),
             ));
     if (confirmed == true && mounted) {
       final saved = await controller.payInFull(entry);

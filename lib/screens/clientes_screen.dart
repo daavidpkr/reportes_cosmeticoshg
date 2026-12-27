@@ -8,6 +8,8 @@ import '../services/customer_terms_repository.dart';
 import '../services/customer_history_repository.dart';
 import '../services/payment_calendar_refresh.dart';
 import '../services/reporte_exporter.dart';
+import '../widgets/hg_dialog_shell.dart';
+import '../widgets/hg_alert_dialog.dart';
 import 'customer_history_screen.dart';
 
 class ClientesScreen extends StatefulWidget {
@@ -265,7 +267,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
       if (authorized == null || !mounted) return;
       if (authorized.isNotEmpty) {
         final confirmed = await _showDialogAfterRouteCompletes<bool>(
-            builder: (context) => AlertDialog(
+            builder: (context) => HgAlertDialog(
                   title: const Text('Confirmar actualizaci\u00f3n masiva'),
                   content: Text(
                       'Programaciones seguras: ${preview.count('safe_to_update')}\nRecordatorios nuevos: ${preview.count('missing_reminders')}\nExcepciones autorizadas: ${authorized.length}\nTotal de facturas que podr\u00edan modificarse: ${preview.count('safe_to_update') + preview.count('missing_reminders') + authorized.length}\n\nSupabase volver\u00e1 a validar cada factura antes de guardar.\n\nLos clientes con plazo cero, sin plazo y las facturas no elegibles permanecer\u00e1n intactos.\n\n\u00bfDeseas continuar?'),
@@ -1168,7 +1170,7 @@ class _BulkScheduleDialogState extends State<_BulkScheduleDialog> {
       final confirmed = await showDialog<bool>(
           context: context,
           barrierDismissible: false,
-          builder: (context) => AlertDialog(
+          builder: (context) => HgAlertDialog(
                 title: const Text('Autorizar todas las excepciones'),
                 content: Text(
                     'Se seleccionar\u00e1n ${refs.length} facturas que superan la tolerancia de ${widget.review.toleranceDays} d\u00edas, tienen fechas manuales o requieren autorizaci\u00f3n especial.\n\nLas fechas todav\u00eda no se modificar\u00e1n. Podr\u00e1s revisar y desmarcar facturas antes de confirmar la actualizaci\u00f3n.\n\n\u00bfDeseas seleccionarlas?'),
@@ -1218,7 +1220,7 @@ class _BulkScheduleDialogState extends State<_BulkScheduleDialog> {
     }).toList()
       ..sort((a, b) => (b.differenceDays?.abs() ?? 0)
           .compareTo(a.differenceDays?.abs() ?? 0));
-    return AlertDialog(
+    return HgAlertDialog(
       title: Text(widget.preview
           ? 'Revisi\u00f3n de programaciones'
           : 'Actualizaci\u00f3n completada'),
@@ -1415,27 +1417,31 @@ class _PaymentTermDialogState extends State<_PaymentTermDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-          title: Text(widget.customer.name),
-          content: TextField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(
-                  labelText: 'Plazo habitual en días',
-                  helperText: 'Usa 0 para pago el mismo día.')),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancelar')),
-            FilledButton(
-                onPressed: () {
-                  final value = parsePaymentTerm(controller.text);
-                  if (value != null) Navigator.pop(context, value);
-                },
-                child: const Text('Continuar'))
-          ]);
+  Widget build(BuildContext context) => HgDialogShell(
+      title: 'Plazo habitual de pago',
+      subtitle: widget.customer.name,
+      icon: Icons.calendar_month_outlined,
+      maxWidth: 460,
+      onClose: () => Navigator.pop(context),
+      footer: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar')),
+        FilledButton(
+            onPressed: () {
+              final value = parsePaymentTerm(controller.text);
+              if (value != null) Navigator.pop(context, value);
+            },
+            child: const Text('Continuar'))
+      ]),
+      child: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: const InputDecoration(
+              labelText: 'Plazo habitual en días',
+              helperText: 'Usa 0 para pago el mismo día.')));
 }
 
 class _OperationDialog extends StatefulWidget {
@@ -1477,46 +1483,59 @@ class _OperationDialogState extends State<_OperationDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-          title: Text(widget.title),
-          content: SingleChildScrollView(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                Text(widget.body),
-                const SizedBox(height: 16),
-                const Text('Cliente:',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                Text(widget.customer.name),
-                const SizedBox(height: 8),
-                const Text('Nombre comercial:',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                Text(widget.customer.commercialName.isEmpty
-                    ? 'Sin nombre comercial'
-                    : widget.customer.commercialName),
-                if (error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(error!,
-                      style:
-                          TextStyle(color: Theme.of(context).colorScheme.error))
-                ]
-              ])),
-          actions: [
-            TextButton(
-                autofocus: true,
-                onPressed: loading ? null : () => Navigator.pop(context, false),
-                child: const Text('Cancelar')),
-            FilledButton(
-                style: widget.destructive
-                    ? FilledButton.styleFrom(
-                        backgroundColor: Theme.of(context).colorScheme.error)
-                    : null,
-                onPressed: loading ? null : confirm,
-                child: loading
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text(widget.confirmLabel))
-          ]);
+  Widget build(BuildContext context) => HgDialogShell(
+      title: widget.title,
+      subtitle: widget.destructive
+          ? 'Confirmación necesaria'
+          : 'Revisa antes de continuar',
+      icon: widget.destructive
+          ? Icons.warning_amber_outlined
+          : Icons.help_outline,
+      maxWidth: 520,
+      onClose: loading ? null : () => Navigator.pop(context, false),
+      footer: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        TextButton(
+            autofocus: true,
+            onPressed: loading ? null : () => Navigator.pop(context, false),
+            child: const Text('Cancelar')),
+        FilledButton(
+            style: widget.destructive
+                ? FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.error)
+                : null,
+            onPressed: loading ? null : confirm,
+            child: loading
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : Text(widget.confirmLabel))
+      ]),
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SingleChildScrollView(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                  Text(widget.body),
+                  const SizedBox(height: 16),
+                  const Text('Cliente:',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
+                  Text(widget.customer.name),
+                  const SizedBox(height: 8),
+                  const Text('Nombre comercial:',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
+                  Text(widget.customer.commercialName.isEmpty
+                      ? 'Sin nombre comercial'
+                      : widget.customer.commercialName),
+                  if (error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(error!,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error))
+                  ]
+                ])),
+          ]));
 }

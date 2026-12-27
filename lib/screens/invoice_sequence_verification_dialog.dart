@@ -7,6 +7,7 @@ import '../services/diagnostic_logger.dart';
 import '../services/document_download_service.dart';
 import '../services/invoice_sequence_checker.dart';
 import '../theme/hg_theme.dart';
+import '../widgets/hg_dialog_shell.dart';
 
 typedef InvoiceSequenceLoader = Future<InvoiceSequenceCheckResult> Function();
 
@@ -179,57 +180,46 @@ class _InvoiceSequenceVerificationDialogState
   @override
   Widget build(BuildContext context) {
     final result = _result;
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 900, maxHeight: 760),
-        child: Scaffold(
-          appBar: AppBar(
-            title: const Text('Verificar facturas'),
-            automaticallyImplyLeading: false,
-            actions: [
-              IconButton(
-                  tooltip: 'Cerrar',
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close))
-            ],
-          ),
-          body: _loading
-              ? const Center(
+    return HgDialogShell(
+      title: 'Verificar facturas',
+      subtitle: 'Revisión de secuenciales',
+      icon: Icons.fact_check_outlined,
+      maxWidth: 900,
+      maxHeight: 760,
+      onClose: () => Navigator.pop(context),
+      child: _loading
+          ? const Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 12),
+              Text('Cargando verificación…'),
+            ]))
+          : _error != null
+              ? Center(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 12),
-                  Text('Cargando verificación…'),
+                  Text(_errorLabel(_error!)),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Reintentar')),
                 ]))
-              : _error != null
+              : result == null
                   ? Center(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(_errorLabel(_error!)),
-                      const SizedBox(height: 10),
-                      FilledButton.icon(
-                          onPressed: _load,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Reintentar')),
-                    ]))
-                  : result == null
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text(
-                                  'La verificación no devolvió resultados.'),
-                              const SizedBox(height: 10),
-                              FilledButton.icon(
-                                onPressed: _load,
-                                icon: const Icon(Icons.refresh),
-                                label: const Text('Reintentar'),
-                              ),
-                            ],
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('La verificación no devolvió resultados.'),
+                          const SizedBox(height: 10),
+                          FilledButton.icon(
+                            onPressed: _load,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Reintentar'),
                           ),
-                        )
-                      : _content(result),
-        ),
-      ),
+                        ],
+                      ),
+                    )
+                  : _content(result),
     );
   }
 
