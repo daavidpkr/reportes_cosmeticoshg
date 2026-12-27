@@ -120,8 +120,12 @@ class _MonthlyDesktopView extends StatefulWidget {
 }
 
 class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
+  static const _monthlyCardsHeight = 330.0;
+
   String? _selectedId;
   List<VentaMensual>? _sortedMonths;
+  final ScrollController _monthlyTableController = ScrollController();
+  final Map<String, GlobalKey> _monthlyRowKeys = <String, GlobalKey>{};
 
   List<VentaMensual> get _months => _sortedMonths ??= [...widget.resumen.meses]
     ..sort((a, b) => a.id.compareTo(b.id));
@@ -130,6 +134,28 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
   void didUpdateWidget(covariant _MonthlyDesktopView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.resumen, widget.resumen)) _sortedMonths = null;
+  }
+
+  @override
+  void dispose() {
+    _monthlyTableController.dispose();
+    super.dispose();
+  }
+
+  void _selectMonth(String id) {
+    setState(() => _selectedId = id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final rowContext = _monthlyRowKeys[id]?.currentContext;
+      if (rowContext != null) {
+        Scrollable.ensureVisible(
+          rowContext,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          alignment: .5,
+        );
+      }
+    });
   }
 
   VentaMensual? get _selected {
@@ -176,9 +202,15 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
         ]),
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(flex: 5, child: _chart(context, months)),
+          Expanded(
+              flex: 5,
+              child: SizedBox(
+                  height: _monthlyCardsHeight, child: _chart(context, months))),
           const SizedBox(width: 12),
-          Expanded(flex: 4, child: _table(context, months)),
+          Expanded(
+              flex: 4,
+              child: SizedBox(
+                  height: _monthlyCardsHeight, child: _table(context, months))),
         ]),
       ],
     );
@@ -267,7 +299,7 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
             '${month.nombre}\nVentas ${_formatMoney(month.valorVentas)}\nCobrado ${_formatMoney(math.max(0.0, month.valorVentas - month.valorPorCobrar))}\nPor cobrar ${_formatMoney(month.valorPorCobrar)}',
         preferBelow: false,
         child: GestureDetector(
-          onTap: () => setState(() => _selectedId = month.id),
+          onTap: () => _selectMonth(month.id),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -366,7 +398,28 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
                 SizedBox(
                     width: 60, child: Text('%', textAlign: TextAlign.right))
               ])),
-          for (final month in months.reversed) _tableRow(month),
+          if (months.isEmpty)
+            const Expanded(
+                child:
+                    Center(child: Text('No hay datos mensuales disponibles.')))
+          else
+            Expanded(
+              child: Scrollbar(
+                controller: _monthlyTableController,
+                thumbVisibility: true,
+                child: ListView.builder(
+                  controller: _monthlyTableController,
+                  padding: EdgeInsets.zero,
+                  itemCount: months.length,
+                  itemBuilder: (context, index) {
+                    final month = months[months.length - index - 1];
+                    final key = _monthlyRowKeys.putIfAbsent(
+                        month.id, () => GlobalKey());
+                    return KeyedSubtree(key: key, child: _tableRow(month));
+                  },
+                ),
+              ),
+            ),
           _tableTotal(),
         ]),
       );
@@ -378,7 +431,7 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
         ? 0.0
         : (collected / month.valorVentas).clamp(0.0, 1.0).toDouble();
     return InkWell(
-        onTap: () => setState(() => _selectedId = month.id),
+        onTap: () => _selectMonth(month.id),
         child: Container(
             color: selected ? const Color(0xFF482232) : null,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
