@@ -8,6 +8,7 @@ import 'package:cosmeticos_hg_reportes/services/invoice_batch_importer.dart';
 import 'package:cosmeticos_hg_reportes/services/invoice_file_preparer.dart';
 import 'package:cosmeticos_hg_reportes/screens/carga_facturas_screen.dart';
 import 'package:cosmeticos_hg_reportes/services/vendedores_store.dart';
+import 'package:cosmeticos_hg_reportes/widgets/hg_menu_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -595,8 +596,7 @@ void main() {
       scrollable: find.byType(Scrollable).last,
     );
     tester
-        .widget<DropdownButtonFormField<String>>(
-            find.byKey(const ValueKey('seller-022')))
+        .widget<HgSelectField<String>>(find.byKey(const ValueKey('seller-022')))
         .onChanged!('ANUL');
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Guardar estado'));

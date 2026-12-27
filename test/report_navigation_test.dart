@@ -1,5 +1,6 @@
 import 'package:cosmeticos_hg_reportes/screens/reporte_screen.dart';
 import 'package:cosmeticos_hg_reportes/services/invoice_batch_importer.dart';
+import 'package:cosmeticos_hg_reportes/widgets/hg_menu_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -91,22 +92,18 @@ void main() {
     expect(find.text('Vendedores'), findsOneWidget);
     expect(find.text('Estadísticas'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(
-      CheckedPopupMenuItem<ReportDestination>,
-      'Vendedores',
-    ));
+    await tester.tap(find.text('Vendedores'));
     await tester.pumpAndSettle();
     expect(current, ReportDestination.sellers);
     expect(find.text('Vendedores'), findsNothing);
 
     await tester.tap(logo, warnIfMissed: false);
     await tester.pumpAndSettle();
-    final checks = tester
-        .widgetList<CheckedPopupMenuItem<ReportDestination>>(
-          find.byType(CheckedPopupMenuItem<ReportDestination>),
-        )
-        .where((item) => item.checked);
-    expect(checks, hasLength(1));
+    expect(
+      find.byWidgetPredicate(
+          (widget) => widget is HgMenuOption && widget.selected),
+      findsOneWidget,
+    );
 
     await tester.tap(logo, warnIfMissed: false);
     await tester.pumpAndSettle();

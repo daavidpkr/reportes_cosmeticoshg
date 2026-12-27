@@ -76,7 +76,7 @@ void main() {
     await _pumpReport(tester, FakeReportesService(), const Size(390, 844));
     await tester.tap(find.byTooltip('Abrir menú'));
     await tester.pumpAndSettle();
-    expect(find.text('Updates'), findsOneWidget);
+    expect(find.text('Actualizaciones'), findsOneWidget);
     expect(find.text('Reportes mensuales'), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
   });

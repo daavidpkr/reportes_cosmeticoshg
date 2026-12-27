@@ -8,6 +8,7 @@ import 'package:cosmeticos_hg_reportes/screens/customer_history_screen.dart';
 import 'package:cosmeticos_hg_reportes/services/customer_terms_repository.dart';
 import 'package:cosmeticos_hg_reportes/services/bulk_schedule_review_repository.dart';
 import 'package:cosmeticos_hg_reportes/services/customer_history_repository.dart';
+import 'package:cosmeticos_hg_reportes/widgets/hg_menu_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -781,7 +782,7 @@ void main() {
         home:
             Scaffold(body: ClientesScreen(repository: FilterCustomerTerms()))));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<Object?>));
+    await tester.tap(find.byType(HgSelectField<Object?>));
     await tester.pumpAndSettle();
     expect(find.text('0 días'), findsWidgets);
     expect(find.text('10 días'), findsWidgets);

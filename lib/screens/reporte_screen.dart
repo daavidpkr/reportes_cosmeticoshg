@@ -169,45 +169,33 @@ class ReportLogoMenu extends StatelessWidget {
       child: HgActionMenuButton<ReportDestination>(
         key: const Key('report-logo-menu'),
         tooltip: 'Abrir menú de Cosméticos HG',
-        constraints: const BoxConstraints(minWidth: 220, maxWidth: 280),
+        constraints: const BoxConstraints(minWidth: 250, maxWidth: 280),
         onSelected: onSelected,
         itemBuilder: (_) => [
-          CheckedPopupMenuItem(
+          HgMenuItem(
             value: ReportDestination.sellers,
             checked: destination == ReportDestination.sellers,
-            child: const ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.people_outline),
-              title: Text('Vendedores'),
-            ),
+            icon: Icons.people_outline,
+            label: 'Vendedores',
           ),
-          if (onVerifyInvoices != null) const PopupMenuDivider(),
           if (onVerifyInvoices != null)
-            PopupMenuItem(
+            HgMenuItem(
               onTap: onVerifyInvoices,
-              child: const ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.fact_check_outlined),
-                title: Text('Verificar facturas'),
-              ),
+              icon: Icons.fact_check_outlined,
+              label: 'Verificar facturas',
             ),
-          CheckedPopupMenuItem(
+          const PopupMenuDivider(height: 10),
+          HgMenuItem(
             value: ReportDestination.statistics,
             checked: destination == ReportDestination.statistics,
-            child: const ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.insights_outlined),
-              title: Text('Estadísticas'),
-            ),
+            icon: Icons.insights_outlined,
+            label: 'Estadísticas',
           ),
-          CheckedPopupMenuItem(
+          HgMenuItem(
             value: ReportDestination.diagnostics,
             checked: destination == ReportDestination.diagnostics,
-            child: const ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.bug_report_outlined),
-              title: Text('Logs y diagnóstico'),
-            ),
+            icon: Icons.bug_report_outlined,
+            label: 'Logs y diagnóstico',
           ),
         ],
         child: ConstrainedBox(

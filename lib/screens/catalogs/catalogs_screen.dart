@@ -782,24 +782,30 @@ class _CatalogsScreenState extends State<CatalogsScreen> {
             HgActionMenuButton<String>(
               tooltip: 'Administrar catálogo',
               onSelected: (value) => _action(catalog, value),
+              constraints: const BoxConstraints(minWidth: 200, maxWidth: 260),
               itemBuilder: (_) => [
-                const PopupMenuItem(
-                    value: 'edit',
-                    child: ListTile(
-                        leading: Icon(Icons.edit_outlined),
-                        title: Text('Editar'))),
-                PopupMenuItem(
-                    value: 'active',
-                    child: ListTile(
-                        leading: Icon(catalog.active
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined),
-                        title: Text(catalog.active ? 'Ocultar' : 'Reactivar'))),
-                const PopupMenuItem(
-                    value: 'delete',
-                    child: ListTile(
-                        leading: Icon(Icons.delete_outline),
-                        title: Text('Eliminar'))),
+                HgMenuItem(
+                  value: 'edit',
+                  compact: true,
+                  icon: Icons.edit_outlined,
+                  label: 'Editar',
+                ),
+                HgMenuItem(
+                  value: 'active',
+                  compact: true,
+                  icon: catalog.active
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  label: catalog.active ? 'Ocultar' : 'Reactivar',
+                ),
+                const PopupMenuDivider(height: 10),
+                HgMenuItem(
+                  value: 'delete',
+                  compact: true,
+                  destructive: true,
+                  icon: Icons.delete_outline,
+                  label: 'Eliminar',
+                ),
               ],
             ),
           ]),

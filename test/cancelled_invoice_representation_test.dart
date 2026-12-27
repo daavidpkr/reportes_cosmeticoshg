@@ -2,6 +2,7 @@ import 'package:cosmeticos_hg_reportes/screens/reporte/report_editable_invoice_r
 import 'package:cosmeticos_hg_reportes/screens/reporte/report_invoice_table.dart';
 import 'package:cosmeticos_hg_reportes/screens/reporte/report_responsive_layout.dart';
 import 'package:cosmeticos_hg_reportes/screens/reporte/report_mobile_invoice_card.dart';
+import 'package:cosmeticos_hg_reportes/widgets/hg_menu_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -60,7 +61,7 @@ void main() {
     ));
     expect(find.text('ANULADA'), findsWidgets);
     expect(find.text('—'), findsOneWidget);
-    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    expect(find.byType(HgSelectField<String>), findsOneWidget);
     expect(find.byType(TextFormField), findsNothing);
     expect(find.byType(OutlinedButton), findsNothing);
     for (final button
@@ -105,7 +106,7 @@ void main() {
       ),
     ));
     expect(find.text('Vendedor: ANULADA'), findsNothing);
-    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.tap(find.byType(HgSelectButton<String>));
     await tester.pumpAndSettle();
     expect(find.text('Vendedor: ANULADA'), findsOneWidget);
   });

@@ -856,9 +856,8 @@ class _InvoiceReviewCard extends StatelessWidget {
                     Text(
                         '\$${invoice.factura.total.toStringAsFixed(2)}  ·  ${invoice.file.fromZip ? invoice.file.sourceName : 'XML directo'}'),
                   ]);
-              final selector = DropdownButtonFormField<String>(
+              final selector = HgSelectField<String>(
                 key: ValueKey('seller-${invoice.factura.secuencial}'),
-                // ignore: deprecated_member_use
                 value: canonicalSellerCode(invoice.vendedor, vendedores),
                 isExpanded: true,
                 decoration: InputDecoration(
@@ -1049,8 +1048,12 @@ class _CancellationDialogState extends State<_CancellationDialog> {
               items: const [
                 DropdownMenuItem(
                     value: 'pending_verification',
-                    child: Text('Pendiente de verificar')),
-                DropdownMenuItem(value: 'cancelled', child: Text('Anulada')),
+                    child: HgDotLabel(
+                        'Pendiente de verificar', Color(0xFFFFFF00))),
+                DropdownMenuItem(
+                  value: 'cancelled',
+                  child: HgDotLabel('Anulada', Color(0xFFFF1744)),
+                ),
               ],
               onChanged: (value) => setState(() => _state = value!),
             ),

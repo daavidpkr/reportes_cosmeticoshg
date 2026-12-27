@@ -105,9 +105,13 @@ class _InvoiceCancellationDialogState
               items: const [
                 DropdownMenuItem(
                   value: 'pending_verification',
-                  child: Text('Pendiente de verificar'),
+                  child:
+                      HgDotLabel('Pendiente de verificar', Color(0xFFFFFF00)),
                 ),
-                DropdownMenuItem(value: 'cancelled', child: Text('Anulada')),
+                DropdownMenuItem(
+                  value: 'cancelled',
+                  child: HgDotLabel('Anulada', Color(0xFFFF1744)),
+                ),
               ],
               onChanged: (value) => setState(() => _state = value!),
             ),

@@ -119,53 +119,42 @@ class ReportMobileScaffold extends StatelessWidget {
                   }
                 },
                 itemBuilder: (_) => [
-                  CheckedPopupMenuItem(
+                  const HgMenuHeader('Menú'),
+                  HgMenuItem(
                     value: ReportMobileMenuAction.collections,
                     checked: collectionsActive,
-                    child: const ListTile(
-                      leading: Icon(Icons.payments_outlined),
-                      title: Text('Reportes mensuales'),
-                    ),
+                    icon: Icons.payments_outlined,
+                    label: 'Reportes mensuales',
                   ),
-                  CheckedPopupMenuItem(
+                  HgMenuItem(
                     value: ReportMobileMenuAction.catalogs,
                     checked: catalogsActive,
-                    child: const ListTile(
-                      leading: Icon(Icons.auto_stories_outlined),
-                      title: Text('CatÃ¡logos'),
-                    ),
+                    icon: Icons.auto_stories_outlined,
+                    label: 'Catálogos',
                   ),
-                  const PopupMenuDivider(),
-                  const PopupMenuItem(
+                  const PopupMenuDivider(height: 10),
+                  HgMenuItem(
                     value: ReportMobileMenuAction.notifications,
-                    child: ListTile(
-                      leading: Icon(Icons.notifications_outlined),
-                      title: Text('Notificaciones'),
-                    ),
+                    icon: Icons.notifications_outlined,
+                    label: 'Notificaciones',
                   ),
                   if (showUpdates)
-                    const PopupMenuItem(
+                    HgMenuItem(
                       value: ReportMobileMenuAction.updates,
-                      child: ListTile(
-                        leading: Icon(Icons.system_update_outlined),
-                        title: Text('Updates'),
-                      ),
+                      icon: Icons.system_update_outlined,
+                      label: 'Actualizaciones',
                     ),
-                  const PopupMenuItem(
+                  HgMenuItem(
                     value: ReportMobileMenuAction.refresh,
-                    child: ListTile(
-                      leading: Icon(Icons.refresh),
-                      title: Text('Actualizar datos'),
-                    ),
+                    icon: Icons.refresh,
+                    label: 'Actualizar datos',
                   ),
-                  PopupMenuItem(
+                  HgMenuItem(
                     value: ReportMobileMenuAction.theme,
-                    child: ListTile(
-                      leading: Icon(darkMode
-                          ? Icons.light_mode_outlined
-                          : Icons.dark_mode_outlined),
-                      title: const Text('Cambiar tema'),
-                    ),
+                    icon: darkMode
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
+                    label: 'Cambiar tema',
                   ),
                 ],
               ),

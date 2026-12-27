@@ -8,6 +8,7 @@ import 'package:cosmeticos_hg_reportes/services/invoice_batch_importer.dart';
 import 'package:cosmeticos_hg_reportes/services/invoice_file_preparer.dart';
 import 'package:cosmeticos_hg_reportes/services/supabase_reportes_service.dart';
 import 'package:cosmeticos_hg_reportes/services/vendedores_store.dart';
+import 'package:cosmeticos_hg_reportes/widgets/hg_menu_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -127,7 +128,7 @@ void main() {
     await _showReview(tester, invoice);
     await _registerPayment(tester);
 
-    final seller = tester.widget<DropdownButtonFormField<String>>(
+    final seller = tester.widget<HgSelectField<String>>(
       find.byKey(const ValueKey('seller-900')),
     );
     seller.onChanged!('ANUL');
@@ -138,7 +139,7 @@ void main() {
     expect(invoice.pago, isNotNull);
 
     tester
-        .widget<DropdownButtonFormField<String>>(
+        .widget<HgSelectField<String>>(
           find.byKey(const ValueKey('seller-900')),
         )
         .onChanged!('ANUL');
