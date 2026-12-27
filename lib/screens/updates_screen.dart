@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/android_update_controller.dart';
+import '../theme/hg_theme.dart';
 
 class UpdatesScreen extends StatefulWidget {
   UpdatesScreen({super.key, AndroidUpdateController? controller})
@@ -31,12 +32,13 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    final colors = context.hg;
     final update = c.manifest;
     final installed = c.installed;
     final mandatory =
         update != null && installed != null && update.isMandatoryFor(installed);
     return Scaffold(
-        backgroundColor: const Color(0xFF171217),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: SafeArea(
             child: Center(
                 child: ConstrainedBox(
@@ -44,17 +46,20 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                     child: ListView(
                         padding: const EdgeInsets.fromLTRB(14, 18, 14, 30),
                         children: [
-                          const Text('Actualizaciones',
+                          Text('Actualizaciones',
                               style: TextStyle(
                                   fontSize: 21,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFFF5EFF4))),
+                                  color:
+                                      Theme.of(context).colorScheme.onSurface)),
                           const SizedBox(height: 13),
                           Container(
                               decoration: BoxDecoration(
-                                  color: const Color(0xFF251C26),
+                                  color: colors.panel,
                                   border: Border.all(
-                                      color: const Color(0xFF493A49)),
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .outlineVariant),
                                   borderRadius: BorderRadius.circular(22)),
                               clipBehavior: Clip.antiAlias,
                               child: Column(children: [

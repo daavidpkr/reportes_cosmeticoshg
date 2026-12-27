@@ -237,41 +237,49 @@ class _VendedoresContentState extends State<VendedoresContent> {
       ).showSnackBar(SnackBar(content: Text(texto)));
 
   @override
-  Widget build(BuildContext context) => Theme(
-        data: Theme.of(context).copyWith(
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: const Color(0xFF171217),
-          inputDecorationTheme: const InputDecorationTheme(
-            filled: true,
-            fillColor: Color(0xFF2D232E),
-            labelStyle: TextStyle(color: Color(0xFFBBAFBA), fontSize: 12),
-            hintStyle: TextStyle(color: Color(0xFF81747F)),
-            prefixIconColor: Color(0xFFC9A8D4),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.all(Radius.circular(12)),
-              borderSide: BorderSide(color: Color(0xFF493A49)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.all(Radius.circular(12)),
-              borderSide: BorderSide(color: Color(0xFF493A49)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.all(Radius.circular(12)),
-              borderSide: BorderSide(color: Color(0xFFC9A8D4)),
-            ),
-          ),
-          extensions: const [HgThemeColors.dark],
-        ),
-        child: _buildReference(context),
-      );
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Theme(
+      data: dark
+          ? Theme.of(context).copyWith(
+              brightness: Brightness.dark,
+              scaffoldBackgroundColor: const Color(0xFF171217),
+              inputDecorationTheme: const InputDecorationTheme(
+                filled: true,
+                fillColor: Color(0xFF2D232E),
+                labelStyle: TextStyle(color: Color(0xFFBBAFBA), fontSize: 12),
+                hintStyle: TextStyle(color: Color(0xFF81747F)),
+                prefixIconColor: Color(0xFFC9A8D4),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(12)),
+                  borderSide: BorderSide(color: Color(0xFF493A49)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(12)),
+                  borderSide: BorderSide(color: Color(0xFF493A49)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(12)),
+                  borderSide: BorderSide(color: Color(0xFFC9A8D4)),
+                ),
+              ),
+              extensions: const [HgThemeColors.dark],
+            )
+          : Theme.of(context),
+      child: _buildReference(context),
+    );
+  }
 
   Widget _buildReference(BuildContext context) {
     final query = _query.trim().toLowerCase();
     final values = widget.store.vendedores
         .where((v) => '${v.codigo} ${v.nombre}'.toLowerCase().contains(query))
         .toList();
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return ColoredBox(
-      color: const Color(0xFF171217),
+      color: dark
+          ? const Color(0xFF171217)
+          : Theme.of(context).scaffoldBackgroundColor,
       child: LayoutBuilder(builder: (context, constraints) {
         final desktop = constraints.maxWidth > 760;
         return Stack(children: [

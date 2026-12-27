@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../services/diagnostic_logger.dart';
 import '../services/document_download_service.dart';
+import '../theme/hg_theme.dart';
 
 class DiagnosticLogsScreen extends StatefulWidget {
   const DiagnosticLogsScreen({super.key});
@@ -121,12 +122,12 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading)
-      return const Scaffold(
-          backgroundColor: Color(0xFF171217),
-          body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          body: const Center(child: CircularProgressIndicator()));
     if (_error != null)
       return Scaffold(
-          backgroundColor: const Color(0xFF171217),
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           body: Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Text('No se pudieron leer los logs.'),
@@ -147,137 +148,187 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
         recent.where((e) => e.severity == DiagnosticSeverity.warning).length;
     final modules = _logger.entries.map((e) => e.module).toSet().toList()
       ..sort();
+    final colors = context.hg;
     return Scaffold(
-        backgroundColor: const Color(0xFF171217),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: SafeArea(
             child: Center(
                 child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1000),
                     child: RefreshIndicator(
                         onRefresh: _load,
-                        child: ListView(
-                            padding: const EdgeInsets.all(22),
-                            children: [
-                              const Text('Logs y diagnóstico',
-                                  style: TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w700)),
-                              const SizedBox(height: 3),
-                              const Text(
-                                  'Errores y avisos guardados en este dispositivo',
-                                  style: TextStyle(
-                                      color: Color(0xFFBBAFBA), fontSize: 13)),
-                              const SizedBox(height: 12),
-                              _summary(errors, warnings, recent.length),
-                              const SizedBox(height: 12),
-                              TextField(
-                                  controller: _search,
-                                  onChanged: (_) => setState(() {}),
-                                  decoration: const InputDecoration(
-                                      prefixIcon: Icon(Icons.search),
-                                      hintText: 'Buscar en los diagnósticos')),
-                              const SizedBox(height: 8),
-                              Wrap(spacing: 7, runSpacing: 7, children: [
-                                for (final value in <DiagnosticSeverity?>[
-                                  null,
-                                  ...DiagnosticSeverity.values
-                                ])
-                                  ChoiceChip(
-                                      label: Text(value?.label ?? 'Todas'),
-                                      selected: _severity == value,
-                                      onSelected: (_) =>
-                                          setState(() => _severity = value))
-                              ]),
-                              const SizedBox(height: 10),
-                              Wrap(spacing: 10, runSpacing: 10, children: [
-                                DropdownButton<String?>(
-                                    value: _module,
-                                    hint: const Text('Origen'),
-                                    items: [
-                                      const DropdownMenuItem(
-                                          value: null, child: Text('Todos')),
-                                      ...modules.map((value) =>
-                                          DropdownMenuItem(
-                                              value: value, child: Text(value)))
-                                    ],
-                                    onChanged: (value) =>
-                                        setState(() => _module = value)),
-                                OutlinedButton.icon(
-                                    onPressed: _pickRange,
-                                    icon: const Icon(Icons.date_range),
-                                    label: Text(
-                                        _range == null ? 'Fecha' : 'Rango')),
-                                OutlinedButton.icon(
-                                    onPressed: () => _copy(
-                                        _logger.exportText(entries),
-                                        'Diagnóstico copiado'),
-                                    icon: const Icon(Icons.copy),
-                                    label: const Text('Copiar todos')),
-                                OutlinedButton.icon(
-                                    onPressed: _download,
-                                    icon: const Icon(Icons.download),
-                                    label: const Text('Descargar TXT')),
-                                TextButton.icon(
-                                    onPressed: _delete,
-                                    icon: const Icon(Icons.delete_outline),
-                                    label: const Text('Eliminar logs'))
-                              ]),
-                              const SizedBox(height: 8),
-                              Text(
-                                  '${entries.length} registros${_logger.entries.isEmpty ? '' : ' · más antiguo: ${_logger.entries.last.lastSeen.toLocal()}'}',
-                                  style: const TextStyle(
-                                      color: Color(0xFFBBAFBA), fontSize: 12)),
-                              const SizedBox(height: 9),
-                              if (entries.isEmpty)
-                                const Padding(
-                                    padding: EdgeInsets.all(36),
-                                    child: Center(
-                                        child: Text(
-                                            'No hay registros para mostrar.',
-                                            style: TextStyle(
-                                                color: Color(0xFFBBAFBA)))))
-                              else
-                                ...entries.map(_card),
+                        child: CustomScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            slivers: [
+                              SliverPadding(
+                                padding: const EdgeInsets.all(22),
+                                sliver: SliverList(
+                                  delegate: SliverChildListDelegate([
+                                    const Text('Logs y diagnóstico',
+                                        style: TextStyle(
+                                            fontSize: 24,
+                                            fontWeight: FontWeight.w700)),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                        'Errores y avisos guardados en este dispositivo',
+                                        style: TextStyle(
+                                            color: colors.mutedText,
+                                            fontSize: 13)),
+                                    const SizedBox(height: 12),
+                                    _summary(context, errors, warnings,
+                                        recent.length),
+                                    const SizedBox(height: 12),
+                                    TextField(
+                                        controller: _search,
+                                        onChanged: (_) => setState(() {}),
+                                        decoration: const InputDecoration(
+                                            prefixIcon: Icon(Icons.search),
+                                            hintText:
+                                                'Buscar en los diagnósticos')),
+                                    const SizedBox(height: 8),
+                                    Wrap(spacing: 7, runSpacing: 7, children: [
+                                      for (final value in <DiagnosticSeverity?>[
+                                        null,
+                                        ...DiagnosticSeverity.values
+                                      ])
+                                        ChoiceChip(
+                                            label:
+                                                Text(value?.label ?? 'Todas'),
+                                            selected: _severity == value,
+                                            onSelected: (_) => setState(
+                                                () => _severity = value))
+                                    ]),
+                                    const SizedBox(height: 10),
+                                    Wrap(
+                                        spacing: 10,
+                                        runSpacing: 10,
+                                        children: [
+                                          DropdownButton<String?>(
+                                              value: _module,
+                                              hint: const Text('Origen'),
+                                              items: [
+                                                const DropdownMenuItem(
+                                                    value: null,
+                                                    child: Text('Todos')),
+                                                ...modules.map((value) =>
+                                                    DropdownMenuItem(
+                                                        value: value,
+                                                        child: Text(value)))
+                                              ],
+                                              onChanged: (value) => setState(
+                                                  () => _module = value)),
+                                          OutlinedButton.icon(
+                                              onPressed: _pickRange,
+                                              icon:
+                                                  const Icon(Icons.date_range),
+                                              label: Text(_range == null
+                                                  ? 'Fecha'
+                                                  : 'Rango')),
+                                          OutlinedButton.icon(
+                                              onPressed: () => _copy(
+                                                  _logger.exportText(entries),
+                                                  'Diagnóstico copiado'),
+                                              icon: const Icon(Icons.copy),
+                                              label:
+                                                  const Text('Copiar todos')),
+                                          OutlinedButton.icon(
+                                              onPressed: _download,
+                                              icon: const Icon(Icons.download),
+                                              label:
+                                                  const Text('Descargar TXT')),
+                                          TextButton.icon(
+                                              onPressed: _delete,
+                                              icon: const Icon(
+                                                  Icons.delete_outline),
+                                              label:
+                                                  const Text('Eliminar logs'))
+                                        ]),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                        '${entries.length} registros${_logger.entries.isEmpty ? '' : ' · más antiguo: ${_logger.entries.last.lastSeen.toLocal()}'}',
+                                        style: TextStyle(
+                                            color: colors.mutedText,
+                                            fontSize: 12)),
+                                    const SizedBox(height: 9),
+                                    if (entries.isEmpty)
+                                      Padding(
+                                          padding: const EdgeInsets.all(36),
+                                          child: Center(
+                                              child: Text(
+                                                  'No hay registros para mostrar.',
+                                                  style: TextStyle(
+                                                      color:
+                                                          colors.mutedText))))
+                                    else
+                                      const SizedBox.shrink(),
+                                  ]),
+                                ),
+                              ),
+                              if (entries.isNotEmpty)
+                                SliverPadding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(22, 0, 22, 0),
+                                  sliver: SliverList.builder(
+                                    itemCount: entries.length,
+                                    itemBuilder: (context, index) =>
+                                        _card(entries[index]),
+                                  ),
+                                ),
+                              const SliverPadding(
+                                padding: EdgeInsets.only(bottom: 22),
+                              ),
                             ]))))));
   }
 
-  Widget _summary(int errors, int warnings, int total) => Row(children: [
-        _metric('Errores (24 h)', errors, const Color(0xFFFF5C73)),
+  Widget _summary(BuildContext context, int errors, int warnings, int total) =>
+      Row(children: [
+        _metric(context, 'Errores (24 h)', errors, context.hg.danger),
         const SizedBox(width: 10),
-        _metric('Advertencias (24 h)', warnings, const Color(0xFFFFB020)),
+        _metric(context, 'Advertencias (24 h)', warnings, context.hg.warning),
         const SizedBox(width: 10),
-        _metric('Registros (24 h)', total, const Color(0xFFC9A8D4))
+        _metric(context, 'Registros (24 h)', total, context.hg.plum)
       ]);
-  Widget _metric(String label, int value, Color color) => Expanded(
-      child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-              color: const Color(0xFF251C26),
-              border: Border(
-                  top: BorderSide(color: color, width: 4),
-                  left: const BorderSide(color: Color(0xFF493A49)),
-                  right: const BorderSide(color: Color(0xFF493A49)),
-                  bottom: const BorderSide(color: Color(0xFF493A49))),
-              borderRadius: BorderRadius.circular(16)),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('$value',
-                style: TextStyle(
-                    fontSize: 30, fontWeight: FontWeight.w700, color: color)),
-            Text(label,
-                style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12))
-          ])));
+  Widget _metric(BuildContext context, String label, int value, Color color) =>
+      Expanded(
+          child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                  color: context.hg.panel,
+                  border: Border(
+                      top: BorderSide(color: color, width: 4),
+                      left: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant),
+                      right: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant),
+                      bottom: BorderSide(
+                          color: Theme.of(context).colorScheme.outlineVariant)),
+                  borderRadius: BorderRadius.circular(16)),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('$value',
+                        style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w700,
+                            color: color)),
+                    Text(label,
+                        style: TextStyle(
+                            color: context.hg.mutedText, fontSize: 12))
+                  ])));
   Widget _card(DiagnosticLogEntry entry) {
-    final color = _color(entry.severity);
+    final color = _color(context, entry.severity);
     return Container(
         margin: const EdgeInsets.only(bottom: 9),
         decoration: BoxDecoration(
-            color: const Color(0xFF251C26),
+            color: context.hg.panel,
             border: Border(
                 left: BorderSide(color: color, width: 5),
-                top: const BorderSide(color: Color(0xFF493A49)),
-                right: const BorderSide(color: Color(0xFF493A49)),
-                bottom: const BorderSide(color: Color(0xFF493A49))),
+                top: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant),
+                right: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant),
+                bottom: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant)),
             borderRadius: BorderRadius.circular(15)),
         child: InkWell(
             onTap: () => _detail(entry),
@@ -306,8 +357,8 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w700))),
                         Text(_when(entry.lastSeen),
-                            style: const TextStyle(
-                                color: Color(0xFFBBAFBA), fontSize: 12))
+                            style: TextStyle(
+                                color: context.hg.mutedText, fontSize: 12))
                       ]),
                       const SizedBox(height: 6),
                       Text(entry.message,
@@ -316,16 +367,17 @@ class _DiagnosticLogsScreenState extends State<DiagnosticLogsScreen> {
                         Padding(
                             padding: const EdgeInsets.only(top: 6),
                             child: Text('Se repitió ${entry.repetitions} veces',
-                                style: const TextStyle(
-                                    color: Color(0xFFF0CF85), fontSize: 12)))
+                                style: TextStyle(
+                                    color: context.hg.gold, fontSize: 12)))
                     ]))));
   }
 
-  Color _color(DiagnosticSeverity value) => switch (value) {
-        DiagnosticSeverity.info => const Color(0xFF00B7FF),
-        DiagnosticSeverity.warning => const Color(0xFFFFB020),
-        DiagnosticSeverity.error => const Color(0xFFFF5C73),
-        DiagnosticSeverity.critical => const Color(0xFFB06CFF)
+  Color _color(BuildContext context, DiagnosticSeverity value) =>
+      switch (value) {
+        DiagnosticSeverity.info => Theme.of(context).colorScheme.primary,
+        DiagnosticSeverity.warning => context.hg.warning,
+        DiagnosticSeverity.error => context.hg.danger,
+        DiagnosticSeverity.critical => context.hg.plum
       };
   String _when(DateTime value) =>
       '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year} ${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';

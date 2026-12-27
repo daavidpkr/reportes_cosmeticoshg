@@ -178,8 +178,8 @@ class ReportMobileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const darkCard = Color(0xFF251C26);
-    const line = Color(0xFF493A49);
+    final colors = context.hg;
+    final line = Theme.of(context).colorScheme.outlineVariant;
     return Row(
       children: [
         Expanded(
@@ -187,7 +187,7 @@ class ReportMobileHeader extends StatelessWidget {
             height: 46,
             padding: const EdgeInsets.only(left: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFF2D232E),
+              color: colors.input,
               border: Border.all(color: line),
               borderRadius: BorderRadius.circular(14),
             ),
@@ -195,19 +195,18 @@ class ReportMobileHeader extends StatelessWidget {
               child: DropdownButton<String>(
                 value: activeReportId,
                 isExpanded: true,
-                icon: const Icon(Icons.keyboard_arrow_down,
-                    color: Color(0xFFC9A8D4)),
-                dropdownColor: darkCard,
-                style: const TextStyle(
-                    color: Color(0xFFF5EFF4),
+                icon: const Icon(Icons.keyboard_arrow_down),
+                dropdownColor: colors.panel,
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 15,
                     fontWeight: FontWeight.w600),
                 items: reports
                     .map((report) => DropdownMenuItem(
                           value: report.id,
                           child: Row(children: [
-                            const Icon(Icons.calendar_month_outlined,
-                                size: 20, color: Color(0xFFC9A8D4)),
+                            Icon(Icons.calendar_month_outlined,
+                                size: 20, color: colors.plum),
                             const SizedBox(width: 8),
                             Expanded(
                                 child: Text(report.nombre,
@@ -226,7 +225,7 @@ class ReportMobileHeader extends StatelessWidget {
           context,
           icon: Icons.add,
           onPressed: onCreateMonth,
-          background: darkCard,
+          background: colors.panel,
           tooltip: 'Nuevo mes',
         ),
         const SizedBox(width: 8),
@@ -234,7 +233,7 @@ class ReportMobileHeader extends StatelessWidget {
           context,
           icon: Icons.file_upload_outlined,
           onPressed: onImportInvoices,
-          background: const Color(0xFFA84D70),
+          background: colors.burgundy,
           foreground: Colors.white,
           tooltip: 'Subir facturas',
         ),
@@ -248,7 +247,7 @@ class ReportMobileHeader extends StatelessWidget {
     required VoidCallback onPressed,
     required Color background,
     required String tooltip,
-    Color foreground = const Color(0xFFC9A8D4),
+    Color? foreground,
   }) =>
       SizedBox(
         width: 46,
@@ -258,10 +257,11 @@ class ReportMobileHeader extends StatelessWidget {
           onPressed: onPressed,
           style: IconButton.styleFrom(
             backgroundColor: background,
-            foregroundColor: foreground,
+            foregroundColor: foreground ?? context.hg.plum,
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            side: const BorderSide(color: Color(0xFF493A49)),
+            side:
+                BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
           ),
           icon: Icon(icon, size: 20),
         ),

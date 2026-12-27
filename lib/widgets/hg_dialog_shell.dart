@@ -38,7 +38,8 @@ class HgDialogShell extends StatelessWidget {
             decoration: BoxDecoration(
               color: colors.panel,
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: const Color(0xFF493A49)),
+              border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(21),
@@ -75,8 +76,11 @@ class HgDialogShell extends StatelessWidget {
                                       fontWeight: FontWeight.w700)),
                               const SizedBox(height: 2),
                               Text(subtitle,
-                                  style: const TextStyle(
-                                      fontSize: 12, color: Color(0xFFE4D5E2))),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onPrimary)),
                             ],
                           ),
                         ),
@@ -97,9 +101,12 @@ class HgDialogShell extends StatelessWidget {
                   ),
                   if (footer != null)
                     DecoratedBox(
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                           border: Border(
-                              top: BorderSide(color: Color(0xFF493A49)))),
+                              top: BorderSide(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant))),
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: footer,
@@ -115,16 +122,18 @@ class HgDialogShell extends StatelessWidget {
   }
 }
 
-ButtonStyle hgPrimaryButtonStyle() => FilledButton.styleFrom(
+ButtonStyle hgPrimaryButtonStyle(BuildContext context) =>
+    FilledButton.styleFrom(
       minimumSize: const Size(0, 46),
       padding: const EdgeInsets.symmetric(horizontal: 18),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-      backgroundColor: const Color(0xFF6A2046),
+      backgroundColor: context.hg.burgundy,
     );
 
-ButtonStyle hgSecondaryButtonStyle() => OutlinedButton.styleFrom(
+ButtonStyle hgSecondaryButtonStyle(BuildContext context) =>
+    OutlinedButton.styleFrom(
       minimumSize: const Size(0, 46),
       padding: const EdgeInsets.symmetric(horizontal: 18),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-      side: const BorderSide(color: Color(0xFF7C5F7A)),
+      side: BorderSide(color: Theme.of(context).colorScheme.outline),
     );

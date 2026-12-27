@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/supabase_reportes_service.dart';
+import '../../theme/hg_theme.dart';
 import 'report_responsive_layout.dart';
 
 class ReportSummaryCards extends StatelessWidget {
@@ -157,9 +158,9 @@ class _ReportDesktopKpi extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
-                color: Color(0xFFD5C9D4),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 4),
@@ -259,10 +260,14 @@ class ReportMobileSummary extends StatelessWidget {
               const SizedBox(height: 10),
               Row(children: [
                 Expanded(
-                    child: _splitValue('Cobrado · ${(ratio * 100).round()}%',
-                        monthlyValues[1], const Color(0xFF72B88A))),
+                    child: _splitValue(
+                        context,
+                        'Cobrado · ${(ratio * 100).round()}%',
+                        monthlyValues[1],
+                        const Color(0xFF72B88A))),
                 Expanded(
                     child: _splitValue(
+                        context,
                         'Por cobrar · ${((1 - ratio) * 100).round()}%',
                         monthlyValues[2],
                         const Color(0xFFD4AC5B),
@@ -276,9 +281,10 @@ class ReportMobileSummary extends StatelessWidget {
           Container(
             padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
             decoration: BoxDecoration(
-                color: const Color(0xFF251C26),
+                color: context.hg.panel,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFF493A49))),
+                border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant)),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -315,14 +321,17 @@ class ReportMobileSummary extends StatelessWidget {
       '\$${value.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},')}';
   String _formatCount(int value) => value.toString().replaceAllMapped(
       RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},');
-  Widget _splitValue(String label, String value, Color color,
+  Widget _splitValue(
+          BuildContext context, String label, String value, Color color,
           {bool right = false}) =>
       Column(
           crossAxisAlignment:
               right ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             Text(label,
-                style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12)),
             Text(value,
                 style: TextStyle(
                     color: color, fontSize: 18, fontWeight: FontWeight.w700))
@@ -332,11 +341,10 @@ class ReportMobileSummary extends StatelessWidget {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(value,
-            style: const TextStyle(
-                color: Color(0xFFD4AC5B),
+            style: TextStyle(
+                color: context.hg.gold,
                 fontSize: 16,
                 fontWeight: FontWeight.w700)),
-        Text(label,
-            style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 11))
+        Text(label, style: TextStyle(color: context.hg.mutedText, fontSize: 11))
       ]));
 }

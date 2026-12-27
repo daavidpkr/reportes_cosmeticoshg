@@ -90,7 +90,7 @@ extension _ReporteScreenView on _ReporteScreenState {
     Widget money(String label, double value) =>
         Row(mainAxisSize: MainAxisSize.min, children: [
           Text(label,
-              style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12.5)),
+              style: TextStyle(color: context.hg.mutedText, fontSize: 12.5)),
           const SizedBox(width: 4),
           Text('\$${moneyValue(value)}',
               style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -100,8 +100,7 @@ extension _ReporteScreenView on _ReporteScreenState {
       child: Row(children: [
         Expanded(
             child: Text('${reportDataRowCount(rows)} facturas',
-                style:
-                    const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12.5))),
+                style: TextStyle(color: context.hg.mutedText, fontSize: 12.5))),
         money('Venta', sale),
         const SizedBox(width: 22),
         money('Abonado', paid),
@@ -151,16 +150,20 @@ extension _ReporteScreenView on _ReporteScreenState {
 
   Widget _filtroEstadoRedisenado() {
     final options = <({String value, String label, Color color})>[
-      (value: 'todos', label: 'Todas', color: const Color(0xFF81747F)),
+      (value: 'todos', label: 'Todas', color: context.hg.disabledText),
       (
         value: 'pendientes',
         label: 'Pendientes',
-        color: const Color(0xFF81747F)
+        color: context.hg.disabledText
       ),
-      (value: 'abonos', label: 'Abono', color: const Color(0xFFFFFF00)),
-      (value: 'vencidas', label: 'Vencidas', color: const Color(0xFF00B7FF)),
-      (value: 'pagados', label: 'Pagadas', color: const Color(0xFF00E676)),
-      (value: 'anuladas', label: 'Anuladas', color: const Color(0xFFFF1744)),
+      (value: 'abonos', label: 'Abono', color: context.hg.warning),
+      (
+        value: 'vencidas',
+        label: 'Vencidas',
+        color: Theme.of(context).colorScheme.primary
+      ),
+      (value: 'pagados', label: 'Pagadas', color: context.hg.positive),
+      (value: 'anuladas', label: 'Anuladas', color: context.hg.danger),
     ];
     final counts = <String, int>{for (final option in options) option.value: 0};
     for (final row in _filas.where((row) => row.tieneDatos)) {
@@ -208,8 +211,8 @@ extension _ReporteScreenView on _ReporteScreenState {
                     style: TextStyle(
                         fontSize: 12.5,
                         color: _filtroEstado == option.value
-                            ? Colors.white
-                            : const Color(0xFFD5C9D4),
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                         fontWeight: _filtroEstado == option.value
                             ? FontWeight.w700
                             : FontWeight.w400)),
@@ -218,8 +221,8 @@ extension _ReporteScreenView on _ReporteScreenState {
                     style: TextStyle(
                         fontSize: 11,
                         color: _filtroEstado == option.value
-                            ? Colors.white
-                            : const Color(0xFFBBAFBA))),
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : context.hg.mutedText)),
               ]),
             ),
           ),
@@ -753,18 +756,20 @@ extension _ReporteScreenView on _ReporteScreenState {
                   icon: const Icon(Icons.close_rounded, size: 18),
                 ),
           filled: true,
-          fillColor: const Color(0xFF2D232E),
+          fillColor: context.hg.input,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 14),
-          border: const OutlineInputBorder(
-              borderRadius: BorderRadius.all(Radius.circular(14)),
-              borderSide: BorderSide(color: Color(0xFF493A49))),
-          enabledBorder: const OutlineInputBorder(
-              borderRadius: BorderRadius.all(Radius.circular(14)),
-              borderSide: BorderSide(color: Color(0xFF493A49))),
-          focusedBorder: const OutlineInputBorder(
-              borderRadius: BorderRadius.all(Radius.circular(14)),
-              borderSide: BorderSide(color: Color(0xFFC9A8D4))),
+          border: OutlineInputBorder(
+              borderRadius: const BorderRadius.all(Radius.circular(14)),
+              borderSide: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant)),
+          enabledBorder: OutlineInputBorder(
+              borderRadius: const BorderRadius.all(Radius.circular(14)),
+              borderSide: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant)),
+          focusedBorder: OutlineInputBorder(
+              borderRadius: const BorderRadius.all(Radius.circular(14)),
+              borderSide: BorderSide(color: context.hg.plum)),
         ),
       );
 

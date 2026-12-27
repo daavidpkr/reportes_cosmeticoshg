@@ -120,7 +120,10 @@ class _MonthlyDesktopView extends StatefulWidget {
 }
 
 class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
-  static const _monthlyCardsHeight = 330.0;
+  // The height is composed from the existing chart layout: card padding,
+  // heading, plot, monthly summary and bottom padding. The plot itself is
+  // flexible so the summary always remains inside the card.
+  static const _monthlyCardsHeight = 380.0;
 
   String? _selectedId;
   List<VentaMensual>? _sortedMonths;
@@ -266,8 +269,7 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
           _legend(const Color(0xFFB8893A), 'Por cobrar'),
         ]),
         const SizedBox(height: 12),
-        SizedBox(
-          height: 250,
+        Expanded(
           child: months.isEmpty
               ? const Center(
                   child: Text('No hay datos mensuales disponibles.',
@@ -280,7 +282,8 @@ class _MonthlyDesktopViewState extends State<_MonthlyDesktopView> {
                 ),
         ),
         const SizedBox(height: 12),
-        if (_selected case final selected?) _monthlyDetail(selected),
+        if (_selected case final selected?)
+          SizedBox(height: 56, child: _monthlyDetail(selected)),
       ]),
     );
   }

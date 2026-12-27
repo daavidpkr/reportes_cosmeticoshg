@@ -544,24 +544,29 @@ class _CatalogsScreenState extends State<CatalogsScreen> {
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, constraints) {
         final mobile = constraints.maxWidth < 700;
+        final dark = Theme.of(context).brightness == Brightness.dark;
         return Theme(
-          data: Theme.of(context).copyWith(
-            brightness: Brightness.dark,
-            scaffoldBackgroundColor: const Color(0xFF171217),
-            canvasColor: const Color(0xFF1D161E),
-            cardTheme: const CardThemeData(
-              color: Color(0xFF251C26),
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(18)),
-                side: BorderSide(color: Color(0xFF3A2E3B)),
-              ),
-            ),
-            extensions: const [HgThemeColors.dark],
-          ),
+          data: dark
+              ? Theme.of(context).copyWith(
+                  brightness: Brightness.dark,
+                  scaffoldBackgroundColor: const Color(0xFF171217),
+                  canvasColor: const Color(0xFF1D161E),
+                  cardTheme: const CardThemeData(
+                    color: Color(0xFF251C26),
+                    surfaceTintColor: Colors.transparent,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(18)),
+                      side: BorderSide(color: Color(0xFF3A2E3B)),
+                    ),
+                  ),
+                  extensions: const [HgThemeColors.dark],
+                )
+              : Theme.of(context),
           child: ColoredBox(
-            color: const Color(0xFF171217),
+            color: dark
+                ? const Color(0xFF171217)
+                : Theme.of(context).scaffoldBackgroundColor,
             child: RefreshIndicator(
               onRefresh: _refreshAll,
               child: CustomScrollView(

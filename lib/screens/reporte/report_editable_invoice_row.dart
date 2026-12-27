@@ -370,23 +370,33 @@ class ReportEditableInvoiceRow {
             data.geometry.availableWidth >= 800 ? _customRow : null,
       );
 
-  Color _rowBackground() => switch (data.status) {
-        ReportInvoiceRowStatus.paid => const Color(0xFF2F3F34),
-        ReportInvoiceRowStatus.partialPayment => const Color(0xFF433722),
-        ReportInvoiceRowStatus.overdue => const Color(0xFF173142),
-        ReportInvoiceRowStatus.cancelled => const Color(0xFF4B2632),
-        ReportInvoiceRowStatus.normal => const Color(0xFF251C26),
+  Color _rowBackground(BuildContext context) => switch (data.status) {
+        ReportInvoiceRowStatus.paid => context.hg.positiveContainer,
+        ReportInvoiceRowStatus.partialPayment => context.hg.warningContainer,
+        ReportInvoiceRowStatus.overdue =>
+          Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF173142)
+              : const Color(0xFFE5F4FF),
+        ReportInvoiceRowStatus.cancelled =>
+          Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF4B2632)
+              : const Color(0xFFFCE7EC),
+        ReportInvoiceRowStatus.normal => context.hg.panel,
       };
 
-  Color _rowBorder() => switch (data.status) {
-        ReportInvoiceRowStatus.paid => const Color(0xFF00E676),
-        ReportInvoiceRowStatus.partialPayment => const Color(0xFFFFFF00),
-        ReportInvoiceRowStatus.overdue => const Color(0xFF00B7FF),
-        ReportInvoiceRowStatus.cancelled => const Color(0xFFFF1744),
-        ReportInvoiceRowStatus.normal => const Color(0xFF251C26),
+  Color _rowBorder(BuildContext context) => switch (data.status) {
+        ReportInvoiceRowStatus.paid => context.hg.positive,
+        ReportInvoiceRowStatus.partialPayment => context.hg.warning,
+        ReportInvoiceRowStatus.overdue =>
+          Theme.of(context).brightness == Brightness.dark
+              ? const Color(0xFF00B7FF)
+              : const Color(0xFF168BC4),
+        ReportInvoiceRowStatus.cancelled => context.hg.danger,
+        ReportInvoiceRowStatus.normal =>
+          Theme.of(context).colorScheme.outlineVariant,
       };
 
-  Widget _compactPayment(int index) {
+  Widget _compactPayment(BuildContext context, int index) {
     if (index >= data.payments.length) return const SizedBox.shrink();
     final payment = _payment(index);
     final text = '\$${payment.valor.toStringAsFixed(2)}';
@@ -399,14 +409,14 @@ class ReportEditableInvoiceRow {
           height: 28,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFF20372A),
-            border: Border.all(color: const Color(0xFF72B88A)),
+            color: context.hg.positiveContainer,
+            border: Border.all(color: context.hg.positive),
             borderRadius: BorderRadius.circular(99),
           ),
           alignment: Alignment.center,
           child: Text(text,
-              style: const TextStyle(
-                  color: Color(0xFF9AD6AF),
+              style: TextStyle(
+                  color: context.hg.positive,
                   fontSize: 12,
                   fontWeight: FontWeight.w700)),
         ),
@@ -482,7 +492,7 @@ class ReportEditableInvoiceRow {
           child: Text(data.cancelled
               ? 'ANULADA'
               : '\$${data.sale.toStringAsFixed(2)}')),
-      _compactPayments(),
+      _compactPayments(context),
       Align(
           alignment: Alignment.centerRight,
           child: Text(data.cancelled
@@ -502,8 +512,8 @@ class ReportEditableInvoiceRow {
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
-          color: _rowBackground(),
-          border: Border.all(color: _rowBorder()),
+          color: _rowBackground(context),
+          border: Border.all(color: _rowBorder(context)),
           borderRadius: BorderRadius.circular(10)),
       child: Row(children: [
         for (var i = 0; i < values.length; i++)
@@ -524,7 +534,7 @@ class ReportEditableInvoiceRow {
   }
 
   /// Muestra solo los abonos registrados y un único botón para añadir.
-  Widget _compactPayments() {
+  Widget _compactPayments(BuildContext context) {
     final slots = data.payments.length.clamp(0, 2);
     final extra = data.payments.length - 2;
     int? free;
@@ -537,7 +547,7 @@ class ReportEditableInvoiceRow {
     final canAdd = !data.cancelled && data.balance > 0;
     return Wrap(spacing: 5, runSpacing: 4, children: [
       for (var i = 0; i < slots; i++)
-        if (_hasPayment(i)) _compactPayment(i),
+        if (_hasPayment(i)) _compactPayment(context, i),
       if (extra > 0)
         _additionalChip('+$extra', onAdditionalPayments)
       else if (canAdd)

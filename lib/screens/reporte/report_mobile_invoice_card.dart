@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'report_invoice_table.dart';
+import '../../theme/hg_theme.dart';
 
-const _mobileCard = Color(0xFF251C26);
 const _mobileText = Color(0xFFF5EFF4);
 const _mobileMuted = Color(0xFFCDC2CC);
 
@@ -65,24 +65,31 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                 ? 'Abono'
                 : (data.statusLabel ?? 'Pendiente');
     final overdue = status == 'Atrasada' || status == 'Vencida';
+    final colors = context.hg;
     final color = data.cancelled
-        ? const Color(0xFFFF1744)
+        ? colors.danger
         : data.paid
-            ? const Color(0xFF00E676)
+            ? colors.positive
             : data.partialPayment
-                ? const Color(0xFFFFFF00)
+                ? colors.warning
                 : overdue
-                    ? const Color(0xFF00B7FF)
-                    : const Color(0xFF493A49);
+                    ? (Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF00B7FF)
+                        : const Color(0xFF168BC4))
+                    : Theme.of(context).colorScheme.outlineVariant;
     final background = data.cancelled
-        ? const Color(0xFF4B2632)
+        ? (Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFF4B2632)
+            : const Color(0xFFFCE7EC))
         : data.paid
-            ? const Color(0xFF2F3F34)
+            ? colors.positiveContainer
             : data.partialPayment
-                ? const Color(0xFF433722)
+                ? colors.warningContainer
                 : overdue
-                    ? const Color(0xFF173142)
-                    : _mobileCard;
+                    ? (Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF173142)
+                        : const Color(0xFFE5F4FF))
+                    : colors.panel;
     final selectedSeller = data.cancelled ? '' : data.seller;
     return Container(
       decoration: BoxDecoration(
@@ -107,11 +114,11 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                 height: 24,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                    color: const Color(0xFF3A293E),
+                    color: Theme.of(context).colorScheme.secondaryContainer,
                     borderRadius: BorderRadius.circular(8)),
                 child: Text('${data.number}',
-                    style: const TextStyle(
-                        color: Color(0xFFC9A8D4),
+                    style: TextStyle(
+                        color: colors.plum,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700)),
               ),
@@ -143,8 +150,11 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                               color: color,
                               borderRadius: BorderRadius.circular(99)),
                           child: Text(status,
-                              style: const TextStyle(
-                                  color: Color(0xFF171217),
+                              style: TextStyle(
+                                  color: Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? const Color(0xFF171217)
+                                      : Theme.of(context).colorScheme.onSurface,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700)),
                         ),
@@ -202,7 +212,7 @@ class ReportMobileInvoiceCard extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 105),
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: .25),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(99)),
       child: DropdownButton<String>(
         value: value,
@@ -211,8 +221,9 @@ class ReportMobileInvoiceCard extends StatelessWidget {
         underline: const SizedBox.shrink(),
         icon: const Icon(Icons.keyboard_arrow_down,
             size: 14, color: _mobileMuted),
-        dropdownColor: _mobileCard,
-        style: const TextStyle(color: _mobileText, fontSize: 11.5),
+        dropdownColor: context.hg.panel,
+        style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface, fontSize: 11.5),
         hint: Text(data.sellerDisplay ?? 'Vendedor',
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: _mobileMuted, fontSize: 11.5)),
