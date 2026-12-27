@@ -146,7 +146,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ])
                 : Row(children: [
                     Expanded(flex: 105, child: brand),
-                    Expanded(child: side)
+                    Expanded(flex: 100, child: side)
                   ]));
       }),
     );
@@ -170,22 +170,25 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 14),
             _buildPasswordField(),
             const SizedBox(height: 6),
-            CheckboxListTile(
-                key: const Key('recordarPerfil'),
-                value: _guardarContrasena,
-                onChanged: _iniciandoSesion
-                    ? null
-                    : (value) =>
-                        setState(() => _guardarContrasena = value ?? false),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-                title: const Text('Guardar contraseña',
-                    style: TextStyle(color: Color(0xFFF5EFF4), fontSize: 13.5)),
-                subtitle: const Text(
-                    'Con el administrador de contraseñas del navegador',
-                    style:
-                        TextStyle(color: Color(0xFFBBAFBA), fontSize: 11.5))),
+            Material(
+                color: Colors.transparent,
+                child: CheckboxListTile(
+                    key: const Key('recordarPerfil'),
+                    value: _guardarContrasena,
+                    onChanged: _iniciandoSesion
+                        ? null
+                        : (value) =>
+                            setState(() => _guardarContrasena = value ?? false),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    title: const Text('Guardar contraseña',
+                        style: TextStyle(
+                            color: Color(0xFFF5EFF4), fontSize: 13.5)),
+                    subtitle: const Text(
+                        'Con el administrador de contraseñas del navegador',
+                        style: TextStyle(
+                            color: Color(0xFFBBAFBA), fontSize: 11.5)))),
             if (_errorAcceso != null) ...[
               const SizedBox(height: 8),
               Container(
