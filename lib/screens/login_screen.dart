@@ -1,3 +1,5 @@
+// ignore_for_file: prefer_const_constructors
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -89,7 +91,8 @@ class _LoginScreenState extends State<LoginScreen> {
       body: LayoutBuilder(builder: (context, constraints) {
         final mobile = constraints.maxWidth <= 760;
         final brand = Container(
-          padding: EdgeInsets.all(mobile ? 20 : 36),
+          padding: EdgeInsets.fromLTRB(mobile ? 20 : 36, mobile ? 30 : 36,
+              mobile ? 20 : 36, mobile ? 52 : 36),
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -101,11 +104,28 @@ class _LoginScreenState extends State<LoginScreen> {
             const Positioned.fill(child: _LoginGlowBackground()),
             Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-              ClipOval(
-                  child: Image.asset('web/icons/Icon-512.png',
-                      width: mobile ? 118 : 190,
-                      height: mobile ? 118 : 190,
-                      fit: BoxFit.cover)),
+              Container(
+                width: mobile ? 118 : 190,
+                height: mobile ? 118 : 190,
+                padding: const EdgeInsets.all(4),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                        color: Color(0x66C9A24C),
+                        blurRadius: 0,
+                        spreadRadius: 3),
+                    BoxShadow(
+                        color: Color(0x66000000),
+                        blurRadius: 24,
+                        offset: Offset(0, 12)),
+                  ],
+                ),
+                child: ClipOval(
+                    child: Image.asset('web/icons/Icon-512.png',
+                        fit: BoxFit.cover)),
+              ),
               SizedBox(height: mobile ? 8 : 14),
               Text('COSMÉTICOS HG',
                   style: TextStyle(
@@ -136,14 +156,19 @@ class _LoginScreenState extends State<LoginScreen> {
           child: SingleChildScrollView(
               child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 370),
-                  child: _buildAuthorizedForm(context))),
+                  child: _buildAuthorizedForm(context, mobile: mobile))),
         );
         return SafeArea(
             child: mobile
-                ? Column(children: [
-                    SizedBox(width: double.infinity, child: brand),
-                    Expanded(child: side)
-                  ])
+                ? SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    child: Column(children: [
+                      SizedBox(width: double.infinity, child: brand),
+                      Transform.translate(
+                          offset: const Offset(0, -26), child: side),
+                    ]),
+                  )
                 : Row(children: [
                     Expanded(flex: 105, child: brand),
                     Expanded(flex: 100, child: side)
@@ -152,15 +177,16 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildAuthorizedForm(BuildContext context) => AutofillGroup(
+  Widget _buildAuthorizedForm(BuildContext context, {bool mobile = false}) =>
+      AutofillGroup(
         child: Form(
           key: _formKey,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('Bienvenido',
+            Text('Bienvenido',
                 style: TextStyle(
                     color: Color(0xFFF5EFF4),
-                    fontSize: 26,
+                    fontSize: mobile ? 22 : 26,
                     fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             const Text('Inicia sesión para acceder a los reportes',
@@ -185,8 +211,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     title: const Text('Guardar contraseña',
                         style: TextStyle(
                             color: Color(0xFFF5EFF4), fontSize: 13.5)),
-                    subtitle: const Text(
-                        'Con el administrador de contraseñas del navegador',
+                    subtitle: Text(
+                        mobile
+                            ? 'Usar el administrador de contraseñas del dispositivo'
+                            : 'Con el administrador de contraseñas del navegador',
                         style: TextStyle(
                             color: Color(0xFFBBAFBA), fontSize: 11.5)))),
             if (_errorAcceso != null) ...[
@@ -361,64 +389,80 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _buildEmailField() {
-    return TextFormField(
-      key: const Key('campoUsuario'),
-      controller: _correoController,
-      autofocus: true,
-      keyboardType: TextInputType.emailAddress,
-      textInputAction: TextInputAction.next,
-      autofillHints: const [AutofillHints.username, AutofillHints.email],
-      style: const TextStyle(
-        color: Color(0xFFF5EFF4),
-        fontSize: 13.5,
-      ),
-      decoration: _fieldDecoration(
-        hintText: 'Correo electrónico',
-        prefixIcon: Icons.email_outlined,
-      ),
-      validator: (valor) {
-        if (valor == null || valor.trim().isEmpty) {
-          return 'Ingresa tu correo electrónico.';
-        }
-        if (!valor.contains('@')) return 'Ingresa un correo válido.';
-        return null;
-      },
-    );
+    return _labeledField(
+        'Correo electrónico',
+        TextFormField(
+          key: const Key('campoUsuario'),
+          controller: _correoController,
+          autofocus: true,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.username, AutofillHints.email],
+          style: const TextStyle(
+            color: Color(0xFFF5EFF4),
+            fontSize: 13.5,
+          ),
+          decoration: _fieldDecoration(
+            hintText: 'Correo electrónico',
+            prefixIcon: Icons.email_outlined,
+          ),
+          validator: (valor) {
+            if (valor == null || valor.trim().isEmpty) {
+              return 'Ingresa tu correo electrónico.';
+            }
+            if (!valor.contains('@')) return 'Ingresa un correo válido.';
+            return null;
+          },
+        ));
   }
 
   Widget _buildPasswordField() {
-    return TextFormField(
-      key: const Key('campoContrasena'),
-      controller: _contrasenaController,
-      obscureText: _ocultarContrasena,
-      textInputAction: TextInputAction.done,
-      autofillHints: const [AutofillHints.password],
-      onFieldSubmitted: (_) => _iniciarSesion(),
-      style: const TextStyle(
-        color: Color(0xFFF5EFF4),
-        fontSize: 13.5,
-      ),
-      decoration: _fieldDecoration(
-        hintText: 'Contraseña',
-        prefixIcon: Icons.key_outlined,
-        suffix: IconButton(
-          tooltip:
-              _ocultarContrasena ? 'Mostrar contraseña' : 'Ocultar contraseña',
-          onPressed: () =>
-              setState(() => _ocultarContrasena = !_ocultarContrasena),
-          icon: Icon(
-            _ocultarContrasena
-                ? Icons.visibility_outlined
-                : Icons.visibility_off_outlined,
-            size: 19,
-            color: context.hg.mutedText,
+    return _labeledField(
+        'Contraseña',
+        TextFormField(
+          key: const Key('campoContrasena'),
+          controller: _contrasenaController,
+          obscureText: _ocultarContrasena,
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.password],
+          onFieldSubmitted: (_) => _iniciarSesion(),
+          style: const TextStyle(
+            color: Color(0xFFF5EFF4),
+            fontSize: 13.5,
           ),
-        ),
-      ),
-      validator: (valor) =>
-          valor == null || valor.isEmpty ? 'Ingresa tu contraseña.' : null,
-    );
+          decoration: _fieldDecoration(
+            hintText: 'Contraseña',
+            prefixIcon: Icons.key_outlined,
+            suffix: IconButton(
+              tooltip: _ocultarContrasena
+                  ? 'Mostrar contraseña'
+                  : 'Ocultar contraseña',
+              onPressed: () =>
+                  setState(() => _ocultarContrasena = !_ocultarContrasena),
+              icon: Icon(
+                _ocultarContrasena
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                size: 19,
+                color: context.hg.mutedText,
+              ),
+            ),
+          ),
+          validator: (valor) =>
+              valor == null || valor.isEmpty ? 'Ingresa tu contraseña.' : null,
+        ));
   }
+
+  Widget _labeledField(String label, Widget field) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label,
+            style: const TextStyle(
+                color: Color(0xFFBBAFBA),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600)),
+        const SizedBox(height: 7),
+        field,
+      ]);
 
   InputDecoration _fieldDecoration({
     required String hintText,
@@ -427,7 +471,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }) {
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: color, width: width),
         );
 
@@ -452,9 +496,10 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildLoginButton() {
     return Container(
       width: double.infinity,
-      height: 46,
+      height: MediaQuery.sizeOf(context).width <= 760 ? 52 : 46,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(
+            MediaQuery.sizeOf(context).width <= 760 ? 14 : 999),
         gradient: const LinearGradient(colors: [_burgundy, _plum]),
         boxShadow: const [
           BoxShadow(
@@ -467,7 +512,8 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(
+            MediaQuery.sizeOf(context).width <= 760 ? 14 : 999),
         child: InkWell(
           key: const Key('botonIniciarSesion'),
           onTap: _iniciandoSesion ? null : _iniciarSesion,

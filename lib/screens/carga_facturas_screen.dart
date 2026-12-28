@@ -416,6 +416,7 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
     final visibles = _facturasDeTab(activeTab);
     final tabCounts =
         List<int>.generate(3, (index) => _facturasDeTab(index).length);
+    final mobile = MediaQuery.sizeOf(context).width < 700;
     return PopScope(
       canPop: _asignadas == 0,
       onPopInvokedWithResult: (didPop, _) async {
@@ -425,21 +426,24 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
       },
       child: Dialog(
         backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(12),
+        insetPadding: mobile ? EdgeInsets.zero : const EdgeInsets.all(12),
         child: SafeArea(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1050, maxHeight: 820),
+            constraints: mobile
+                ? const BoxConstraints.expand()
+                : const BoxConstraints(maxWidth: 1050, maxHeight: 820),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: const Color(0xff171217),
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(mobile ? 0 : 22),
                 border: Border.all(color: const Color(0xff493a49)),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(21),
                 child: Column(children: [
                   Container(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 8, 12),
+                    padding: EdgeInsets.fromLTRB(mobile ? 14 : 20,
+                        mobile ? 12 : 16, mobile ? 4 : 8, mobile ? 10 : 12),
                     decoration: const BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
@@ -452,9 +456,10 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                            const Text('Revisar facturas',
+                            Text('Revisar facturas',
                                 style: TextStyle(
-                                    fontSize: 24, fontWeight: FontWeight.w700)),
+                                    fontSize: mobile ? 20 : 24,
+                                    fontWeight: FontWeight.w700)),
                             const Text(
                                 'Asigna vendedor y plazo antes de importar',
                                 style: TextStyle(
@@ -473,7 +478,8 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                     ]),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                    padding: EdgeInsets.fromLTRB(
+                        mobile ? 14 : 20, 0, mobile ? 14 : 20, 6),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -498,7 +504,7 @@ class _InvoiceReviewDialogState extends State<InvoiceReviewDialog> {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: EdgeInsets.symmetric(horizontal: mobile ? 14 : 20),
                     child: Wrap(
                         spacing: 12,
                         runSpacing: 8,
@@ -1352,138 +1358,147 @@ class _CargaFacturasViewState extends State<CargaFacturasView> {
 
   @override
   Widget build(BuildContext context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (widget.onVolver != null)
-              TextButton.icon(
-                onPressed: widget.onVolver,
-                icon: const Icon(Icons.arrow_back, size: 17),
-                label: const Text('Volver al reporte de ventas'),
-              ),
-            const Text('Carga de facturas',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-            SizedBox.shrink(
-                child: Text(
-                    'Facturas de ${widget.mes.toString().padLeft(2, '0')}/${widget.anio}')),
-            const SizedBox(height: 4),
-            const Text('Importa las facturas del reporte seleccionado',
-                style: TextStyle(fontSize: 13.5, color: Color(0xffbbafba))),
-            const SizedBox(height: 18),
-            Expanded(
-              child: DropTarget(
-                onDragEntered: (_) => setState(() => _arrastrando = true),
-                onDragExited: (_) => setState(() => _arrastrando = false),
-                onDragDone: (detail) => _procesarArrastrados(detail.files),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: const Color(0xff251c26),
-                    gradient: const RadialGradient(
-                      center: Alignment.topCenter,
-                      radius: .9,
-                      colors: [Color(0x407a1f3d), Color(0x00251c26)],
+        child: LayoutBuilder(builder: (context, constraints) {
+          final mobile = constraints.maxWidth < 700;
+          return Padding(
+            padding: EdgeInsets.all(mobile ? 14 : 22),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (widget.onVolver != null)
+                TextButton.icon(
+                  onPressed: widget.onVolver,
+                  icon: const Icon(Icons.arrow_back, size: 17),
+                  label: const Text('Volver al reporte de ventas'),
+                ),
+              Text('Carga de facturas',
+                  style: TextStyle(
+                      fontSize: mobile ? 20 : 24, fontWeight: FontWeight.w700)),
+              SizedBox.shrink(
+                  child: Text(
+                      'Facturas de ${widget.mes.toString().padLeft(2, '0')}/${widget.anio}')),
+              const SizedBox(height: 4),
+              const Text('Importa las facturas del reporte seleccionado',
+                  style: TextStyle(fontSize: 13.5, color: Color(0xffbbafba))),
+              const SizedBox(height: 18),
+              Expanded(
+                child: DropTarget(
+                  onDragEntered: (_) => setState(() => _arrastrando = true),
+                  onDragExited: (_) => setState(() => _arrastrando = false),
+                  onDragDone: (detail) => _procesarArrastrados(detail.files),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: const Color(0xff251c26),
+                      gradient: const RadialGradient(
+                        center: Alignment.topCenter,
+                        radius: .9,
+                        colors: [Color(0x407a1f3d), Color(0x00251c26)],
+                      ),
+                      border: Border.all(
+                          color: _arrastrando
+                              ? const Color(0xffc9a8d4)
+                              : const Color(0xff7c5f7a),
+                          width: 2),
+                      borderRadius: BorderRadius.circular(mobile ? 22 : 22),
                     ),
-                    border: Border.all(
-                        color: _arrastrando
-                            ? const Color(0xffc9a8d4)
-                            : const Color(0xff7c5f7a),
-                        width: 2),
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 46, horizontal: 22),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Container(
-                          width: 96,
-                          height: 96,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                                colors: [Color(0xff7a1f3d), Color(0xff3d1a4a)]),
-                            border: Border.all(
-                                color: const Color(0xffc9a24c), width: 2),
-                          ),
-                          child: const Icon(Icons.cloud_upload_outlined,
-                              size: 52, color: Color(0xfff5eff4)),
-                        ),
-                        const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: 6, horizontal: 14),
-                          decoration: BoxDecoration(
-                              color: const Color(0xff433722),
-                              borderRadius: BorderRadius.circular(99)),
-                          child: Text(
-                            'Facturas de ${const [
-                              "",
-                              "enero",
-                              "febrero",
-                              "marzo",
-                              "abril",
-                              "mayo",
-                              "junio",
-                              "julio",
-                              "agosto",
-                              "septiembre",
-                              "octubre",
-                              "noviembre",
-                              "diciembre"
-                            ][widget.mes.clamp(1, 12)]} ${widget.anio}',
-                            style: const TextStyle(
-                                color: Color(0xfff0cf85),
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text('Arrastra y suelta aquí tus facturas',
-                            style: TextStyle(
-                                fontSize: 20, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 12),
-                        const Text('o búscalas en tu equipo',
-                            style: TextStyle(
-                                color: Color(0xffbbafba), fontSize: 13)),
-                        const SizedBox(height: 12),
-                        if (_cargando)
-                          const CircularProgressIndicator()
-                        else
-                          FilledButton(
-                            onPressed: _seleccionarArchivos,
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 48),
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 22),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 46, horizontal: 22),
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                          Container(
+                            width: 96,
+                            height: 96,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const LinearGradient(colors: [
+                                Color(0xff7a1f3d),
+                                Color(0xff3d1a4a)
+                              ]),
+                              border: Border.all(
+                                  color: const Color(0xffc9a24c), width: 2),
                             ),
-                            child: const Text('Seleccionar facturas'),
+                            child: const Icon(Icons.cloud_upload_outlined,
+                                size: 52, color: Color(0xfff5eff4)),
                           ),
-                        const SizedBox.shrink(
-                            child: Text('Seleccionar facturas XML o ZIP')),
-                        const SizedBox(height: 12),
-                        const Wrap(spacing: 8, children: [
-                          _UploadChip('XML'),
-                          _UploadChip('ZIP'),
-                          _UploadChip('Solo de este mes'),
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 6, horizontal: 14),
+                            decoration: BoxDecoration(
+                                color: const Color(0xff433722),
+                                borderRadius: BorderRadius.circular(99)),
+                            child: Text(
+                              'Facturas de ${const [
+                                "",
+                                "enero",
+                                "febrero",
+                                "marzo",
+                                "abril",
+                                "mayo",
+                                "junio",
+                                "julio",
+                                "agosto",
+                                "septiembre",
+                                "octubre",
+                                "noviembre",
+                                "diciembre"
+                              ][widget.mes.clamp(1, 12)]} ${widget.anio}',
+                              style: const TextStyle(
+                                  color: Color(0xfff0cf85),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          if (!mobile) ...[
+                            const Text('Arrastra y suelta aquí tus facturas',
+                                style: TextStyle(
+                                    fontSize: 20, fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 12),
+                            const Text('o búscalas en tu equipo',
+                                style: TextStyle(
+                                    color: Color(0xffbbafba), fontSize: 13)),
+                          ],
+                          const SizedBox(height: 12),
+                          if (_cargando)
+                            const CircularProgressIndicator()
+                          else
+                            FilledButton(
+                              onPressed: _seleccionarArchivos,
+                              style: FilledButton.styleFrom(
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: mobile ? 12 : 22),
+                                minimumSize: const Size.fromHeight(48),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14)),
+                              ),
+                              child: const Text('Seleccionar facturas'),
+                            ),
+                          const SizedBox.shrink(
+                              child: Text('Seleccionar facturas XML o ZIP')),
+                          const SizedBox(height: 12),
+                          const Wrap(spacing: 8, children: [
+                            _UploadChip('XML'),
+                            _UploadChip('ZIP'),
+                            _UploadChip('Solo de este mes'),
+                          ]),
+                          const SizedBox(height: 12),
+                          const Text(
+                              'Se guardan los datos de cada factura, no los archivos.',
+                              style: TextStyle(
+                                  color: Color(0xffbbafba), fontSize: 13)),
                         ]),
-                        const SizedBox(height: 12),
-                        const Text(
-                            'Se guardan los datos de cada factura, no los archivos.',
-                            style: TextStyle(
-                                color: Color(0xffbbafba), fontSize: 13)),
-                      ]),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ]),
-        ),
+            ]),
+          );
+        }),
       );
 
   // ignore: unused_element

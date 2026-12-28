@@ -623,12 +623,19 @@ class _CatalogsScreenState extends State<CatalogsScreen> {
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         itemCount: _catalogs.length,
-        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: mobile ? 230 : 280,
-          mainAxisExtent: mobile ? 325 : 458,
-          mainAxisSpacing: mobile ? 10 : 16,
-          crossAxisSpacing: mobile ? 10 : 16,
-        ),
+        gridDelegate: mobile
+            ? const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                childAspectRatio: .57,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+              )
+            : const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 280,
+                mainAxisExtent: 458,
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 16,
+              ),
         itemBuilder: (_, index) => _card(_catalogs[index], mobile),
       ),
     );
@@ -657,10 +664,18 @@ class _CatalogsScreenState extends State<CatalogsScreen> {
             icon: const Icon(Icons.refresh),
           ),
           const SizedBox(width: 8),
-          FilledButton.icon(
-              onPressed: () => _edit(),
+          if (mobile)
+            IconButton.filled(
+              key: const Key('catalog-add'),
+              tooltip: 'Añadir catálogo',
+              onPressed: _edit,
               icon: const Icon(Icons.add),
-              label: Text(mobile ? 'Añadir' : 'Añadir catálogo')),
+            )
+          else
+            FilledButton.icon(
+                onPressed: _edit,
+                icon: const Icon(Icons.add),
+                label: const Text('Añadir catálogo')),
         ]),
         const SizedBox(height: 22),
         Wrap(spacing: 12, runSpacing: 12, children: [
@@ -676,22 +691,55 @@ class _CatalogsScreenState extends State<CatalogsScreen> {
                   border: OutlineInputBorder()),
             ),
           ),
-          SegmentedButton<CatalogFilter>(
-            segments: const [
-              ButtonSegment(value: CatalogFilter.all, label: Text('Todos')),
-              ButtonSegment(
-                  value: CatalogFilter.newItems, label: Text('Nuevos')),
-              ButtonSegment(
-                  value: CatalogFilter.updated, label: Text('Actualizados')),
-            ],
-            selected: {_filter},
-            onSelectionChanged: (value) {
-              setState(() => _filter = value.single);
-              _load(reset: true);
-            },
-          ),
+          _filterSelector(mobile),
         ]),
       ]);
+
+  Widget _filterSelector(bool mobile) {
+    const options = <(CatalogFilter, String)>[
+      (CatalogFilter.all, 'Todos'),
+      (CatalogFilter.newItems, 'Nuevos'),
+      (CatalogFilter.updated, 'Actualizados'),
+    ];
+    return Container(
+      height: 42,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: const Color(0xFF251C26),
+        border: Border.all(color: const Color(0xFF493A49)),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        mainAxisSize: mobile ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          for (final option in options)
+            Expanded(
+              child: InkWell(
+                onTap: () {
+                  if (_filter == option.$1) return;
+                  setState(() => _filter = option.$1);
+                  _load(reset: true);
+                },
+                borderRadius: BorderRadius.circular(10),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _filter == option.$1
+                        ? const Color(0xFFA84D70)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(option.$2,
+                      style:
+                          const TextStyle(fontSize: 13, color: Colors.white)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _notice() => Card(
         color: _catalogs.isEmpty
