@@ -59,7 +59,7 @@ String etiquetaMetodoPago(String? metodo) {
     case 'cheque':
       return 'Cheque';
     default:
-      return '—';
+      return 'Sin registrar';
   }
 }
 

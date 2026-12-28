@@ -1145,7 +1145,9 @@ class _ReporteScreenState extends State<ReporteScreen>
         _mostrarErrorNube(
           resultadoPago.status == ReportPaymentStatus.rejected
               ? 'Una factura anulada no puede recibir abonos.'
-              : 'No fue posible guardar el abono. Inténtalo nuevamente.',
+              : resultadoPago.status == ReportPaymentStatus.invalid
+                  ? 'El método de pago no es válido. Selecciona transferencia, efectivo o cheque.'
+                  : 'No fue posible guardar el abono. Inténtalo nuevamente.',
         );
       }
       return false;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -112,6 +114,7 @@ class ReportSyncController extends ChangeNotifier {
       const ReportesMensualesResumen.empty();
   Object? _error;
   bool _disposed = false;
+  Future<bool>? _aggregateRefreshInFlight;
 
   bool get loading => _loading;
   bool get refreshing => _refreshing;
@@ -126,12 +129,25 @@ class ReportSyncController extends ChangeNotifier {
 
   Future<bool> reload() => _load(initial: false);
 
-  Future<bool> refreshAggregates() async {
+  Future<bool> refreshAggregates() {
+    final inFlight = _aggregateRefreshInFlight;
+    if (inFlight != null) return inFlight;
+    final future = _refreshAggregates();
+    _aggregateRefreshInFlight = future;
+    future.whenComplete(() {
+      if (identical(_aggregateRefreshInFlight, future)) {
+        _aggregateRefreshInFlight = null;
+      }
+    });
+    return future;
+  }
+
+  Future<bool> _refreshAggregates() async {
     final generation = ++_generation;
     try {
       final results = await Future.wait<dynamic>([
-        _service.fetchAggregates(),
-        _service.fetchMonthlySummary(),
+        _readWithRetry(_service.fetchAggregates),
+        _readWithRetry(_service.fetchMonthlySummary),
       ]);
       if (_disposed || generation != _generation) return false;
       _aggregates = results[0] as ReportAggregates;
@@ -166,10 +182,10 @@ class ReportSyncController extends ChangeNotifier {
       while (true) {
         try {
           results = await Future.wait<dynamic>([
-            _service.fetchReports(),
-            _service.fetchAggregates(),
-            _service.fetchMonthlySummary(),
-            _vendors.load(),
+            _readWithRetry(_service.fetchReports),
+            _readWithRetry(_service.fetchAggregates),
+            _readWithRetry(_service.fetchMonthlySummary),
+            _readWithRetry(_vendors.load),
           ]);
           break;
         } catch (error) {
@@ -226,6 +242,37 @@ class ReportSyncController extends ChangeNotifier {
     }
     final text = error.toString().toLowerCase();
     return text.contains('pgrst303') || text.contains('jwt issued at future');
+  }
+
+  Future<T> _readWithRetry<T>(Future<T> Function() read) async {
+    Object? lastError;
+    StackTrace? lastStack;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        return await read();
+      } catch (error, stackTrace) {
+        lastError = error;
+        lastStack = stackTrace;
+        if (attempt == 2 || !_isTransientReadError(error)) {
+          Error.throwWithStackTrace(error, stackTrace);
+        }
+        await Future<void>.delayed(Duration(milliseconds: 150 * (attempt + 1)));
+      }
+    }
+    Error.throwWithStackTrace(lastError!, lastStack!);
+  }
+
+  bool _isTransientReadError(Object error) {
+    if (error is TimeoutException) return true;
+    final text = error.toString().toLowerCase();
+    return text.contains('failed to fetch') ||
+        text.contains('network') ||
+        text.contains('connection') ||
+        text.contains('socket') ||
+        text.contains('timeout') ||
+        text.contains('503') ||
+        text.contains('502') ||
+        text.contains('504');
   }
 
   @override

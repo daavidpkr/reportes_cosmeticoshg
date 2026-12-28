@@ -18,7 +18,7 @@ void main() {
     final restored = FilaVenta.fromJson(row.toJson());
     expect(restored.abonos[0].metodoPago, 'transferencia');
     expect(restored.abonos[1].metodoPago, isNull);
-    expect(etiquetaMetodoPago(null), '—');
+    expect(etiquetaMetodoPago(null), 'Sin registrar');
     expect(etiquetaMetodoPago('efectivo'), 'Efectivo');
     expect(etiquetaMetodoPago('cheque'), 'Cheque');
   });

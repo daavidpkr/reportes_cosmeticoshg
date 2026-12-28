@@ -102,7 +102,10 @@ class ReportPaymentsController {
     if (message.contains('permission') || message.contains('42501')) {
       return ReportPaymentStatus.permission;
     }
-    if (message.contains('invalid_payment')) {
+    if (message.contains('invalid_payment') ||
+        message.contains('23514') ||
+        message.contains('payment_methods_check') ||
+        message.contains('invalid payment method')) {
       return ReportPaymentStatus.invalid;
     }
     if (message.contains('jwt') ||
