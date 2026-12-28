@@ -209,12 +209,8 @@ class ReportMobileInvoiceCard extends StatelessWidget {
   Widget _sellerDropdown(BuildContext context, String selected) {
     final values = data.sellers.map((seller) => seller.value).toSet();
     final value = values.contains(selected) ? selected : null;
-    return Container(
+    return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 105),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(99)),
       child: HgSelectButton<String>(
         value: value,
         minWidth: 96,

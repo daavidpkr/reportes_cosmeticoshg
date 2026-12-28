@@ -63,9 +63,9 @@ class CalendarDayCell extends StatelessWidget {
                 top: 0,
                 left: 0,
                 child: Container(
-                  constraints: const BoxConstraints(minWidth: 24),
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 3, horizontal: 5),
+                  constraints: BoxConstraints(minWidth: compact ? 20 : 24),
+                  padding: EdgeInsets.symmetric(
+                      vertical: compact ? 1 : 3, horizontal: compact ? 3 : 5),
                   alignment: Alignment.center,
                   decoration: today
                       ? const BoxDecoration(
@@ -110,22 +110,24 @@ class CalendarDayCell extends StatelessWidget {
                   ),
                 ),
               if (hasInvoices && compact)
-                Align(
-                  alignment: Alignment.bottomCenter,
+                Positioned(
+                  right: 0,
+                  bottom: 0,
                   child: Container(
                     constraints:
-                        const BoxConstraints(minWidth: 28, minHeight: 28),
+                        const BoxConstraints(minWidth: 18, minHeight: 18),
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: overdue
                           ? const Color(0xff00b7ff)
                           : const Color(0xffa84d70),
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text('${entries.length}',
                         style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 14,
+                            fontSize: 10,
                             fontWeight: FontWeight.w700)),
                   ),
                 ),

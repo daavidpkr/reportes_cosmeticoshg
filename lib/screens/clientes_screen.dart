@@ -851,6 +851,9 @@ class _ReferenceCustomerCard extends StatelessWidget {
         : customer.overdue
             ? 'Atrasado'
             : 'Por cobrar';
+    final overdueSummary = customer.overdue && customer.overdueDebt > .005
+        ? '\$${customer.overdueDebt.toStringAsFixed(2)}\n${customer.overdueInvoiceCount} facturas vencidas'
+        : null;
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth > 820) {
         return Card(
@@ -901,9 +904,10 @@ class _ReferenceCustomerCard extends StatelessWidget {
                 SizedBox(
                     width: 130,
                     child: Text(
-                        customer.debt <= .005
-                            ? 'Al día'
-                            : '\$${customer.debt.toStringAsFixed(2)}\n$status',
+                        overdueSummary ??
+                            (customer.debt <= .005
+                                ? 'Al día'
+                                : '\$${customer.debt.toStringAsFixed(2)}\n$status'),
                         textAlign: TextAlign.right,
                         style: TextStyle(
                             color: color,
@@ -926,8 +930,12 @@ class _ReferenceCustomerCard extends StatelessWidget {
               '${customer.commercialName.isEmpty ? 'Sin nombre comercial' : customer.commercialName}\n${customer.paymentTermDays == null ? 'Pendiente' : '${customer.paymentTermDays} días'}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis),
-          trailing: Text(status,
-              style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+          trailing: overdueSummary == null
+              ? Text(status,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w700))
+              : Text(overdueSummary,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w700)),
         ),
       );
     });
@@ -996,6 +1004,16 @@ class _CustomerDetailSheet extends StatelessWidget {
                       const SizedBox(width: 10),
                       _detailKpi('Facturas', '${customer.invoiceCount}')
                     ]),
+                    if (customer.overdueDebt > .005) ...[
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        _detailKpi('Saldo atrasado',
+                            '\$${customer.overdueDebt.toStringAsFixed(2)}'),
+                        const SizedBox(width: 10),
+                        _detailKpi('Facturas atrasadas',
+                            '${customer.overdueInvoiceCount}')
+                      ]),
+                    ],
                     const SizedBox(height: 12),
                     OutlinedButton(
                         key: const ValueKey('customer-payment-term-edit'),
@@ -1087,6 +1105,16 @@ class _CustomerDetailPanel extends StatelessWidget {
                         _panelKpi(
                             'Facturas', '${callbacks.customer.invoiceCount}'),
                       ]),
+                      if (callbacks.customer.overdueDebt > .005) ...[
+                        const SizedBox(height: 10),
+                        Row(children: [
+                          _panelKpi('Saldo atrasado',
+                              '\$${callbacks.customer.overdueDebt.toStringAsFixed(2)}'),
+                          const SizedBox(width: 10),
+                          _panelKpi('Facturas atrasadas',
+                              '${callbacks.customer.overdueInvoiceCount}')
+                        ]),
+                      ],
                       const SizedBox(height: 12),
                       const Text('Plazo de pago:',
                           style: TextStyle(

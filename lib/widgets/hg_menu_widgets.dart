@@ -224,15 +224,20 @@ class _HgActionMenuButtonState<T> extends State<HgActionMenuButton<T>> {
     final top = render.localToGlobal(Offset.zero).dy;
     final bottom = top + render.size.height;
     final screen = MediaQuery.sizeOf(context);
-    final right = render.localToGlobal(Offset.zero).dx + render.size.width;
+    final origin = render.localToGlobal(Offset.zero);
+    final safe = MediaQuery.paddingOf(context);
+    final viewportLeft = safe.left + 12;
+    final viewportRight = screen.width - safe.right - 12;
+    final right = origin.dx + render.size.width;
+    final availableWidth = (viewportRight - viewportLeft).clamp(160.0, 640.0);
     final width =
         (widget.constraints?.maxWidth ?? widget.constraints?.minWidth ?? 260.0)
-            .clamp(180.0, screen.width - 24)
+            .clamp(160.0, availableWidth)
             .toDouble();
-    final rightAligned = right + width > screen.width - 12;
+    final rightAligned = right + width > viewportRight;
     final horizontalCorrection = rightAligned
-        ? (screen.width - 12 - right).clamp(-width + 12, 0.0).toDouble()
-        : 0.0;
+        ? (viewportRight - right).clamp(-width + 12, 0.0).toDouble()
+        : (viewportLeft - origin.dx).clamp(0.0, width - 12).toDouble();
     _up = screen.height - bottom < 300 && top > 300;
     _entry = OverlayEntry(
         builder: (context) => _MenuOverlay<T>(
@@ -496,12 +501,18 @@ class _HgSelectFieldState<T> extends State<HgSelectField<T>> {
     final top = render.localToGlobal(Offset.zero).dy;
     final bottom = top + render.size.height;
     final screen = MediaQuery.sizeOf(context);
-    final right = render.localToGlobal(Offset.zero).dx + render.size.width;
-    final width = render.size.width.clamp(180.0, screen.width - 24).toDouble();
-    final rightAligned = right + width > screen.width - 12;
+    final origin = render.localToGlobal(Offset.zero);
+    final safe = MediaQuery.paddingOf(context);
+    final viewportLeft = safe.left + 12;
+    final viewportRight = screen.width - safe.right - 12;
+    final right = origin.dx + render.size.width;
+    final width = render.size.width
+        .clamp(160.0, (viewportRight - viewportLeft).clamp(160.0, 640.0))
+        .toDouble();
+    final rightAligned = right + width > viewportRight;
     final horizontalCorrection = rightAligned
-        ? (screen.width - 12 - right).clamp(-width + 12, 0.0).toDouble()
-        : 0.0;
+        ? (viewportRight - right).clamp(-width + 12, 0.0).toDouble()
+        : (viewportLeft - origin.dx).clamp(0.0, width - 12).toDouble();
     _up = screen.height - bottom < 260 && top > 260;
     _entry = OverlayEntry(
         builder: (context) => _SelectOverlay<T>(

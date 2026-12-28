@@ -338,6 +338,10 @@ class _CustomerHistoryScreenState extends State<CustomerHistoryScreen> {
                     _Header(
                       customer: customer,
                       invoiceCount: summary?.totalInvoices,
+                      overdueCount: summary?.overdueInvoices,
+                      onOpenInvoices: () => _showInvoiceMiniPanel(),
+                      onOpenOverdue: () =>
+                          _showInvoiceMiniPanel(overdueOnly: true),
                       onEditContact:
                           contactRepository == null ? null : _editContact,
                     ),
@@ -403,6 +407,14 @@ class _CustomerHistoryScreenState extends State<CustomerHistoryScreen> {
                       const SizedBox(height: 18),
                       _DebtSummary(
                         summary: summary!,
+                        overdueBalance: summary!.overdueBalance > .005
+                            ? summary!.overdueBalance
+                            : invoices
+                                .where((invoice) => invoice.overdue)
+                                .fold<double>(
+                                    0,
+                                    (total, invoice) =>
+                                        total + invoice.balance),
                         onSchedule: customer.configured &&
                                 customer.configurationActive &&
                                 summary!.pendingInvoices > 0
@@ -540,15 +552,56 @@ class _CustomerHistoryScreenState extends State<CustomerHistoryScreen> {
         SingleChildScrollView(scrollDirection: Axis.horizontal, child: controls)
     ]);
   }
+
+  Future<void> _showInvoiceMiniPanel({bool overdueOnly = false}) async {
+    try {
+      final result = <CustomerHistoryInvoice>[];
+      var offset = 0;
+      while (true) {
+        final page = await repository.load(
+          customerId: customer.id,
+          offset: offset,
+          status: overdueOnly ? 'overdue' : 'pending',
+          sort: 'recent',
+        );
+        result.addAll(page.invoices);
+        if (page.invoices.isEmpty || result.length >= page.filteredCount) {
+          break;
+        }
+        offset += page.invoices.length;
+      }
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        useSafeArea: true,
+        isScrollControlled: true,
+        builder: (_) => _InvoiceMiniPanel(
+          overdueOnly: overdueOnly,
+          invoices: result,
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('No se pudo cargar el detalle de las facturas.')));
+      }
+    }
+  }
 }
 
 class _Header extends StatelessWidget {
   const _Header(
       {required this.customer,
       required this.invoiceCount,
+      required this.overdueCount,
+      required this.onOpenInvoices,
+      required this.onOpenOverdue,
       required this.onEditContact});
   final BillingCustomer customer;
   final int? invoiceCount;
+  final int? overdueCount;
+  final VoidCallback onOpenInvoices;
+  final VoidCallback onOpenOverdue;
   final VoidCallback? onEditContact;
   String get initials {
     final code = RegExp(r'^N\d+', caseSensitive: false)
@@ -621,7 +674,13 @@ class _Header extends StatelessWidget {
             _Badge(
                 label: invoiceCount == null
                     ? 'Cargando facturas…'
-                    : '$invoiceCount facturas'),
+                    : '$invoiceCount facturas',
+                onTap: invoiceCount == null ? null : onOpenInvoices),
+            if ((overdueCount ?? 0) > 0)
+              _Badge(
+                  label: '$overdueCount vencidas',
+                  onTap: onOpenOverdue,
+                  danger: true),
             if (customer.contactInvoiceDate != null)
               const _Badge(label: 'Datos desde última factura'),
           ]),
@@ -640,29 +699,148 @@ class _Header extends StatelessWidget {
   }
 }
 
+class _InvoiceMiniPanel extends StatelessWidget {
+  const _InvoiceMiniPanel({required this.invoices, required this.overdueOnly});
+  final List<CustomerHistoryInvoice> invoices;
+  final bool overdueOnly;
+
+  String date(DateTime? value) => value == null
+      ? 'Sin fecha'
+      : '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .72),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Expanded(
+                    child: Text(
+                        overdueOnly
+                            ? 'Facturas atrasadas'
+                            : 'Facturas pendientes',
+                        style: Theme.of(context).textTheme.titleLarge)),
+                IconButton(
+                    tooltip: 'Cerrar',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close)),
+              ]),
+              Text('${invoices.length} registros',
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 10),
+              Expanded(
+                child: invoices.isEmpty
+                    ? const Center(child: Text('No hay facturas para mostrar.'))
+                    : ListView.separated(
+                        itemCount: invoices.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final invoice = invoices[index];
+                          final overdue = invoice.overdue;
+                          return DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: overdue
+                                  ? Theme.of(context).colorScheme.errorContainer
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: Row(children: [
+                                Expanded(
+                                    child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                      Text('Factura ${invoice.invoiceNumber}',
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w700)),
+                                      Text(
+                                          'Emisión: ${date(invoice.date)} · Vencimiento: ${date(invoice.reminderDate)}',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall),
+                                      Text(
+                                          overdue
+                                              ? 'Atrasada'
+                                              : 'Dentro del plazo',
+                                          style: TextStyle(
+                                              color: overdue
+                                                  ? Theme.of(context)
+                                                      .colorScheme
+                                                      .error
+                                                  : Theme.of(context)
+                                                      .colorScheme
+                                                      .primary,
+                                              fontWeight: FontWeight.w700)),
+                                    ])),
+                                const SizedBox(width: 8),
+                                Text('\$${invoice.balance.toStringAsFixed(2)}',
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w800)),
+                              ]),
+                            ),
+                          );
+                        }),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
 class _Badge extends StatelessWidget {
-  const _Badge({required this.label, this.active = false});
+  const _Badge(
+      {required this.label,
+      this.active = false,
+      this.danger = false,
+      this.onTap});
   final String label;
   final bool active;
+  final bool danger;
+  final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-      decoration: BoxDecoration(
-          color: active
-              ? const Color(0x1600E676)
-              : Theme.of(context).colorScheme.surfaceContainerHighest,
-          border: Border.all(
-              color: active
-                  ? const Color(0xFF00B85C)
-                  : Theme.of(context).colorScheme.outlineVariant),
-          borderRadius: BorderRadius.circular(99)),
-      child: Text(label,
-          style: TextStyle(
-              color: active
-                  ? const Color(0xFF00B85C)
-                  : Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 12,
-              fontWeight: FontWeight.w700)));
+  Widget build(BuildContext context) {
+    final child = Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+            color: active
+                ? const Color(0x1600E676)
+                : danger
+                    ? const Color(0x16FF1744)
+                    : Theme.of(context).colorScheme.surfaceContainerHighest,
+            border: Border.all(
+                color: active
+                    ? const Color(0xFF00B85C)
+                    : danger
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.outlineVariant),
+            borderRadius: BorderRadius.circular(99)),
+        child: Text(label,
+            style: TextStyle(
+                color: active
+                    ? const Color(0xFF00B85C)
+                    : danger
+                        ? Theme.of(context).colorScheme.error
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+                fontWeight: FontWeight.w700)));
+    return onTap == null
+        ? child
+        : Semantics(
+            button: true,
+            label: label,
+            child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(99),
+                child: child));
+  }
 }
 
 class _ContactPanel extends StatelessWidget {
@@ -1145,8 +1323,12 @@ class _Kpis extends StatelessWidget {
 }
 
 class _DebtSummary extends StatelessWidget {
-  const _DebtSummary({required this.summary, required this.onSchedule});
+  const _DebtSummary(
+      {required this.summary,
+      required this.overdueBalance,
+      required this.onSchedule});
   final CustomerHistorySummary summary;
+  final double overdueBalance;
   final VoidCallback? onSchedule;
   String date(DateTime value) =>
       '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
@@ -1171,7 +1353,7 @@ class _DebtSummary extends StatelessWidget {
               : 'Deuda pendiente: \$${summary.balance.toStringAsFixed(2)}'),
           subtitle: Text(summary.balance <= .005
               ? 'Sin deuda pendiente'
-              : '${summary.pendingInvoices} facturas pendientes · ${summary.overdueInvoices} vencidas\n${summary.nextPayment == null ? 'Sin próximo cobro programado' : 'Próximo cobro: ${date(summary.nextPayment!)}'}'),
+              : '${summary.pendingInvoices} facturas pendientes · ${summary.overdueInvoices} vencidas${overdueBalance > .005 ? '\nSaldo atrasado: \$${overdueBalance.toStringAsFixed(2)}' : ''}\n${summary.nextPayment == null ? 'Sin próximo cobro programado' : 'Próximo cobro: ${date(summary.nextPayment!)}'}'),
           trailing: onSchedule == null
               ? null
               : FilledButton(

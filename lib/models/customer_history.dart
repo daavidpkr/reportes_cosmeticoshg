@@ -11,6 +11,7 @@ class CustomerHistorySummary {
     required this.overdueInvoices,
     required this.cancelledInvoices,
     this.partialInvoices = 0,
+    this.overdueBalance = 0,
     this.lastPurchase,
     this.nextPayment,
   });
@@ -18,6 +19,7 @@ class CustomerHistorySummary {
   final int totalInvoices, paidInvoices, pendingInvoices, overdueInvoices;
   final int cancelledInvoices;
   final int partialInvoices;
+  final double overdueBalance;
   final DateTime? lastPurchase, nextPayment;
 
   factory CustomerHistorySummary.fromJson(Map<String, dynamic> json) =>
@@ -31,6 +33,10 @@ class CustomerHistorySummary {
         overdueInvoices: (json['overdue_invoices'] as num?)?.toInt() ?? 0,
         cancelledInvoices: (json['cancelled_invoices'] as num?)?.toInt() ?? 0,
         partialInvoices: (json['partial_invoices'] as num?)?.toInt() ?? 0,
+        overdueBalance: (json['overdue_balance'] ?? json['overdue_debt']) is num
+            ? ((json['overdue_balance'] ?? json['overdue_debt']) as num)
+                .toDouble()
+            : 0,
         lastPurchase: _date(json['last_purchase']),
         nextPayment: _date(json['next_payment']),
       );
