@@ -21,6 +21,16 @@ void main() {
     expect(customer.debt, 250);
     expect(customer.overdueDebt, 125);
     expect(customer.overdueInvoiceCount, 2);
+
+    final legacy = BillingCustomer.fromJson({
+      'id': 'legacy',
+      'name': 'Cliente legado',
+      'commercial_name': '',
+      'payment_term_days': 30,
+      'debt': 100,
+    });
+    expect(legacy.overdueDebt, isNull);
+    expect(legacy.overdueInvoiceCount, isNull);
   });
 
   testWidgets('el contador compacto no cubre el número del día',

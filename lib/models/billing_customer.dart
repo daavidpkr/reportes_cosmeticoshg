@@ -16,9 +16,9 @@ class BillingCustomer {
     this.configurationActive = true,
     this.invoiceCount = 0,
     this.debt = 0,
-    this.overdueDebt = 0,
-    this.overdueInvoiceCount = 0,
-    this.pendingInvoiceCount = 0,
+    this.overdueDebt,
+    this.overdueInvoiceCount,
+    this.pendingInvoiceCount,
     this.nextCollectionDate,
     this.overdue = false,
   });
@@ -34,9 +34,9 @@ class BillingCustomer {
   final bool configurationActive;
   final int invoiceCount;
   final double debt;
-  final double overdueDebt;
-  final int overdueInvoiceCount;
-  final int pendingInvoiceCount;
+  final double? overdueDebt;
+  final int? overdueInvoiceCount;
+  final int? pendingInvoiceCount;
   final DateTime? nextCollectionDate;
   final bool overdue;
   bool get configured => paymentTermDays != null;
@@ -88,22 +88,14 @@ class BillingCustomer {
         invoiceCount: (json['invoice_count'] as num?)?.toInt() ?? 0,
         debt: (json['debt'] as num?)?.toDouble() ?? 0,
         overdueDebt:
-            (json['overdue_debt'] ?? json['overdue_balance'] as num?) is num
-                ? ((json['overdue_debt'] ?? json['overdue_balance']) as num)
-                    .toDouble()
-                : 0,
-        overdueInvoiceCount: (json['overdue_invoice_count'] ??
-                json['overdue_invoices'] as num?) is num
-            ? ((json['overdue_invoice_count'] ?? json['overdue_invoices'])
-                    as num)
-                .toInt()
-            : 0,
-        pendingInvoiceCount: (json['pending_invoice_count'] ??
-                json['pending_invoices'] as num?) is num
-            ? ((json['pending_invoice_count'] ?? json['pending_invoices'])
-                    as num)
-                .toInt()
-            : 0,
+            _optionalNumber(json['overdue_debt'] ?? json['overdue_balance'])
+                ?.toDouble(),
+        overdueInvoiceCount: _optionalNumber(
+                json['overdue_invoice_count'] ?? json['overdue_invoices'])
+            ?.toInt(),
+        pendingInvoiceCount: _optionalNumber(
+                json['pending_invoice_count'] ?? json['pending_invoices'])
+            ?.toInt(),
         nextCollectionDate:
             DateTime.tryParse(json['next_collection_date']?.toString() ?? ''),
         overdue: json['overdue'] == true,
@@ -114,6 +106,8 @@ String? _optionalText(Object? value) {
   final text = value?.toString().trim() ?? '';
   return text.isEmpty ? null : text;
 }
+
+num? _optionalNumber(Object? value) => value is num ? value : null;
 
 class InvoicePaymentPlan {
   const InvoicePaymentPlan({

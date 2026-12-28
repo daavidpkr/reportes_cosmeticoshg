@@ -13,6 +13,9 @@ import '../widgets/hg_alert_dialog.dart';
 import '../widgets/hg_menu_widgets.dart';
 import 'customer_history_screen.dart';
 
+String _invoiceCountLabel(int count) =>
+    '$count ${count == 1 ? 'factura vencida' : 'facturas vencidas'}';
+
 class ClientesScreen extends StatefulWidget {
   const ClientesScreen(
       {this.repository,
@@ -851,8 +854,11 @@ class _ReferenceCustomerCard extends StatelessWidget {
         : customer.overdue
             ? 'Atrasado'
             : 'Por cobrar';
-    final overdueSummary = customer.overdue && customer.overdueDebt > .005
-        ? '\$${customer.overdueDebt.toStringAsFixed(2)}\n${customer.overdueInvoiceCount} facturas vencidas'
+    final overdueSummary = customer.overdue &&
+            customer.overdueDebt != null &&
+            customer.overdueInvoiceCount != null &&
+            customer.overdueDebt! > .005
+        ? '\$${customer.overdueDebt!.toStringAsFixed(2)}\n${_invoiceCountLabel(customer.overdueInvoiceCount!)}'
         : null;
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth > 820) {
@@ -1004,11 +1010,13 @@ class _CustomerDetailSheet extends StatelessWidget {
                       const SizedBox(width: 10),
                       _detailKpi('Facturas', '${customer.invoiceCount}')
                     ]),
-                    if (customer.overdueDebt > .005) ...[
+                    if (customer.overdueDebt != null &&
+                        customer.overdueInvoiceCount != null &&
+                        customer.overdueDebt! > .005) ...[
                       const SizedBox(height: 10),
                       Row(children: [
                         _detailKpi('Saldo atrasado',
-                            '\$${customer.overdueDebt.toStringAsFixed(2)}'),
+                            '\$${customer.overdueDebt!.toStringAsFixed(2)}'),
                         const SizedBox(width: 10),
                         _detailKpi('Facturas atrasadas',
                             '${customer.overdueInvoiceCount}')
@@ -1105,11 +1113,13 @@ class _CustomerDetailPanel extends StatelessWidget {
                         _panelKpi(
                             'Facturas', '${callbacks.customer.invoiceCount}'),
                       ]),
-                      if (callbacks.customer.overdueDebt > .005) ...[
+                      if (callbacks.customer.overdueDebt != null &&
+                          callbacks.customer.overdueInvoiceCount != null &&
+                          callbacks.customer.overdueDebt! > .005) ...[
                         const SizedBox(height: 10),
                         Row(children: [
                           _panelKpi('Saldo atrasado',
-                              '\$${callbacks.customer.overdueDebt.toStringAsFixed(2)}'),
+                              '\$${callbacks.customer.overdueDebt!.toStringAsFixed(2)}'),
                           const SizedBox(width: 10),
                           _panelKpi('Facturas atrasadas',
                               '${callbacks.customer.overdueInvoiceCount}')

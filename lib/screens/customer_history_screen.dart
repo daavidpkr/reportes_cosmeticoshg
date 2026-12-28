@@ -407,14 +407,7 @@ class _CustomerHistoryScreenState extends State<CustomerHistoryScreen> {
                       const SizedBox(height: 18),
                       _DebtSummary(
                         summary: summary!,
-                        overdueBalance: summary!.overdueBalance > .005
-                            ? summary!.overdueBalance
-                            : invoices
-                                .where((invoice) => invoice.overdue)
-                                .fold<double>(
-                                    0,
-                                    (total, invoice) =>
-                                        total + invoice.balance),
+                        overdueBalance: summary!.overdueBalance,
                         onSchedule: customer.configured &&
                                 customer.configurationActive &&
                                 summary!.pendingInvoices > 0
@@ -1328,7 +1321,7 @@ class _DebtSummary extends StatelessWidget {
       required this.overdueBalance,
       required this.onSchedule});
   final CustomerHistorySummary summary;
-  final double overdueBalance;
+  final double? overdueBalance;
   final VoidCallback? onSchedule;
   String date(DateTime value) =>
       '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
@@ -1353,7 +1346,7 @@ class _DebtSummary extends StatelessWidget {
               : 'Deuda pendiente: \$${summary.balance.toStringAsFixed(2)}'),
           subtitle: Text(summary.balance <= .005
               ? 'Sin deuda pendiente'
-              : '${summary.pendingInvoices} facturas pendientes · ${summary.overdueInvoices} vencidas${overdueBalance > .005 ? '\nSaldo atrasado: \$${overdueBalance.toStringAsFixed(2)}' : ''}\n${summary.nextPayment == null ? 'Sin próximo cobro programado' : 'Próximo cobro: ${date(summary.nextPayment!)}'}'),
+              : '${summary.pendingInvoices} facturas pendientes · ${summary.overdueInvoices} vencidas${overdueBalance != null && overdueBalance! > .005 ? '\nSaldo atrasado: \$${overdueBalance!.toStringAsFixed(2)}' : ''}\n${summary.nextPayment == null ? 'Sin próximo cobro programado' : 'Próximo cobro: ${date(summary.nextPayment!)}'}'),
           trailing: onSchedule == null
               ? null
               : FilledButton(
