@@ -12,6 +12,8 @@ void main() {
         'paid_invoices': 1,
         'pending_invoices': 1,
         'overdue_invoices': 1,
+        'partial_invoices': 1,
+        'overdue_balance': 150,
         'cancelled_invoices': 1
       },
       'filtered_count': 3,
@@ -36,6 +38,7 @@ void main() {
           'sale': 200,
           'paid': 50,
           'balance': 150,
+          'operational_status': 'normal',
           'cancelled': false,
           'overdue': true,
           'payments': [
@@ -58,9 +61,12 @@ void main() {
     expect(page.summary.totalSales, 300);
     expect(page.summary.totalPaid, 150);
     expect(page.summary.balance, 150);
+    expect(page.summary.partialInvoices, 1);
+    expect(page.summary.overdueBalance, 150);
     expect(page.invoices.map((item) => item.status),
         ['Pagada', 'Atrasada', 'Anulada']);
     expect(page.invoices[1].payments.single.receiptNumber, 2);
+    expect(page.invoices[1].operationalStatus, 'normal');
   });
 
   test('un historial vacío es un resultado válido', () {

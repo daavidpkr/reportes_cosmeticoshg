@@ -6,6 +6,11 @@
 -- 20261209120000_separate_invoice_cancellation_state.sql and
 -- 20260906120000_restore_customer_history_and_merge_gety.sql, preserving the
 -- operational_status cancellation predicate from the latest scheduling fix.
+--
+-- Calendar contract: only the latest active reminder is effective. Historical
+-- or inactive reminders must never make an invoice overdue or supply its next
+-- collection date. Both RPCs below deliberately use the same lookup rule and
+-- overdue predicate.
 
 begin;
 
@@ -43,8 +48,8 @@ as $$
       coalesce(sum(
         case
           when f.operational_status <> 'cancelled'
-            and r.active
             and f.venta - coalesce(p.paid, 0) > .005
+            and r.payment_date is not null
             and r.payment_date < timezone('America/Guayaquil', now())::date
           then greatest(f.venta - coalesce(p.paid, 0), 0)
           else 0
@@ -52,8 +57,8 @@ as $$
       ), 0) as overdue_debt,
       count(*) filter (
         where f.operational_status <> 'cancelled'
-          and r.active
           and f.venta - coalesce(p.paid, 0) > .005
+          and r.payment_date is not null
           and r.payment_date < timezone('America/Guayaquil', now())::date
       )::integer as overdue_invoice_count,
       count(*) filter (
@@ -63,15 +68,14 @@ as $$
       min(
         case
           when f.operational_status <> 'cancelled'
-            and r.active
             and f.venta - coalesce(p.paid, 0) > .005
           then r.payment_date
         end
       ) as next_collection_date,
       bool_or(
         f.operational_status <> 'cancelled'
-        and r.active
         and f.venta - coalesce(p.paid, 0) > .005
+        and r.payment_date is not null
         and r.payment_date < timezone('America/Guayaquil', now())::date
       ) as overdue
     from public.invoice_payment_terms t
@@ -89,10 +93,11 @@ as $$
         and rv.ref_fact = f.ref_fact
     ) p on true
     left join lateral (
-      select pr.active, pr.payment_date
+      select pr.payment_date
       from public.payment_reminders pr
       where pr.organization_id = f.organization_id
         and pr.factura_id = f.ref_fact
+        and pr.active
       order by pr.updated_at desc, pr.id desc
       limit 1
     ) r on true
@@ -152,6 +157,7 @@ begin
       coalesce(report.seller, '') as seller,
       coalesce(report.report_month, '') as report_month,
       coalesce(report.paid, 0) as paid,
+      f.operational_status as operational_status,
       f.operational_status = 'cancelled' as cancelled,
       case
         when f.operational_status = 'cancelled' then 0
@@ -214,6 +220,7 @@ begin
     select invoice_base.*,
       coalesce(
         not cancelled and balance > .005
+          and reminder_date is not null
           and reminder_date < timezone('America/Guayaquil', now())::date,
         false
       ) as overdue
@@ -254,6 +261,9 @@ begin
         'total_invoices', count(*),
         'paid_invoices', count(*) filter (where not cancelled and balance <= .005),
         'pending_invoices', count(*) filter (where not cancelled and balance > .005),
+        'partial_invoices', count(*) filter (
+          where not cancelled and paid > .005 and balance > .005
+        ),
         'overdue_invoices', count(*) filter (where overdue),
         'overdue_balance', coalesce(sum(balance) filter (where overdue), 0),
         'cancelled_invoices', count(*) filter (where cancelled),
@@ -274,6 +284,7 @@ begin
         'sale', sale,
         'paid', paid,
         'balance', balance,
+        'operational_status', operational_status,
         'cancelled', cancelled,
         'overdue', overdue,
         'reminder_date', reminder_date,

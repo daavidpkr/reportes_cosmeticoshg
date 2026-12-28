@@ -15,6 +15,18 @@ void main() {
     expect(sql, contains("public.require_current_organization_id()"));
     expect(sql, contains("f.operational_status = 'cancelled'"));
     expect(sql, contains("timezone('America/Guayaquil', now())::date"));
+    expect(sql, contains('and pr.active'));
+    expect(sql, contains("'partial_invoices'"));
+    expect(sql, contains("'operational_status', operational_status"));
+    expect(sql, isNot(contains('select pr.active, pr.payment_date')));
+    expect(
+        RegExp(r'where pr\.organization_id = f\.organization_id[\s\S]*?and pr\.active')
+            .hasMatch(sql),
+        isTrue);
+    expect(
+        RegExp(r'where pr\.organization_id = org[\s\S]*?and pr\.active')
+            .hasMatch(sql),
+        isTrue);
     expect(sql, contains('grant execute'));
     expect(sql, isNot(contains('drop function')));
     expect(sql, isNot(contains('drop table')));
