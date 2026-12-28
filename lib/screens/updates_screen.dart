@@ -86,16 +86,7 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                                               AndroidUpdateStatus
                                                   .downloading) ...[
                                             const SizedBox(height: 12),
-                                            ClipRRect(
-                                                borderRadius:
-                                                    BorderRadius.circular(99),
-                                                child: LinearProgressIndicator(
-                                                    value: c.progress,
-                                                    minHeight: 12,
-                                                    backgroundColor:
-                                                        const Color(0xFF2D232E),
-                                                    color: const Color(
-                                                        0xFFA84D70))),
+                                            _progressBar(c.progress),
                                             const SizedBox(height: 5),
                                             Align(
                                                 alignment:
@@ -112,8 +103,11 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                                                 padding:
                                                     const EdgeInsets.all(10),
                                                 decoration: BoxDecoration(
-                                                    color:
-                                                        const Color(0xFF4B2632),
+                                                    color: _dark
+                                                        ? const Color(
+                                                            0xFF4B2632)
+                                                        : const Color(
+                                                            0xFFFDE8EC),
                                                     border: Border.all(
                                                         color: const Color(
                                                             0xFFFF1744)),
@@ -127,13 +121,11 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                                         ])),
                               ])),
                           const SizedBox(height: 12),
-                          const Text(
+                          Text(
                               '🔒 Solo se descarga desde la última versión pública en GitHub. Antes de instalar se verifican tamaño, SHA-256, paquete, build y firma.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFFBBAFBA),
-                                  height: 1.5)),
+                                  fontSize: 12, color: _muted, height: 1.5)),
                         ])))));
   }
 
@@ -188,11 +180,13 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
               decoration: BoxDecoration(
                   color: Colors.black26,
                   borderRadius: BorderRadius.circular(20)),
-              child: Icon(icon, size: 30)),
+              child: Icon(icon, size: 30, color: Colors.white)),
           Text(title,
               textAlign: TextAlign.center,
-              style:
-                  const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700)),
           const SizedBox(height: 5),
           Text(subtitle,
               textAlign: TextAlign.center,
@@ -218,20 +212,17 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
       Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-              color: const Color(0xFF2D232E),
+              color: _soft,
               border:
                   newOne ? Border.all(color: const Color(0xFFC9A24C)) : null,
               borderRadius: BorderRadius.circular(13)),
           child: Column(children: [
-            Text(label,
-                style:
-                    const TextStyle(color: Color(0xFFBBAFBA), fontSize: 11.5)),
+            Text(label, style: TextStyle(color: _muted, fontSize: 11.5)),
             Text(version,
                 style:
                     const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
             Text('build $build',
-                style:
-                    const TextStyle(color: Color(0xFFBBAFBA), fontSize: 11.5))
+                style: TextStyle(color: _muted, fontSize: 11.5))
           ]));
   Widget _tag(bool mandatory) => Align(
       alignment: Alignment.centerLeft,
@@ -249,8 +240,12 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
                   : 'Actualización opcional',
               style: TextStyle(
                   color: mandatory
-                      ? const Color(0xFFFFB3C1)
-                      : const Color(0xFFFFD27A),
+                      ? (_dark
+                          ? const Color(0xFFFFB3C1)
+                          : const Color(0xFFB0002F))
+                      : (_dark
+                          ? const Color(0xFFFFD27A)
+                          : const Color(0xFF7A5A12)),
                   fontSize: 12,
                   fontWeight: FontWeight.w700))));
   Widget _actions(AndroidUpdateController c, bool mandatory) {
@@ -258,28 +253,80 @@ class _UpdatesScreenState extends State<UpdatesScreen> {
       case AndroidUpdateStatus.checking:
         return const Center(child: CircularProgressIndicator());
       case AndroidUpdateStatus.downloading:
-        return OutlinedButton(
-            onPressed: c.cancel, child: const Text('Cancelar descarga'));
+        return _secondary('Cancelar descarga', c.cancel);
       case AndroidUpdateStatus.ready:
-        return FilledButton(
-            onPressed: c.install, child: const Text('Instalar actualización'));
+        return _primary('Instalar actualización', c.install);
       case AndroidUpdateStatus.permissionNeeded:
-        return FilledButton(
-            onPressed: c.install, child: const Text('Ya autoricé, continuar'));
+        return _primary('Ya autoricé, continuar', c.install);
       case AndroidUpdateStatus.available:
       case AndroidUpdateStatus.cancelled:
-        return FilledButton(
-            onPressed: c.download, child: const Text('Descargar ahora'));
+        return _primary('Descargar ahora', c.download);
       case AndroidUpdateStatus.error:
-        return Wrap(spacing: 10, children: [
-          FilledButton(onPressed: c.check, child: const Text('Reintentar')),
-          OutlinedButton(
-              onPressed: c.check, child: const Text('Consultar de nuevo'))
-        ]);
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _primary('Reintentar', c.check),
+              const SizedBox(height: 10),
+              _secondary('Consultar de nuevo', c.check),
+            ]);
       case AndroidUpdateStatus.current:
       case AndroidUpdateStatus.idle:
-        return OutlinedButton(
-            onPressed: c.check, child: const Text('Buscar actualizaciones'));
+        return _secondary('Buscar actualizaciones', c.check);
     }
   }
+
+  bool get _dark => Theme.of(context).brightness == Brightness.dark;
+  Color get _soft => _dark ? const Color(0xFF2D232E) : const Color(0xFFF4EEF3);
+  Color get _muted => _dark ? const Color(0xFFBBAFBA) : const Color(0xFF6B5C69);
+
+  static final _buttonShape =
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+  static const _buttonText =
+      TextStyle(fontSize: 14, fontWeight: FontWeight.w700);
+
+  Widget _primary(String label, VoidCallback onPressed) => DecoratedBox(
+      decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          gradient: const LinearGradient(
+              colors: [Color(0xFF7A1F3D), Color(0xFF4F1F55)])),
+      child: FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: Colors.transparent,
+              foregroundColor: Colors.white,
+              shadowColor: Colors.transparent,
+              minimumSize: const Size.fromHeight(50),
+              shape: _buttonShape,
+              textStyle: _buttonText),
+          onPressed: onPressed,
+          child: Text(label)));
+
+  Widget _secondary(String label, VoidCallback onPressed) => OutlinedButton(
+      style: OutlinedButton.styleFrom(
+          backgroundColor: _soft,
+          foregroundColor: Theme.of(context).colorScheme.onSurface,
+          side: const BorderSide(color: Color(0xFF7C5F7A)),
+          minimumSize: const Size.fromHeight(50),
+          shape: _buttonShape,
+          textStyle: _buttonText),
+      onPressed: onPressed,
+      child: Text(label));
+
+  Widget _progressBar(double value) => Semantics(
+      label: 'Progreso de la descarga',
+      value: '${(value * 100).toStringAsFixed(0)} %',
+      child: ClipRRect(
+          borderRadius: BorderRadius.circular(99),
+          child: Container(
+              height: 12,
+              color: _soft,
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                  widthFactor: value.clamp(0.0, 1.0),
+                  heightFactor: 1,
+                  child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                          gradient: LinearGradient(colors: [
+                    Color(0xFFA84D70),
+                    Color(0xFFC9A8D4)
+                  ])))))));
 }

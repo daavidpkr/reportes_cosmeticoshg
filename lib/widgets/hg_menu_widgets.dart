@@ -223,15 +223,25 @@ class _HgActionMenuButtonState<T> extends State<HgActionMenuButton<T>> {
     if (render == null) return;
     final top = render.localToGlobal(Offset.zero).dy;
     final bottom = top + render.size.height;
-    _up = MediaQuery.sizeOf(context).height - bottom < 300 && top > 300;
+    final screen = MediaQuery.sizeOf(context);
+    final right = render.localToGlobal(Offset.zero).dx + render.size.width;
+    final width =
+        (widget.constraints?.maxWidth ?? widget.constraints?.minWidth ?? 260.0)
+            .clamp(180.0, screen.width - 24)
+            .toDouble();
+    final rightAligned = right + width > screen.width - 12;
+    final horizontalCorrection = rightAligned
+        ? (screen.width - 12 - right).clamp(-width + 12, 0.0).toDouble()
+        : 0.0;
+    _up = screen.height - bottom < 300 && top > 300;
     _entry = OverlayEntry(
         builder: (context) => _MenuOverlay<T>(
               link: _link,
               focusNode: _focusNode,
               up: _up,
-              width: widget.constraints?.maxWidth ??
-                  widget.constraints?.minWidth ??
-                  260,
+              width: width,
+              rightAligned: rightAligned,
+              horizontalCorrection: horizontalCorrection,
               entries: widget.itemBuilder(context),
               onSelected: (value) {
                 _close();
@@ -280,7 +290,9 @@ class _MenuOverlay<T> extends StatelessWidget {
       required this.onSelected,
       required this.onClose,
       required this.up,
-      required this.width});
+      required this.width,
+      required this.rightAligned,
+      required this.horizontalCorrection});
   final LayerLink link;
   final FocusNode focusNode;
   final List<PopupMenuEntry<T>> entries;
@@ -288,6 +300,8 @@ class _MenuOverlay<T> extends StatelessWidget {
   final VoidCallback onClose;
   final bool up;
   final double width;
+  final bool rightAligned;
+  final double horizontalCorrection;
 
   Widget _entry(BuildContext context, PopupMenuEntry<T> entry) {
     if (entry is PopupMenuDivider) {
@@ -353,9 +367,13 @@ class _MenuOverlay<T> extends StatelessWidget {
             CompositedTransformFollower(
               link: link,
               showWhenUnlinked: false,
-              targetAnchor: up ? Alignment.topLeft : Alignment.bottomLeft,
-              followerAnchor: up ? Alignment.bottomLeft : Alignment.topLeft,
-              offset: Offset(0, up ? -6 : 6),
+              targetAnchor: rightAligned
+                  ? (up ? Alignment.topRight : Alignment.bottomRight)
+                  : (up ? Alignment.topLeft : Alignment.bottomLeft),
+              followerAnchor: rightAligned
+                  ? (up ? Alignment.bottomRight : Alignment.topRight)
+                  : (up ? Alignment.bottomLeft : Alignment.topLeft),
+              offset: Offset(horizontalCorrection, up ? -6 : 6),
               child: Material(
                 color: Colors.transparent,
                 child: Container(
@@ -404,6 +422,7 @@ class HgSelectField<T> extends StatefulWidget {
       this.selectedItemBuilder,
       this.validator,
       this.enabled = true,
+      this.minWidth = 160,
       this.fieldKey,
       super.key});
   final List<DropdownMenuItem<T>> items;
@@ -417,6 +436,7 @@ class HgSelectField<T> extends StatefulWidget {
   final DropdownButtonBuilder? selectedItemBuilder;
   final FormFieldValidator<T>? validator;
   final bool enabled;
+  final double minWidth;
   final Key? fieldKey;
   @override
   State<HgSelectField<T>> createState() => _HgSelectFieldState<T>();
@@ -475,13 +495,22 @@ class _HgSelectFieldState<T> extends State<HgSelectField<T>> {
     if (render == null) return;
     final top = render.localToGlobal(Offset.zero).dy;
     final bottom = top + render.size.height;
-    _up = MediaQuery.sizeOf(context).height - bottom < 260 && top > 260;
+    final screen = MediaQuery.sizeOf(context);
+    final right = render.localToGlobal(Offset.zero).dx + render.size.width;
+    final width = render.size.width.clamp(180.0, screen.width - 24).toDouble();
+    final rightAligned = right + width > screen.width - 12;
+    final horizontalCorrection = rightAligned
+        ? (screen.width - 12 - right).clamp(-width + 12, 0.0).toDouble()
+        : 0.0;
+    _up = screen.height - bottom < 260 && top > 260;
     _entry = OverlayEntry(
         builder: (context) => _SelectOverlay<T>(
             link: _link,
             focusNode: _focusNode,
             up: _up,
-            width: render.size.width,
+            width: width,
+            rightAligned: rightAligned,
+            horizontalCorrection: horizontalCorrection,
             items: widget.items,
             selected: _selected,
             onSelected: (value) {
@@ -523,7 +552,7 @@ class _HgSelectFieldState<T> extends State<HgSelectField<T>> {
       validator: widget.validator,
       enabled: widget.enabled,
       builder: (state) => ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 160, maxWidth: 360),
+        constraints: BoxConstraints(minWidth: widget.minWidth, maxWidth: 360),
         child: CompositedTransformTarget(
           link: _link,
           child: InkWell(
@@ -561,6 +590,8 @@ class _SelectOverlay<T> extends StatelessWidget {
       required this.focusNode,
       required this.up,
       required this.width,
+      required this.rightAligned,
+      required this.horizontalCorrection,
       required this.items,
       required this.selected,
       required this.onSelected,
@@ -569,6 +600,8 @@ class _SelectOverlay<T> extends StatelessWidget {
   final FocusNode focusNode;
   final bool up;
   final double width;
+  final bool rightAligned;
+  final double horizontalCorrection;
   final List<DropdownMenuItem<T>> items;
   final T? selected;
   final ValueChanged<T> onSelected;
@@ -588,9 +621,13 @@ class _SelectOverlay<T> extends StatelessWidget {
             CompositedTransformFollower(
               link: link,
               showWhenUnlinked: false,
-              targetAnchor: up ? Alignment.topLeft : Alignment.bottomLeft,
-              followerAnchor: up ? Alignment.bottomLeft : Alignment.topLeft,
-              offset: Offset(0, up ? -6 : 6),
+              targetAnchor: rightAligned
+                  ? (up ? Alignment.topRight : Alignment.bottomRight)
+                  : (up ? Alignment.topLeft : Alignment.bottomLeft),
+              followerAnchor: rightAligned
+                  ? (up ? Alignment.bottomRight : Alignment.topRight)
+                  : (up ? Alignment.bottomLeft : Alignment.topLeft),
+              offset: Offset(horizontalCorrection, up ? -6 : 6),
               child: Material(
                 color: Colors.transparent,
                 child: Container(
@@ -683,6 +720,7 @@ class HgSelectButton<T> extends StatelessWidget {
       this.dropdownColor,
       this.style,
       this.selectedItemBuilder,
+      this.minWidth = 160,
       super.key});
   final List<DropdownMenuItem<T>> items;
   final ValueChanged<T?>? onChanged;
@@ -695,6 +733,7 @@ class HgSelectButton<T> extends StatelessWidget {
   final Color? dropdownColor;
   final TextStyle? style;
   final DropdownButtonBuilder? selectedItemBuilder;
+  final double minWidth;
   @override
   Widget build(BuildContext context) => HgSelectField<T>(
       items: items,
@@ -704,6 +743,7 @@ class HgSelectButton<T> extends StatelessWidget {
       icon: icon,
       hint: hint,
       selectedItemBuilder: selectedItemBuilder,
+      minWidth: minWidth,
       decoration: const InputDecoration(
           border: InputBorder.none, contentPadding: EdgeInsets.zero));
 }

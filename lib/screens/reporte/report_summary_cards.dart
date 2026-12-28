@@ -200,12 +200,9 @@ class ReportMobileSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final historicalSalesLabel =
-        labels.elementAtOrNull(0) ?? 'Ventas histórico';
-    final historicalReceivableLabel =
-        labels.elementAtOrNull(1) ?? 'Por cobrar histórico';
-    final historicalNailPolishLabel =
-        labels.elementAtOrNull(2) ?? 'Esmaltes histórico';
+    const historicalSalesLabel = 'Total de ventas';
+    const historicalReceivableLabel = 'Total por cobrar';
+    const historicalNailPolishLabel = 'Total de esmaltes';
     final sales = _money(monthlyValues[0]);
     final collected = _money(monthlyValues[1]);
     final ratio = sales <= 0 ? 0.0 : (collected / sales).clamp(0.0, 1.0);

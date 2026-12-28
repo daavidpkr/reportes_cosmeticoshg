@@ -617,29 +617,23 @@ extension _ReporteScreenView on _ReporteScreenState {
     );
   }
 
-  Widget _filaAccionesMovil() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            const SizedBox(
-              width: 112,
-              child: Text('Clientes',
-                  style: TextStyle(
-                      color: Color(0xFFC9A8D4),
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600)),
-            ),
+  Widget _filaAccionesMovil() => LayoutBuilder(
+        builder: (context, constraints) {
+          final title = Row(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Clientes',
+                style: TextStyle(
+                    color: Color(0xFFC9A8D4),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600)),
+            const SizedBox(width: 6),
             Text('${_filasVisibles.length} registros',
                 style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
+          ]);
+          final actions = Row(mainAxisSize: MainAxisSize.min, children: [
             _accionCompactaMovil(
                 Icons.bar_chart_outlined, 'Reporte', _guardarResumenMensual),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             _accionCompactaMovil(Icons.download_outlined, 'PDF', _guardar),
-            const SizedBox(width: 2),
             IconButton(
               tooltip: 'Eliminar cliente',
               onPressed: _eliminarReporteCliente,
@@ -647,8 +641,36 @@ extension _ReporteScreenView on _ReporteScreenState {
               color: const Color(0xFFC9A8D4),
               visualDensity: VisualDensity.compact,
             ),
-          ],
-        ),
+          ]);
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+            child: constraints.maxWidth >= 390
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [Expanded(child: title), actions],
+                  )
+                : Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      title,
+                      _accionCompactaMovil(Icons.bar_chart_outlined, 'Reporte',
+                          _guardarResumenMensual),
+                      _accionCompactaMovil(
+                          Icons.download_outlined, 'PDF', _guardar),
+                      IconButton(
+                        tooltip: 'Eliminar cliente',
+                        onPressed: _eliminarReporteCliente,
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        color: const Color(0xFFC9A8D4),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+          );
+        },
       );
 
   Widget _accionCompactaMovil(

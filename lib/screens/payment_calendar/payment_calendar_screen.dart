@@ -1123,7 +1123,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
             child: FilledButton(
               onPressed: _canSchedule(day) ? () => _addInvoiceToDay(day) : null,
-              child: const Text('+ AÃ±adir factura'),
+              child: const Text('+ Añadir factura'),
             ),
           ),
         ]),

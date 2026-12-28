@@ -85,23 +85,27 @@ class CalendarDayCell extends StatelessWidget {
                 ),
               ),
               if (hasInvoices && !compact)
-                Center(
+                Positioned(
+                  top: 0,
+                  right: 0,
                   child: Container(
-                    width: 34,
-                    height: 34,
+                    constraints:
+                        const BoxConstraints(minWidth: 22, minHeight: 20),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: overdue
                           ? const Color(0xff00b7ff)
                           : const Color(0xffa84d70),
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text('${entries.length}',
                         style: TextStyle(
                             color: overdue
                                 ? const Color(0xff08202c)
                                 : Colors.white,
-                            fontSize: 16,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700)),
                   ),
                 ),

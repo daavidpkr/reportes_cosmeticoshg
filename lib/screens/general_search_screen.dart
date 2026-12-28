@@ -391,7 +391,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
                     ? null
                     : () => widget.onOpenDetail!(invoice),
               ),
-              _searchField('Fecha', row.fecha),
+              _searchField('Fecha', _formatInvoiceDate(row.fecha)),
               _searchField('Vendedor', row.vendedorVisible),
               _searchField('Esmaltes', row.esmalteVisible),
             ];
@@ -437,7 +437,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
                     : () => widget.onEditPayment(invoice, newPaymentIndex,
                         isNew: true),
                 icon: const Icon(Icons.add, size: 16),
-                label: const Text('AÃ±adir abono'),
+                label: const Text('Añadir abono'),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 46),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -502,6 +502,11 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
 
   String _formatPaymentDate(DateTime date) =>
       '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+  String _formatInvoiceDate(String value) {
+    final date = DateTime.tryParse(value);
+    return date == null ? value : _formatPaymentDate(date);
+  }
 
   String _money(double value) =>
       '\$${value.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (match) => '${match[1]},')}';

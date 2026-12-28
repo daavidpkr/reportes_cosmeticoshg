@@ -217,6 +217,7 @@ class ReportMobileInvoiceCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(99)),
       child: HgSelectButton<String>(
         value: value,
+        minWidth: 96,
         isDense: true,
         isExpanded: true,
         underline: const SizedBox.shrink(),

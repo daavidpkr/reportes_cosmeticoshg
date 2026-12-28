@@ -79,7 +79,7 @@ class ReportMobileScaffold extends StatelessWidget {
             automaticallyImplyLeading: false,
             leading: showBackButton
                 ? IconButton(
-                    tooltip: 'AtrÃ¡s',
+                    tooltip: 'Atrás',
                     onPressed: onBack,
                     icon: const Icon(Icons.arrow_back),
                   )

@@ -81,9 +81,9 @@ String _formatearFechaAbono(DateTime value) =>
     '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
 
 const reportSummaryLabels = <String>[
-  'Total de ventas histórico',
-  'Total de cobrar histórico',
-  'Total de esmaltes histórico',
+  'Total de ventas',
+  'Total por cobrar',
+  'Total de esmaltes',
   'Total de ventas mensuales',
   'Total de cobros mensuales',
   'Cartera mensual por cobrar',

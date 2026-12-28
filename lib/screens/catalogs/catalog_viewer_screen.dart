@@ -541,7 +541,7 @@ class _CatalogViewerScreenState extends State<CatalogViewerScreen> {
                             icon: const Icon(Icons.share_outlined),
                           ),
                           IconButton(
-                            tooltip: 'Abrir con otra aplicaciÃ³n',
+                            tooltip: 'Abrir con otra aplicación',
                             onPressed:
                                 _startupError == null ? _openExternal : null,
                             icon: const Icon(Icons.open_in_new),
