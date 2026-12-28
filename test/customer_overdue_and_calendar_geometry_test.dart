@@ -33,6 +33,48 @@ void main() {
     expect(legacy.overdueInvoiceCount, isNull);
   });
 
+  test('acepta números JSON y cadenas numéricas sin confundir cero con null',
+      () {
+    final customer = BillingCustomer.fromJson({
+      'id': 'c-string',
+      'name': 'Cliente',
+      'commercial_name': 'Comercial',
+      'payment_term_days': '30',
+      'invoice_count': '4',
+      'debt': '250.00',
+      'overdue_debt': '125.50',
+      'overdue_invoice_count': '2',
+      'pending_invoice_count': '3',
+    });
+
+    expect(customer.paymentTermDays, 30);
+    expect(customer.invoiceCount, 4);
+    expect(customer.debt, 250);
+    expect(customer.overdueDebt, 125.5);
+    expect(customer.overdueInvoiceCount, 2);
+    expect(customer.pendingInvoiceCount, 3);
+
+    final zero = BillingCustomer.fromJson({
+      'id': 'zero',
+      'name': 'Cliente',
+      'commercial_name': '',
+      'overdue_debt': '0',
+      'overdue_invoice_count': '0',
+    });
+    expect(zero.overdueDebt, 0);
+    expect(zero.overdueInvoiceCount, 0);
+
+    final invalid = BillingCustomer.fromJson({
+      'id': 'invalid',
+      'name': 'Cliente',
+      'commercial_name': '',
+      'overdue_debt': 'no disponible',
+      'overdue_invoice_count': 'NaN',
+    });
+    expect(invalid.overdueDebt, isNull);
+    expect(invalid.overdueInvoiceCount, isNull);
+  });
+
   testWidgets('el contador compacto no cubre el número del día',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 180));

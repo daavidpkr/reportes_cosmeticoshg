@@ -267,8 +267,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
       onHistory: () => _openHistory(customer),
       onHours: () => _openHistory(customer),
       onDelete: () => _delete(customer),
-      onOpenInvoices: () => _showCustomerInvoiceMiniPanel(customer),
-      onOpenOverdue: () =>
+      onOpenInvoices: () =>
           _showCustomerInvoiceMiniPanel(customer, overdueOnly: true),
     );
     if (MediaQuery.sizeOf(context).width > 820) {
@@ -1033,13 +1032,12 @@ class _CustomerDetailCallbacks {
     required this.onHours,
     required this.onDelete,
     required this.onOpenInvoices,
-    required this.onOpenOverdue,
   });
   final BillingCustomer customer;
   final VoidCallback onEditTerm;
   final VoidCallback? onSchedule;
   final VoidCallback onHistory, onHours, onDelete;
-  final VoidCallback onOpenInvoices, onOpenOverdue;
+  final VoidCallback onOpenInvoices;
 }
 
 class _CustomerDetailSheet extends StatelessWidget {
@@ -1052,7 +1050,6 @@ class _CustomerDetailSheet extends StatelessWidget {
   VoidCallback get onHours => callbacks.onHours;
   VoidCallback get onDelete => callbacks.onDelete;
   VoidCallback get onOpenInvoices => callbacks.onOpenInvoices;
-  VoidCallback get onOpenOverdue => callbacks.onOpenOverdue;
   @override
   Widget build(BuildContext context) => Material(
       color: const Color(0xFF251C26),
@@ -1093,21 +1090,6 @@ class _CustomerDetailSheet extends StatelessWidget {
                           onTap: onOpenInvoices)
                     ]),
                     const SizedBox(height: 10),
-                    Row(children: [
-                      _detailKpi(
-                        'Saldo atrasado',
-                        customer.overdueDebt == null
-                            ? 'No disponible'
-                            : '\$${customer.overdueDebt!.toStringAsFixed(2)}',
-                      ),
-                      const SizedBox(width: 10),
-                      _detailKpi(
-                        'Facturas atrasadas',
-                        customer.overdueInvoiceCount?.toString() ??
-                            'No disponible',
-                        onTap: onOpenOverdue,
-                      )
-                    ]),
                     const SizedBox(height: 12),
                     OutlinedButton(
                         key: const ValueKey('customer-payment-term-edit'),
@@ -1180,7 +1162,9 @@ class _CustomerDetailPanel extends StatelessWidget {
                               fontSize: 18, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 3),
                       Text(
-                          '${callbacks.customer.id} · ${callbacks.customer.commercialName.isEmpty ? 'Sin nombre comercial' : callbacks.customer.commercialName}',
+                          callbacks.customer.commercialName.isEmpty
+                              ? 'Sin nombre comercial'
+                              : callbacks.customer.commercialName,
                           style: const TextStyle(
                               color: Color(0xFFD5C9D4), fontSize: 13),
                           maxLines: 2,
@@ -1205,21 +1189,6 @@ class _CustomerDetailPanel extends StatelessWidget {
                         _panelKpi('Facturas totales',
                             '${callbacks.customer.invoiceCount}',
                             onTap: callbacks.onOpenInvoices),
-                      ]),
-                      const SizedBox(height: 10),
-                      Row(children: [
-                        _panelKpi(
-                            'Saldo atrasado',
-                            callbacks.customer.overdueDebt == null
-                                ? 'No disponible'
-                                : '\$${callbacks.customer.overdueDebt!.toStringAsFixed(2)}'),
-                        const SizedBox(width: 10),
-                        _panelKpi(
-                            'Facturas atrasadas',
-                            callbacks.customer.overdueInvoiceCount
-                                    ?.toString() ??
-                                'No disponible',
-                            onTap: callbacks.onOpenOverdue)
                       ]),
                       const SizedBox(height: 12),
                       const Text('Plazo de pago:',

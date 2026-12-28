@@ -75,7 +75,7 @@ class BillingCustomer {
         id: json['id'].toString(),
         name: json['name']?.toString() ?? '',
         commercialName: json['commercial_name']?.toString() ?? '',
-        paymentTermDays: (json['payment_term_days'] as num?)?.toInt(),
+        paymentTermDays: _optionalNumber(json['payment_term_days'])?.toInt(),
         businessHours: _optionalText(json['horario_atencion']),
         address: _optionalText(json['address']),
         phone: _optionalText(json['phone']),
@@ -85,8 +85,8 @@ class BillingCustomer {
             DateTime.tryParse(json['contact_invoice_date']?.toString() ?? ''),
         contactInvoiceReference: _optionalText(json['contact_invoice_ref']),
         configurationActive: json['configuration_active'] != false,
-        invoiceCount: (json['invoice_count'] as num?)?.toInt() ?? 0,
-        debt: (json['debt'] as num?)?.toDouble() ?? 0,
+        invoiceCount: _optionalNumber(json['invoice_count'])?.toInt() ?? 0,
+        debt: _optionalNumber(json['debt'])?.toDouble() ?? 0,
         overdueDebt:
             _optionalNumber(json['overdue_debt'] ?? json['overdue_balance'])
                 ?.toDouble(),
@@ -107,7 +107,14 @@ String? _optionalText(Object? value) {
   return text.isEmpty ? null : text;
 }
 
-num? _optionalNumber(Object? value) => value is num ? value : null;
+num? _optionalNumber(Object? value) {
+  if (value is num) return value;
+  if (value is! String) return null;
+  final normalized = value.trim();
+  if (normalized.isEmpty) return null;
+  final parsed = num.tryParse(normalized);
+  return parsed != null && parsed.isFinite ? parsed : null;
+}
 
 class InvoicePaymentPlan {
   const InvoicePaymentPlan({

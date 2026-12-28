@@ -16,7 +16,12 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 }
 
-Future<void> main() async {
+Future<void>? _startupFuture;
+bool _supabaseInitialized = false;
+
+Future<void> main() => _startupFuture ??= _bootstrap();
+
+Future<void> _bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
   await DiagnosticLogger.instance.initialize();
 
@@ -50,17 +55,21 @@ Future<void> main() async {
 
     final profileStorage = ProfileSessionStorage();
     ProfileSessionService.instance.configure(url: url, publishableKey: anonKey);
-    await Supabase.initialize(
-      url: url,
-      publishableKey: anonKey,
-      authOptions: FlutterAuthClientOptions(localStorage: profileStorage),
-    );
+    if (!_supabaseInitialized) {
+      await Supabase.initialize(
+        url: url,
+        publishableKey: anonKey,
+        authOptions: FlutterAuthClientOptions(localStorage: profileStorage),
+      );
+      _supabaseInitialized = true;
+    }
     runApp(const CosmeticosHGApp());
   } catch (error) {
     if (kDebugMode) {
       debugPrint('Inicializacion no disponible: ${error.runtimeType}');
     }
     runApp(const _ErrorConfiguracionApp());
+    _startupFuture = null;
   }
 }
 
@@ -71,7 +80,7 @@ bool _esUrlSupabaseValida(String valor) {
       uri.host.endsWith('.supabase.co');
 }
 
-/// Cliente compartido para los servicios y pantallas de la aplicacion.
+/// Cliente compartido para los servicios y pantallas de la aplicación.
 SupabaseClient get supabase => Supabase.instance.client;
 
 class _ErrorConfiguracionApp extends StatelessWidget {
@@ -83,26 +92,26 @@ class _ErrorConfiguracionApp extends StatelessWidget {
         home: Scaffold(
           body: Center(
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.cloud_off, size: 52, color: Colors.red),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'No se pudo iniciar la aplicacion',
+                  Icon(Icons.cloud_off, size: 52, color: Colors.red),
+                  SizedBox(height: 16),
+                  Text(
+                    'No se pudo iniciar la aplicación',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Puedes reintentar o iniciar sesion nuevamente. '
+                  SizedBox(height: 8),
+                  Text(
+                    'Puedes reintentar o iniciar sesión nuevamente. '
                     'Los datos cifrados incompatibles no se muestran ni se exponen.',
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 16),
+                  SizedBox(height: 16),
                   FilledButton(
                     onPressed: main,
-                    child: const Text('Reintentar'),
+                    child: Text('Reintentar'),
                   ),
                 ],
               ),

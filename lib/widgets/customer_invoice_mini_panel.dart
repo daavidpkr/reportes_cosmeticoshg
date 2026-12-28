@@ -28,22 +28,20 @@ class CustomerInvoiceMiniPanel extends StatelessWidget {
             children: [
               Row(children: [
                 Expanded(
-                    child: Text(
-                        overdueOnly ? 'Facturas atrasadas' : 'Facturas totales',
+                    child: Text('Facturas atrasadas',
                         style: Theme.of(context).textTheme.titleLarge)),
                 IconButton(
                     tooltip: 'Cerrar',
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close)),
               ]),
-              Text('${invoices.length} registros'),
-              if (overdueOnly)
-                Text(
-                    'Saldo atrasado: \$${invoices.fold<double>(0, (sum, item) => sum + item.balance).toStringAsFixed(2)}'),
+              Text('${invoices.length} facturas vencidas'),
+              Text(
+                  'Saldo atrasado: \$${invoices.fold<double>(0, (sum, item) => sum + item.balance).toStringAsFixed(2)}'),
               const SizedBox(height: 10),
               Expanded(
                 child: invoices.isEmpty
-                    ? const Center(child: Text('No hay facturas para mostrar.'))
+                    ? const Center(child: Text('No hay facturas atrasadas'))
                     : ListView.separated(
                         itemCount: invoices.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
