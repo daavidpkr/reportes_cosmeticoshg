@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../models/billing_customer.dart';
 import '../models/bulk_schedule_review.dart';
+import '../models/customer_history.dart';
 import '../services/bulk_schedule_review_repository.dart';
 import '../services/customer_terms_repository.dart';
 import '../services/customer_history_repository.dart';
@@ -11,10 +12,43 @@ import '../services/reporte_exporter.dart';
 import '../widgets/hg_dialog_shell.dart';
 import '../widgets/hg_alert_dialog.dart';
 import '../widgets/hg_menu_widgets.dart';
+import '../widgets/customer_invoice_mini_panel.dart';
 import 'customer_history_screen.dart';
 
 String _invoiceCountLabel(int count) =>
     '$count ${count == 1 ? 'factura vencida' : 'facturas vencidas'}';
+
+String _customerVisibleCode(BillingCustomer customer) {
+  final match = RegExp(r'^N\d+', caseSensitive: false)
+      .firstMatch(customer.name.trim())
+      ?.group(0);
+  if (match != null) return match.toUpperCase();
+  final reference = customer.contactInvoiceReference?.trim();
+  return reference?.isNotEmpty == true ? reference! : 'Cliente';
+}
+
+BillingCustomer _presentationCustomer(BillingCustomer customer) =>
+    BillingCustomer(
+      id: _customerVisibleCode(customer),
+      name: customer.name,
+      commercialName: customer.commercialName,
+      paymentTermDays: customer.paymentTermDays,
+      businessHours: customer.businessHours,
+      address: customer.address,
+      phone: customer.phone,
+      email: customer.email,
+      buyerIdentification: customer.buyerIdentification,
+      contactInvoiceDate: customer.contactInvoiceDate,
+      contactInvoiceReference: customer.contactInvoiceReference,
+      configurationActive: customer.configurationActive,
+      invoiceCount: customer.invoiceCount,
+      debt: customer.debt,
+      overdueDebt: customer.overdueDebt,
+      overdueInvoiceCount: customer.overdueInvoiceCount,
+      pendingInvoiceCount: customer.pendingInvoiceCount,
+      nextCollectionDate: customer.nextCollectionDate,
+      overdue: customer.overdue,
+    );
 
 class ClientesScreen extends StatefulWidget {
   const ClientesScreen(
@@ -226,13 +260,16 @@ class _ClientesScreenState extends State<ClientesScreen> {
 
   Future<void> _openDetail(BillingCustomer customer) {
     final callbacks = _CustomerDetailCallbacks(
-      customer: customer,
+      customer: _presentationCustomer(customer),
       onEditTerm: () => _edit(customer),
       onSchedule:
           customer.paymentTermDays == null ? null : () => _schedule(customer),
       onHistory: () => _openHistory(customer),
       onHours: () => _openHistory(customer),
       onDelete: () => _delete(customer),
+      onOpenInvoices: () => _showCustomerInvoiceMiniPanel(customer),
+      onOpenOverdue: () =>
+          _showCustomerInvoiceMiniPanel(customer, overdueOnly: true),
     );
     if (MediaQuery.sizeOf(context).width > 820) {
       return showDialog<void>(
@@ -258,6 +295,44 @@ class _ClientesScreenState extends State<ClientesScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => _CustomerDetailSheet(callbacks: callbacks),
     );
+  }
+
+  Future<void> _showCustomerInvoiceMiniPanel(
+    BillingCustomer customer, {
+    bool overdueOnly = false,
+  }) async {
+    final repository = widget.historyRepository ?? CustomerHistoryRepository();
+    try {
+      final result = <CustomerHistoryInvoice>[];
+      var offset = 0;
+      while (true) {
+        final page = await repository.load(
+          customerId: customer.id,
+          offset: offset,
+          status: overdueOnly ? 'overdue' : 'all',
+          sort: 'recent',
+        );
+        result.addAll(page.invoices);
+        if (page.invoices.isEmpty || result.length >= page.filteredCount) {
+          break;
+        }
+        offset += page.invoices.length;
+      }
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        useSafeArea: true,
+        isScrollControlled: true,
+        builder: (_) => CustomerInvoiceMiniPanel(
+          overdueOnly: overdueOnly,
+          invoices: result,
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        _message('No se pudo cargar el detalle de las facturas.');
+      }
+    }
   }
 
   Future<void> _reviewSchedules() async {
@@ -854,12 +929,13 @@ class _ReferenceCustomerCard extends StatelessWidget {
         : customer.overdue
             ? 'Atrasado'
             : 'Por cobrar';
-    final overdueSummary = customer.overdue &&
-            customer.overdueDebt != null &&
+    final overdueSummary = customer.overdueDebt != null &&
             customer.overdueInvoiceCount != null &&
-            customer.overdueDebt! > .005
+            customer.overdue
         ? '\$${customer.overdueDebt!.toStringAsFixed(2)}\n${_invoiceCountLabel(customer.overdueInvoiceCount!)}'
-        : null;
+        : customer.overdue
+            ? 'Saldo atrasado no disponible'
+            : null;
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth > 820) {
         return Card(
@@ -956,11 +1032,14 @@ class _CustomerDetailCallbacks {
     required this.onHistory,
     required this.onHours,
     required this.onDelete,
+    required this.onOpenInvoices,
+    required this.onOpenOverdue,
   });
   final BillingCustomer customer;
   final VoidCallback onEditTerm;
   final VoidCallback? onSchedule;
   final VoidCallback onHistory, onHours, onDelete;
+  final VoidCallback onOpenInvoices, onOpenOverdue;
 }
 
 class _CustomerDetailSheet extends StatelessWidget {
@@ -972,6 +1051,8 @@ class _CustomerDetailSheet extends StatelessWidget {
   VoidCallback get onHistory => callbacks.onHistory;
   VoidCallback get onHours => callbacks.onHours;
   VoidCallback get onDelete => callbacks.onDelete;
+  VoidCallback get onOpenInvoices => callbacks.onOpenInvoices;
+  VoidCallback get onOpenOverdue => callbacks.onOpenOverdue;
   @override
   Widget build(BuildContext context) => Material(
       color: const Color(0xFF251C26),
@@ -1008,20 +1089,25 @@ class _CustomerDetailSheet extends StatelessWidget {
                       _detailKpi(
                           'Saldo', '\$${customer.debt.toStringAsFixed(2)}'),
                       const SizedBox(width: 10),
-                      _detailKpi('Facturas', '${customer.invoiceCount}')
+                      _detailKpi('Facturas totales', '${customer.invoiceCount}',
+                          onTap: onOpenInvoices)
                     ]),
-                    if (customer.overdueDebt != null &&
-                        customer.overdueInvoiceCount != null &&
-                        customer.overdueDebt! > .005) ...[
-                      const SizedBox(height: 10),
-                      Row(children: [
-                        _detailKpi('Saldo atrasado',
-                            '\$${customer.overdueDebt!.toStringAsFixed(2)}'),
-                        const SizedBox(width: 10),
-                        _detailKpi('Facturas atrasadas',
-                            '${customer.overdueInvoiceCount}')
-                      ]),
-                    ],
+                    const SizedBox(height: 10),
+                    Row(children: [
+                      _detailKpi(
+                        'Saldo atrasado',
+                        customer.overdueDebt == null
+                            ? 'No disponible'
+                            : '\$${customer.overdueDebt!.toStringAsFixed(2)}',
+                      ),
+                      const SizedBox(width: 10),
+                      _detailKpi(
+                        'Facturas atrasadas',
+                        customer.overdueInvoiceCount?.toString() ??
+                            'No disponible',
+                        onTap: onOpenOverdue,
+                      )
+                    ]),
                     const SizedBox(height: 12),
                     OutlinedButton(
                         key: const ValueKey('customer-payment-term-edit'),
@@ -1042,21 +1128,27 @@ class _CustomerDetailSheet extends StatelessWidget {
                         onPressed: onDelete,
                         child: const Text('Eliminar cliente'))
                   ]))));
-  Widget _detailKpi(String label, String value) => Expanded(
-      child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-              color: const Color(0xFF2D232E),
-              borderRadius: BorderRadius.circular(13)),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label,
-                style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
-            const SizedBox(height: 3),
-            Text(value,
-                style:
-                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))
-          ])));
+  Widget _detailKpi(String label, String value, {VoidCallback? onTap}) =>
+      Expanded(
+          child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(13),
+        child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+                color: const Color(0xFF2D232E),
+                borderRadius: BorderRadius.circular(13)),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label,
+                  style:
+                      const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
+              const SizedBox(height: 3),
+              Text(value,
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w700))
+            ])),
+      ));
 }
 
 class _CustomerDetailPanel extends StatelessWidget {
@@ -1110,21 +1202,25 @@ class _CustomerDetailPanel extends StatelessWidget {
                         _panelKpi('Saldo',
                             '\$${callbacks.customer.debt.toStringAsFixed(2)}'),
                         const SizedBox(width: 10),
-                        _panelKpi(
-                            'Facturas', '${callbacks.customer.invoiceCount}'),
+                        _panelKpi('Facturas totales',
+                            '${callbacks.customer.invoiceCount}',
+                            onTap: callbacks.onOpenInvoices),
                       ]),
-                      if (callbacks.customer.overdueDebt != null &&
-                          callbacks.customer.overdueInvoiceCount != null &&
-                          callbacks.customer.overdueDebt! > .005) ...[
-                        const SizedBox(height: 10),
-                        Row(children: [
-                          _panelKpi('Saldo atrasado',
-                              '\$${callbacks.customer.overdueDebt!.toStringAsFixed(2)}'),
-                          const SizedBox(width: 10),
-                          _panelKpi('Facturas atrasadas',
-                              '${callbacks.customer.overdueInvoiceCount}')
-                        ]),
-                      ],
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        _panelKpi(
+                            'Saldo atrasado',
+                            callbacks.customer.overdueDebt == null
+                                ? 'No disponible'
+                                : '\$${callbacks.customer.overdueDebt!.toStringAsFixed(2)}'),
+                        const SizedBox(width: 10),
+                        _panelKpi(
+                            'Facturas atrasadas',
+                            callbacks.customer.overdueInvoiceCount
+                                    ?.toString() ??
+                                'No disponible',
+                            onTap: callbacks.onOpenOverdue)
+                      ]),
                       const SizedBox(height: 12),
                       const Text('Plazo de pago:',
                           style: TextStyle(
@@ -1161,21 +1257,27 @@ class _CustomerDetailPanel extends StatelessWidget {
         ),
       );
 
-  Widget _panelKpi(String label, String value) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-              color: const Color(0xFF2D232E),
-              borderRadius: BorderRadius.circular(13)),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label,
-                style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
-            const SizedBox(height: 3),
-            Text(value,
-                style:
-                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-          ]),
+  Widget _panelKpi(String label, String value, {VoidCallback? onTap}) =>
+      Expanded(
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(13),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+                color: const Color(0xFF2D232E),
+                borderRadius: BorderRadius.circular(13)),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label,
+                  style:
+                      const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
+              const SizedBox(height: 3),
+              Text(value,
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w700)),
+            ]),
+          ),
         ),
       );
 }

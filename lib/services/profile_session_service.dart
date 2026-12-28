@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -15,18 +16,34 @@ class ProfileSessionStorage extends LocalStorage {
   static const _sessionPrefix = 'hg_profile_session_';
   static const _metadataKey = 'hg_profiles_metadata';
 
-  final FlutterSecureStorage _secure = const FlutterSecureStorage();
+  // Keep the legacy storage mode used by the published app. Changing this
+  // option on an update creates a mixed encrypted-preferences layout and can
+  // make old values unreadable after Android restores the app data.
+  final FlutterSecureStorage _secure = const FlutterSecureStorage(
+    aOptions: AndroidOptions(resetOnError: false),
+  );
 
   static String _sessionKey(String uid) => '$_sessionPrefix$uid';
 
-  Future<bool> rememberCurrent() async =>
-      (await _secure.read(key: _rememberKey)) == 'true';
+  Future<bool> rememberCurrent() async {
+    try {
+      return (await _secure.read(key: _rememberKey)) == 'true';
+    } on PlatformException catch (error) {
+      _reportStorageFailure('remember flag', error);
+      return false;
+    }
+  }
 
   Future<void> setRememberCurrent(bool value) async {
-    await _secure.write(key: _rememberKey, value: value.toString());
+    try {
+      await _secure.write(key: _rememberKey, value: value.toString());
+    } on PlatformException catch (error) {
+      _reportStorageFailure('remember flag write', error);
+      return;
+    }
     if (!value) {
-      final uid = await _secure.read(key: _activeUidKey);
-      if (uid != null) await _secure.delete(key: _sessionKey(uid));
+      final uid = await _readKey(_activeUidKey);
+      if (uid != null) await _deleteKey(_sessionKey(uid));
     }
   }
 
@@ -37,43 +54,57 @@ class ProfileSessionStorage extends LocalStorage {
   }) async {
     await setRememberCurrent(remember);
     if (!remember) return;
-    await _secure.write(
-      key: _sessionKey(session.user.id),
-      value: jsonEncode(session.toJson()),
-    );
+    try {
+      await _secure.write(
+        key: _sessionKey(session.user.id),
+        value: jsonEncode(session.toJson()),
+      );
+    } on PlatformException catch (error) {
+      _reportStorageFailure('session write', error);
+      return;
+    }
     if (makeActive) {
-      await _secure.write(key: _activeUidKey, value: session.user.id);
+      try {
+        await _secure.write(key: _activeUidKey, value: session.user.id);
+      } on PlatformException catch (error) {
+        _reportStorageFailure('active profile write', error);
+      }
     }
   }
 
   Future<void> removeProfile(String uid) async {
-    await _secure.delete(key: _sessionKey(uid));
-    final active = await _secure.read(key: _activeUidKey);
-    if (active == uid) await _secure.delete(key: _activeUidKey);
+    await _deleteKey(_sessionKey(uid));
+    final active = await _readKey(_activeUidKey);
+    if (active == uid) await _deleteKey(_activeUidKey);
     final metadata = await profiles();
     metadata.removeWhere((item) => item.uid == uid);
     await _writeProfiles(metadata);
   }
 
   Future<Session?> readSession(String uid) async {
-    final raw = await _secure.read(key: _sessionKey(uid));
+    final raw = await _readKey(_sessionKey(uid));
     if (raw == null) return null;
     try {
       return Session.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (_) {
+    } catch (error) {
+      _reportStorageFailure('session format', error);
+      // Only the malformed profile entry is invalidated. Other profiles and
+      // metadata remain untouched.
+      await _deleteKey(_sessionKey(uid));
       return null;
     }
   }
 
   Future<List<StoredProfile>> profiles() async {
-    final raw = await _secure.read(key: _metadataKey);
+    final raw = await _readKey(_metadataKey);
     if (raw == null || raw.isEmpty) return <StoredProfile>[];
     try {
       return (jsonDecode(raw) as List<dynamic>)
           .whereType<Map<String, dynamic>>()
           .map(StoredProfile.fromJson)
           .toList(growable: true);
-    } catch (_) {
+    } catch (error) {
+      _reportStorageFailure('profile metadata format', error);
       return <StoredProfile>[];
     }
   }
@@ -86,10 +117,14 @@ class ProfileSessionStorage extends LocalStorage {
   }
 
   Future<void> _writeProfiles(List<StoredProfile> items) async {
-    await _secure.write(
-      key: _metadataKey,
-      value: jsonEncode(items.map((item) => item.toJson()).toList()),
-    );
+    try {
+      await _secure.write(
+        key: _metadataKey,
+        value: jsonEncode(items.map((item) => item.toJson()).toList()),
+      );
+    } on PlatformException catch (error) {
+      _reportStorageFailure('profile metadata write', error);
+    }
   }
 
   @override
@@ -97,31 +132,67 @@ class ProfileSessionStorage extends LocalStorage {
 
   @override
   Future<bool> hasAccessToken() async {
-    final uid = await _secure.read(key: _activeUidKey);
-    return uid != null && await _secure.containsKey(key: _sessionKey(uid));
+    final uid = await _readKey(_activeUidKey);
+    if (uid == null) return false;
+    try {
+      return await _secure.containsKey(key: _sessionKey(uid));
+    } on PlatformException catch (error) {
+      _reportStorageFailure('session availability', error);
+      await _deleteKey(_activeUidKey);
+      return false;
+    }
   }
 
   @override
   Future<String?> accessToken() async {
-    final uid = await _secure.read(key: _activeUidKey);
-    return uid == null ? null : _secure.read(key: _sessionKey(uid));
+    final uid = await _readKey(_activeUidKey);
+    return uid == null ? null : _readKey(_sessionKey(uid));
   }
 
   @override
   Future<void> removePersistedSession() async {
-    final uid = await _secure.read(key: _activeUidKey);
-    if (uid != null) await _secure.delete(key: _sessionKey(uid));
-    await _secure.delete(key: _activeUidKey);
+    final uid = await _readKey(_activeUidKey);
+    if (uid != null) await _deleteKey(_sessionKey(uid));
+    await _deleteKey(_activeUidKey);
   }
 
   @override
   Future<void> persistSession(String persistSessionString) async {
-    if (!(await rememberCurrent())) return;
-    final json = jsonDecode(persistSessionString) as Map<String, dynamic>;
-    final uid = (json['user'] as Map<String, dynamic>?)?['id']?.toString();
-    if (uid == null || uid.isEmpty) return;
-    await _secure.write(key: _sessionKey(uid), value: persistSessionString);
-    await _secure.write(key: _activeUidKey, value: uid);
+    try {
+      if (!(await rememberCurrent())) return;
+      final json = jsonDecode(persistSessionString) as Map<String, dynamic>;
+      final uid = (json['user'] as Map<String, dynamic>?)?['id']?.toString();
+      if (uid == null || uid.isEmpty) return;
+      await _secure.write(key: _sessionKey(uid), value: persistSessionString);
+      await _secure.write(key: _activeUidKey, value: uid);
+    } on PlatformException catch (error) {
+      _reportStorageFailure('auth session write', error);
+    } on FormatException catch (error) {
+      _reportStorageFailure('auth session format', error);
+    }
+  }
+
+  Future<String?> _readKey(String key) async {
+    try {
+      return await _secure.read(key: key);
+    } on PlatformException catch (error) {
+      _reportStorageFailure(key, error);
+      return null;
+    }
+  }
+
+  Future<void> _deleteKey(String key) async {
+    try {
+      await _secure.delete(key: key);
+    } on PlatformException catch (error) {
+      _reportStorageFailure('$key delete', error);
+    }
+  }
+
+  void _reportStorageFailure(String operation, Object error) {
+    if (kDebugMode) {
+      debugPrint('Secure storage recovery ($operation): ${error.runtimeType}');
+    }
   }
 }
 

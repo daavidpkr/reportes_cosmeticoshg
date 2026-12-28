@@ -57,7 +57,10 @@ Future<void> main() async {
     );
     runApp(const CosmeticosHGApp());
   } catch (error) {
-    runApp(_ErrorConfiguracionApp(mensaje: error.toString()));
+    if (kDebugMode) {
+      debugPrint('Inicializacion no disponible: ${error.runtimeType}');
+    }
+    runApp(const _ErrorConfiguracionApp());
   }
 }
 
@@ -68,16 +71,14 @@ bool _esUrlSupabaseValida(String valor) {
       uri.host.endsWith('.supabase.co');
 }
 
-/// Cliente compartido para los servicios y pantallas de la aplicación.
+/// Cliente compartido para los servicios y pantallas de la aplicacion.
 SupabaseClient get supabase => Supabase.instance.client;
 
 class _ErrorConfiguracionApp extends StatelessWidget {
-  const _ErrorConfiguracionApp({required this.mensaje});
-
-  final String mensaje;
+  const _ErrorConfiguracionApp();
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => const MaterialApp(
         debugShowCheckedModeBanner: false,
         home: Scaffold(
           body: Center(
@@ -89,11 +90,20 @@ class _ErrorConfiguracionApp extends StatelessWidget {
                   const Icon(Icons.cloud_off, size: 52, color: Colors.red),
                   const SizedBox(height: 16),
                   const Text(
-                    'No se pudo configurar Supabase',
+                    'No se pudo iniciar la aplicacion',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
-                  Text(mensaje, textAlign: TextAlign.center),
+                  const Text(
+                    'Puedes reintentar o iniciar sesion nuevamente. '
+                    'Los datos cifrados incompatibles no se muestran ni se exponen.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: main,
+                    child: const Text('Reintentar'),
+                  ),
                 ],
               ),
             ),

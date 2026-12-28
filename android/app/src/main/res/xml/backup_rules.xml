@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- flutter_secure_storage uses this shared-preferences file. It must
+         never be restored without the original Android Keystore key. -->
+    <exclude domain="sharedpref" path="FlutterSecureStorage" />
+</full-backup-content>
