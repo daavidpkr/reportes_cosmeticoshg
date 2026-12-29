@@ -39,7 +39,8 @@ void main() {
     await _pumpReport(tester, service, const Size(390, 844));
 
     expect(find.text(reportSummaryLabels[0]), findsOneWidget);
-    expect(find.text('Febrero 2026'), findsOneWidget);
+    expect(find.text('2026'), findsOneWidget);
+    expect(find.text('Febrero'), findsOneWidget);
 
     await tester.enterText(
       find.byType(TextField).first,

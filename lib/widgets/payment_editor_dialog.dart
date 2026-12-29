@@ -86,6 +86,9 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   var fullPayment = initialFullPayment || lockFullPayment;
   var saving = false;
   String? paymentMethod = initialPayment.metodoPago ?? 'efectivo';
+  String? bankId = initialPayment.bancoEmisorCheque;
+  final requireBankForCheque =
+      initialPayment.valor == 0 || initialPayment.metodoPago != 'cheque';
   // The comment is part of the payment record and must be directly editable
   // when a payment is prepared, even when the existing comment is empty.
   var showComment = true;
@@ -343,6 +346,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                               paymentMethod = method;
                               if (method != 'cheque') {
                                 checkNumberController.clear();
+                                bankId = null;
                               }
                             });
                           },
@@ -375,6 +379,39 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                           }
                           return null;
                         },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _responsivePaymentField(
+                      label: 'Banco emisor',
+                      field: DropdownButtonFormField<String>(
+                        key: const ValueKey('payment-bank'),
+                        initialValue: bankId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          border: OutlineInputBorder(),
+                          hintText: 'Seleccione un banco',
+                        ),
+                        items: [
+                          for (final bank in bancosEmisoresCheque)
+                            DropdownMenuItem(
+                              value: bank.id,
+                              child: Row(
+                                children: [
+                                  Image.asset(bank.asset,
+                                      width: 28, height: 28),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(bank.nombre)),
+                                ],
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) => update(() => bankId = value),
+                        validator: (value) => paymentMethod == 'cheque' &&
+                                requireBankForCheque &&
+                                (value == null || value.isEmpty)
+                            ? 'Seleccione el banco emisor.'
+                            : null,
                       ),
                     ),
                   ],
@@ -534,6 +571,12 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                       update(() {});
                       return;
                     }
+                    if (paymentMethod == 'cheque' &&
+                        requireBankForCheque &&
+                        (bankId == null || bankId!.isEmpty)) {
+                      update(() {});
+                      return;
+                    }
                     update(() => saving = true);
                     Navigator.pop(
                       context,
@@ -552,6 +595,8 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                           numeroCheque: paymentMethod == 'cheque'
                               ? checkNumberController.text.trim()
                               : null,
+                          bancoEmisorCheque:
+                              paymentMethod == 'cheque' ? bankId : null,
                         ),
                       ),
                     );

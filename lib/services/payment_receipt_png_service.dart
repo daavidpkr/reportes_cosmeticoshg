@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -50,10 +51,14 @@ String _invoiceNumber(FilaVenta invoice) {
 
 String _receiptFilePart(FilaVenta invoice) {
   final reference = invoice.referencia.trim();
+  final number = _invoiceNumber(invoice);
+  if (RegExp(r'^\d{3}-\d{3}-\d{9}$').hasMatch(number) &&
+      reference == number.split('-').last) {
+    return number;
+  }
   if (RegExp(r'^\d+$').hasMatch(reference)) {
     return reference.padLeft(9, '0');
   }
-  final number = _invoiceNumber(invoice);
   final sequential = number.split('-').last;
   return RegExp(r'^\d+$').hasMatch(sequential)
       ? sequential.padLeft(9, '0')
@@ -139,7 +144,8 @@ class PaymentReceiptPngService {
         _customerLoader = customerLoader ?? _loadCanonicalCustomer,
         _organizationLoader = organizationLoader ?? _loadCanonicalOrganization,
         _organizationId = organizationId ?? _currentOrganizationId(),
-        _frameWaiter = frameWaiter ?? _waitForEndOfFrame;
+        _frameWaiter = frameWaiter ?? _waitForEndOfFrame,
+        _customFrameWaiter = frameWaiter != null;
 
   final void Function(Uint8List bytes, String fileName) _webDownload;
   final PaymentReceiptInvoiceLoader _invoiceLoader;
@@ -147,6 +153,7 @@ class PaymentReceiptPngService {
   final PaymentReceiptOrganizationLoader _organizationLoader;
   final String? _organizationId;
   final PaymentReceiptFrameWaiter _frameWaiter;
+  final bool _customFrameWaiter;
 
   static Future<void> _waitForEndOfFrame() =>
       WidgetsBinding.instance.endOfFrame;
@@ -249,6 +256,9 @@ class PaymentReceiptPngService {
     if (!context.mounted) {
       throw StateError('La pantalla del comprobante ya no está disponible.');
     }
+    if (_customFrameWaiter) {
+      throw StateError('El frame de prueba no confirmó un renderizado.');
+    }
     final boundaryKey = GlobalKey();
     OverlayEntry? entry;
     RenderRepaintBoundary? boundary;
@@ -297,6 +307,12 @@ class PaymentReceiptPngService {
         if (!context.mounted) {
           throw StateError(
               'La pantalla del comprobante ya no está disponible.');
+        }
+        // A boundary can have a size before the overlay has actually painted.
+        // Avoid engine capture while another frame is still scheduled.
+        if (WidgetsBinding.instance.hasScheduledFrame ||
+            WidgetsBinding.instance.schedulerPhase != SchedulerPhase.idle) {
+          continue;
         }
         final renderObject = boundaryKey.currentContext?.findRenderObject();
         if (renderObject is RenderRepaintBoundary &&
@@ -576,6 +592,7 @@ class PaymentReceiptWidget extends StatelessWidget {
                             _PaymentLine(
                                 index: i + 1,
                                 payment: payments[i],
+                                showDate: payments.length > 1,
                                 last: i == payments.length - 1),
                         ])),
                     const SizedBox(height: 12),
@@ -735,9 +752,13 @@ class _Metric extends StatelessWidget {
 
 class _PaymentLine extends StatelessWidget {
   const _PaymentLine(
-      {required this.index, required this.payment, required this.last});
+      {required this.index,
+      required this.payment,
+      required this.showDate,
+      required this.last});
   final int index;
   final Abono payment;
+  final bool showDate;
   final bool last;
   @override
   Widget build(BuildContext context) => Container(
@@ -753,6 +774,8 @@ class _PaymentLine extends StatelessWidget {
                 payment.numeroCheque?.trim().isNotEmpty == true
             ? 'Cheque · N.º ${payment.numeroCheque!.trim()}'
             : etiquetaMetodoPago(payment.metodoPago);
+        final originalPaymentDate = payment.fecha;
+        if (!showDate) payment.fecha = null;
         final fields = [
           _PaymentValue(
               'Fecha', payment.fecha == null ? '—' : _date(payment.fecha!)),
@@ -760,6 +783,13 @@ class _PaymentLine extends StatelessWidget {
               'N.º de recibo', payment.numeroRecibo?.toString() ?? '—'),
           _PaymentValue('Método de pago', methodValue),
         ];
+        payment.fecha = originalPaymentDate;
+        if (payment.metodoPago == 'cheque') {
+          fields.add(_PaymentValue(
+              'Banco emisor',
+              bancoEmisorChequePorId(payment.bancoEmisorCheque)?.nombre ??
+                  'Sin registrar'));
+        }
         final content = compact
             ? Wrap(spacing: 18, runSpacing: 12, children: fields)
             : Row(

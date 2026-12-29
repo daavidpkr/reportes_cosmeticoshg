@@ -442,6 +442,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
         receipt: result.payment!.numeroRecibo,
         paymentMethod: result.payment!.metodoPago ?? 'efectivo',
         checkNumber: result.payment!.numeroCheque,
+        bankId: result.payment!.bancoEmisorCheque,
         paymentDate: result.payment!.fecha,
         payInFull: (result.payment!.valor - entry.balance).abs() <= .005);
   }
@@ -491,6 +492,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
       int? receipt,
       String paymentMethod = 'efectivo',
       String? checkNumber,
+      String? bankId,
       bool payInFull = false,
       DateTime? paymentDate}) async {
     final saved = await controller.recordPayment(entry, amount,
@@ -498,6 +500,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
         receiptNumber: receipt,
         paymentMethod: paymentMethod,
         checkNumber: checkNumber,
+        bankId: bankId,
         payInFull: payInFull,
         paymentDate: paymentDate);
     if (!mounted) return;

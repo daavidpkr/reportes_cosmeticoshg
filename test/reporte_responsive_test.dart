@@ -46,7 +46,7 @@ void main() {
       final title = tester.getRect(find.text('Reporte de ventas'));
       final controls = [
         tester.getRect(find.widgetWithText(TextButton, 'Ocultar resumen')),
-        tester.getRect(find.byType(HgSelectField<String>)),
+        tester.getRect(find.byType(HgSelectField<int?>).first),
         tester.getRect(find.widgetWithText(OutlinedButton, 'Nuevo mes')),
         tester
             .getRect(find.widgetWithText(OutlinedButton, 'Subir facturas (0)')),
@@ -70,9 +70,9 @@ void main() {
 
   test('los seis resúmenes conservan textos, orden y tonos semánticos', () {
     expect(reportSummaryLabels, const [
-      'Total de ventas histórico',
-      'Total de cobrar histórico',
-      'Total de esmaltes histórico',
+      'Total de ventas',
+      'Total por cobrar',
+      'Total de esmaltes',
       'Total de ventas mensuales',
       'Total de cobros mensuales',
       'Cartera mensual por cobrar',

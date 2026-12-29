@@ -179,6 +179,7 @@ void main() {
       'p_expected_date': null,
       'p_expected_method': null,
       'p_expected_check_number': null,
+      'p_expected_bank': null,
     });
   });
 

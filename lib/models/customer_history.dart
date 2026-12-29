@@ -33,10 +33,8 @@ class CustomerHistorySummary {
         overdueInvoices: (json['overdue_invoices'] as num?)?.toInt() ?? 0,
         cancelledInvoices: (json['cancelled_invoices'] as num?)?.toInt() ?? 0,
         partialInvoices: (json['partial_invoices'] as num?)?.toInt() ?? 0,
-        overdueBalance: (json['overdue_balance'] ?? json['overdue_debt']) is num
-            ? ((json['overdue_balance'] ?? json['overdue_debt']) as num)
-                .toDouble()
-            : null,
+        overdueBalance: _number(json['overdue_balance'] ?? json['overdue_debt'])
+            ?.toDouble(),
         lastPurchase: _date(json['last_purchase']),
         nextPayment: _date(json['next_payment']),
       );
@@ -90,9 +88,9 @@ class CustomerHistoryInvoice {
       date: DateTime.parse(json['invoice_date'].toString()),
       seller: seller,
       reportMonth: json['report_month']?.toString() ?? '',
-      sale: (json['sale'] as num?)?.toDouble() ?? 0,
-      paid: (json['paid'] as num?)?.toDouble() ?? 0,
-      balance: (json['balance'] as num?)?.toDouble() ?? 0,
+      sale: _number(json['sale'])?.toDouble() ?? 0,
+      paid: _number(json['paid'])?.toDouble() ?? 0,
+      balance: _number(json['balance'])?.toDouble() ?? 0,
       cancelled: json['cancelled'] == true ||
           operationalStatus.trim().toLowerCase() == 'cancelled',
       operationalStatus: operationalStatus,
@@ -195,6 +193,12 @@ class CustomerHistoryPage {
 
 DateTime? _date(Object? value) =>
     value == null ? null : DateTime.tryParse(value.toString());
+
+num? _number(Object? value) {
+  if (value is num) return value;
+  final text = value?.toString().trim() ?? '';
+  return text.isEmpty ? null : num.tryParse(text);
+}
 
 List<CustomerHistoryPayment> _payments(Object? value) {
   final result = <CustomerHistoryPayment>[];

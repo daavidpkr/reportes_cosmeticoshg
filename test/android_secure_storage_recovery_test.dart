@@ -18,7 +18,7 @@ void main() {
     expect(service, contains('Future<String?> _readKey'));
     expect(service, contains('Future<void> _deleteKey'));
     expect(service, isNot(contains('deleteAll(')));
-    expect(app, contains('No se pudo iniciar la aplicacion'));
+    expect(app, contains('No se pudo iniciar la aplicación'));
     expect(app, contains('Reintentar'));
     expect(app, isNot(contains('error.toString()')));
   });

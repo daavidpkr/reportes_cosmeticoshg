@@ -26,6 +26,7 @@ import '../theme/hg_theme.dart';
 import '../widgets/invoice_cancellation_dialog.dart';
 import '../widgets/payment_editor_dialog.dart';
 import '../widgets/hg_alert_dialog.dart';
+import '../widgets/hg_month_year_selector.dart';
 
 import 'carga_facturas_screen.dart';
 import 'cobros_mensuales_view.dart';
@@ -643,6 +644,7 @@ class _ReporteScreenState extends State<ReporteScreen>
         final fechas = dato['fechas_abonos'];
         final metodos = dato['metodos_pago_abonos'];
         final numerosCheque = dato['numeros_cheque_abonos'];
+        final bancos = dato['bancos_emisores_abonos'];
         fila.abonos
           ..clear()
           ..addAll(
@@ -672,6 +674,13 @@ class _ReporteScreenState extends State<ReporteScreen>
                         numerosCheque is List &&
                         indice < numerosCheque.length
                     ? numerosCheque[indice]?.toString().trim()
+                    : null,
+                bancoEmisorCheque: metodos is List &&
+                        indice < metodos.length &&
+                        metodos[indice]?.toString() == 'cheque' &&
+                        bancos is List &&
+                        indice < bancos.length
+                    ? bancos[indice]?.toString()
                     : null,
                 fecha: fechas is List &&
                         indice < fechas.length &&
@@ -1602,6 +1611,45 @@ class _ReporteScreenState extends State<ReporteScreen>
     var hasta = mes;
     var porRango = false;
     String? vendedor;
+    final periodYears = _reportes.reportes.map((r) => r.anio).toSet().toList()
+      ..sort((a, b) => b.compareTo(a));
+    final monthsByYear = <int, List<int>>{
+      for (final year in periodYears)
+        year: (_reportes.reportes
+            .where((r) => r.anio == year)
+            .map((r) => r.mes)
+            .toSet()
+            .toList()
+          ..sort((a, b) => b.compareTo(a))),
+    };
+    int periodYear(String id) => int.parse(id.split('-').first);
+    int periodMonth(String id) => int.parse(id.split('-').last);
+    Widget periodSelector({
+      required String value,
+      required String label,
+      required ValueChanged<String> onChanged,
+    }) {
+      final year = periodYear(value);
+      final month = periodMonth(value);
+      return HgMonthYearSelector(
+        years: periodYears,
+        monthsByYear: monthsByYear,
+        selectedYear: year,
+        selectedMonth: month,
+        hierarchicalOnChanged: (selectedYear, selectedMonth) {
+          if (selectedYear != null && selectedMonth != null) {
+            onChanged(
+              '$selectedYear-${selectedMonth.toString().padLeft(2, '0')}',
+            );
+          }
+        },
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
+      );
+    }
+
     final opcion = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -1624,57 +1672,24 @@ class _ReporteScreenState extends State<ReporteScreen>
                 ),
                 const SizedBox(height: 12),
                 if (!porRango)
-                  HgSelectField<String>(
-                    initialValue: mes,
-                    decoration: const InputDecoration(
-                        labelText: 'Mes', border: OutlineInputBorder()),
-                    items: _reportes.reportes
-                        .map((r) => DropdownMenuItem(
-                            value: r.id, child: Text(r.nombre)))
-                        .toList(),
-                    onChanged: (v) => actualizar(() => mes = v ?? mes),
+                  periodSelector(
+                    value: mes,
+                    label: 'Mes',
+                    onChanged: (value) => actualizar(() => mes = value),
                   )
                 else
-                  Row(
+                  Column(
                     children: [
-                      Expanded(
-                        child: HgSelectField<String>(
-                          initialValue: desde,
-                          decoration: const InputDecoration(
-                            labelText: 'Desde',
-                            border: OutlineInputBorder(),
-                          ),
-                          items: _reportes.reportes
-                              .map(
-                                (r) => DropdownMenuItem(
-                                  value: r.id,
-                                  child: Text(r.nombre),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (v) =>
-                              actualizar(() => desde = v ?? desde),
-                        ),
+                      periodSelector(
+                        value: desde,
+                        label: 'Desde',
+                        onChanged: (value) => actualizar(() => desde = value),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: HgSelectField<String>(
-                          initialValue: hasta,
-                          decoration: const InputDecoration(
-                            labelText: 'Hasta',
-                            border: OutlineInputBorder(),
-                          ),
-                          items: _reportes.reportes
-                              .map(
-                                (r) => DropdownMenuItem(
-                                  value: r.id,
-                                  child: Text(r.nombre),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (v) =>
-                              actualizar(() => hasta = v ?? hasta),
-                        ),
+                      const SizedBox(height: 12),
+                      periodSelector(
+                        value: hasta,
+                        label: 'Hasta',
+                        onChanged: (value) => actualizar(() => hasta = value),
                       ),
                     ],
                   ),
@@ -2233,6 +2248,14 @@ class _ReporteScreenState extends State<ReporteScreen>
           invoice.row,
           mesReporte: invoice.reportMonth,
         ),
+        onPayInFull: (invoice) => _editarAbono(
+          invoice.row,
+          invoice.row.abonos.length,
+          nuevo: true,
+          pagoCompletoInicial: true,
+          mesReporte: invoice.reportMonth,
+        ),
+        onReschedule: (invoice) => _reprogramarDesdeDetalle(invoice.row),
       );
 
   @override

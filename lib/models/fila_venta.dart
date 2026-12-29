@@ -50,6 +50,45 @@ const metodosPagoPermitidos = <String>{
   'cheque',
 };
 
+class BancoEmisorCheque {
+  const BancoEmisorCheque(
+      {required this.id, required this.nombre, required this.asset});
+
+  final String id;
+  final String nombre;
+  final String asset;
+}
+
+const bancosEmisoresCheque = <BancoEmisorCheque>[
+  BancoEmisorCheque(
+      id: 'internacional',
+      nombre: 'Bnc. Internacional',
+      asset: 'assets/images/banks/internacional.webp'),
+  BancoEmisorCheque(
+      id: 'austro',
+      nombre: 'Bnc. Austro',
+      asset: 'assets/images/banks/austro.webp'),
+  BancoEmisorCheque(
+      id: 'pichincha',
+      nombre: 'Bnc. Pichincha',
+      asset: 'assets/images/banks/pichincha.webp'),
+  BancoEmisorCheque(
+      id: 'pacifico',
+      nombre: 'Bnc. Pacífico',
+      asset: 'assets/images/banks/pacifico.webp'),
+  BancoEmisorCheque(
+      id: 'produbanco',
+      nombre: 'Bnc. Produbanco',
+      asset: 'assets/images/banks/produbanco.webp'),
+];
+
+BancoEmisorCheque? bancoEmisorChequePorId(String? id) {
+  for (final bank in bancosEmisoresCheque) {
+    if (bank.id == id) return bank;
+  }
+  return null;
+}
+
 String etiquetaMetodoPago(String? metodo) {
   switch (metodo) {
     case 'transferencia':
@@ -80,6 +119,7 @@ class Abono {
     this.fecha,
     this.metodoPago,
     this.numeroCheque,
+    this.bancoEmisorCheque,
   });
 
   double valor;
@@ -88,6 +128,7 @@ class Abono {
   DateTime? fecha;
   String? metodoPago;
   String? numeroCheque;
+  String? bancoEmisorCheque;
 
   Map<String, dynamic> toJson() => {
         'valor': valor,
@@ -96,6 +137,7 @@ class Abono {
         'fecha': fecha?.toIso8601String(),
         'metodoPago': metodoPago,
         'numeroCheque': numeroCheque,
+        'bancoEmisorCheque': bancoEmisorCheque,
       };
   factory Abono.fromJson(Map<String, dynamic> json) => Abono(
         valor: (json['valor'] as num?)?.toDouble() ?? 0,
@@ -108,6 +150,10 @@ class Abono {
         numeroCheque: json['numeroCheque']?.toString().trim().isEmpty ?? true
             ? null
             : json['numeroCheque'].toString().trim(),
+        bancoEmisorCheque: bancosEmisoresCheque
+                .any((bank) => bank.id == json['bancoEmisorCheque']?.toString())
+            ? json['bancoEmisorCheque'].toString()
+            : null,
       );
 }
 
@@ -115,7 +161,10 @@ class Abono {
 bool esAbonoCanonico(Abono payment) =>
     payment.valor != 0 ||
     payment.numeroRecibo != null ||
-    payment.comentario.trim().isNotEmpty;
+    payment.comentario.trim().isNotEmpty ||
+    payment.metodoPago != null ||
+    payment.numeroCheque != null ||
+    payment.bancoEmisorCheque != null;
 
 class FilaVenta {
   FilaVenta({

@@ -21,15 +21,19 @@ typedef GlobalPaymentEditor = Future<bool> Function(
 });
 typedef GlobalAdditionalPayments = Future<void> Function(
     GlobalInvoiceRow invoice);
+typedef GlobalPayInFull = Future<bool> Function(GlobalInvoiceRow invoice);
 typedef GlobalInvoiceDetail = Future<void> Function(GlobalInvoiceRow invoice);
 typedef GlobalCustomerProfile = Future<bool> Function(GlobalInvoiceRow invoice);
+typedef GlobalReschedule = Future<void> Function(GlobalInvoiceRow invoice);
 
 class GeneralSearchScreen extends StatefulWidget {
   const GeneralSearchScreen({
     required this.onEditPayment,
     required this.onManageAdditionalPayments,
+    this.onPayInFull,
     this.onOpenDetail,
     this.onOpenCustomerProfile,
+    this.onReschedule,
     this.search,
     this.useMobileCards,
     super.key,
@@ -38,8 +42,10 @@ class GeneralSearchScreen extends StatefulWidget {
   final GlobalInvoiceSearch? search;
   final GlobalPaymentEditor onEditPayment;
   final GlobalAdditionalPayments onManageAdditionalPayments;
+  final GlobalPayInFull? onPayInFull;
   final GlobalInvoiceDetail? onOpenDetail;
   final GlobalCustomerProfile? onOpenCustomerProfile;
+  final GlobalReschedule? onReschedule;
   final bool? useMobileCards;
 
   @override
@@ -313,13 +319,17 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
       InvoiceStatus.pending => const Color(0xFF81747F),
     };
     final cardColor = switch (semanticStatus) {
-      InvoiceStatus.paid => const Color(0xFF2F3F34),
+      InvoiceStatus.paid =>
+        isDark ? const Color(0xFF2F3F34) : context.hg.positiveContainer,
       InvoiceStatus.partial =>
         (isDark ? HgThemeColors.dark.warning : HgThemeColors.light.warning)
             .withValues(alpha: isDark ? .28 : .24),
-      InvoiceStatus.overdue => const Color(0xFF173142),
-      InvoiceStatus.cancelled => const Color(0xFF4B2632),
-      InvoiceStatus.pending => const Color(0xFF251C26),
+      InvoiceStatus.overdue =>
+        isDark ? const Color(0xFF173142) : const Color(0xFFE4F2FA),
+      InvoiceStatus.cancelled =>
+        isDark ? const Color(0xFF4B2632) : const Color(0xFFFBE7EC),
+      InvoiceStatus.pending =>
+        isDark ? const Color(0xFF251C26) : context.hg.panel,
     };
     return Card(
       key: ValueKey(
@@ -337,11 +347,11 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
             Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
                 decoration: BoxDecoration(
-                    color: const Color(0xFF3A293E),
+                    color: context.hg.tableHeader,
                     borderRadius: BorderRadius.circular(9)),
                 child: Text('Nro ${row.numero}',
-                    style: const TextStyle(
-                        color: Color(0xFFC9A8D4),
+                    style: TextStyle(
+                        color: context.hg.plum,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700))),
             const SizedBox(width: 9),
@@ -356,16 +366,16 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
                     Text(row.cliente,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: Color(0xFFF5EFF4),
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.onSurface,
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700)),
                     if (row.nombreComercial.trim().isNotEmpty)
                       Text(row.nombreComercial,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: Color(0xFFCDC2CC), fontSize: 11.5)),
+                          style: TextStyle(
+                              color: context.hg.mutedText, fontSize: 11.5)),
                   ]),
             )),
             const SizedBox(width: 8),
@@ -411,6 +421,19 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
             _searchMoney('Saldo', row.anulada ? 'ANULADA' : _money(row.saldo),
                 emphasized: true, positive: row.saldo <= .005),
           ]),
+          if (widget.onReschedule != null && !row.anulada && !row.pagada)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: ValueKey(
+                    'global-reschedule-${invoice.reportMonth}-${row.numero}'),
+                onPressed: () => widget.onReschedule!(invoice),
+                icon: const Icon(Icons.event_repeat_outlined, size: 17),
+                label: Text(invoice.paymentDate == null
+                    ? 'Programar cobro'
+                    : 'Cobro: ${_formatPaymentDate(invoice.paymentDate!)}'),
+              ),
+            ),
           const SizedBox(height: 8),
           Row(children: [
             Expanded(
@@ -445,6 +468,15 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
                 ),
+              ),
+            if (widget.onPayInFull != null)
+              OutlinedButton.icon(
+                key: ValueKey(
+                    'global-pay-in-full-${invoice.reportMonth}-${row.numero}'),
+                onPressed:
+                    row.anulada ? null : () => widget.onPayInFull!(invoice),
+                icon: const Icon(Icons.done_all, size: 16),
+                label: const Text('Pagar total'),
               ),
           ]),
         ]),

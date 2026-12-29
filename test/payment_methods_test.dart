@@ -6,6 +6,29 @@ import 'package:cosmeticos_hg_reportes/services/payment_receipt_png_service.dart
 import 'package:cosmeticos_hg_reportes/widgets/payment_editor_dialog.dart';
 
 void main() {
+  test('serializa banco emisor por identificador y conserva cheques históricos',
+      () {
+    final cheque = Abono(
+      valor: 10,
+      metodoPago: 'cheque',
+      numeroCheque: '123',
+      bancoEmisorCheque: 'pichincha',
+    );
+    final restored = Abono.fromJson(cheque.toJson());
+    expect(restored.bancoEmisorCheque, 'pichincha');
+    expect(
+        Abono(valor: 5, metodoPago: 'cheque', numeroCheque: '9')
+            .bancoEmisorCheque,
+        isNull);
+    expect(bancosEmisoresCheque.map((bank) => bank.id), [
+      'internacional',
+      'austro',
+      'pichincha',
+      'pacifico',
+      'produbanco',
+    ]);
+  });
+
   test('serializa métodos permitidos sin inventar históricos', () {
     final row = FilaVenta(
       numero: 1,

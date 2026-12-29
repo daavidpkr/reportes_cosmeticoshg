@@ -78,6 +78,7 @@ class FakeCalendarRepository
       int? receiptNumber,
       String paymentMethod = 'efectivo',
       String? checkNumber,
+      String? bankId,
       bool payInFull = false}) async {
     if (fail || amount <= 0 || amount > entry.balance + .005) {
       throw Exception('remote');

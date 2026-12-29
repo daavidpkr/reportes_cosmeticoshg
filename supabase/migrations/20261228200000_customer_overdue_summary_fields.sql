@@ -1,3 +1,5 @@
+begin;
+
 -- Add grouped overdue balances to the existing customer summary contract.
 -- This migration changes only two SECURITY DEFINER read RPCs. It does not
 -- alter tables, rows, RLS, roles, authentication, or payment rules.
@@ -11,8 +13,6 @@
 -- or inactive reminders must never make an invoice overdue or supply its next
 -- collection date. Both RPCs below deliberately use the same lookup rule and
 -- overdue predicate.
-
-begin;
 
 create or replace function public.list_enterprise_customer_summaries()
 returns setof jsonb
@@ -304,4 +304,5 @@ grant execute on function public.list_customer_invoice_history(uuid,integer,inte
   to authenticated;
 
 notify pgrst, 'reload schema';
+
 commit;

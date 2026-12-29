@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../services/estadisticas_service.dart';
 import '../theme/hg_theme.dart';
-import '../widgets/hg_menu_widgets.dart';
+import '../widgets/hg_month_year_selector.dart';
 
 class EstadisticasScreen extends StatefulWidget {
   const EstadisticasScreen({super.key, this.loader});
@@ -97,6 +97,19 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
           .map(PeriodoEstadisticas.anio),
       ...d.periodos,
     ];
+    final periodYears = d.periodos.map((e) => e.anio).whereType<int>().toSet();
+    final monthsByYear = <int, List<int>>{
+      for (final year in periodYears)
+        year: d.periodos
+            .where((period) => period.anio == year && period.mes != null)
+            .map((period) => period.mes!)
+            .toList(),
+    };
+    final selectedParts = _periodo == 'todo' ? <String>[] : _periodo.split('-');
+    final selectedYear =
+        selectedParts.isEmpty ? null : int.tryParse(selectedParts[0]);
+    final selectedMonth =
+        selectedParts.length > 1 ? int.tryParse(selectedParts[1]) : null;
     return RefreshIndicator(
       onRefresh: _cargar,
       child: LayoutBuilder(
@@ -138,7 +151,18 @@ class _EstadisticasScreenState extends State<EstadisticasScreen> {
                       ),
                       SizedBox(
                         width: c.maxWidth < 760 ? c.maxWidth : 230,
-                        child: HgSelectField<String>(
+                        child: HgMonthYearSelector(
+                          years: periodYears.toList(),
+                          monthsByYear: monthsByYear,
+                          selectedYear: selectedYear,
+                          selectedMonth: selectedMonth,
+                          hierarchicalOnChanged: (year, month) => setState(() {
+                            _periodo = year == null
+                                ? 'todo'
+                                : month == null
+                                    ? '$year'
+                                    : '$year-${month.toString().padLeft(2, '0')}';
+                          }),
                           initialValue: _periodo,
                           isExpanded: true,
                           decoration: const InputDecoration(

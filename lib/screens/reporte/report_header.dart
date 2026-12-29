@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/reportes_store.dart';
 import '../../theme/hg_theme.dart';
-import '../../widgets/hg_menu_widgets.dart';
+import '../../widgets/hg_month_year_selector.dart';
 import 'report_responsive_layout.dart';
 
 class ReportDesktopHeader extends StatelessWidget {
@@ -36,6 +36,19 @@ class ReportDesktopHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) {
+          final years = reports.map((report) => report.anio).toSet().toList();
+          final monthsByYear = <int, List<int>>{
+            for (final year in years)
+              year: reports
+                  .where((report) => report.anio == year)
+                  .map((report) => report.mes)
+                  .toList(),
+          };
+          final activeParts = activeReportId?.split('-') ?? const <String>[];
+          final selectedYear =
+              activeParts.isEmpty ? null : int.tryParse(activeParts[0]);
+          final selectedMonth =
+              activeParts.length > 1 ? int.tryParse(activeParts[1]) : null;
           final title = Text('Reporte de ventas',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -58,8 +71,16 @@ class ReportDesktopHeader extends StatelessWidget {
               child: Text(showSummary ? 'Ocultar resumen' : 'Mostrar resumen'),
             ),
             SizedBox(
-              width: 190,
-              child: HgSelectField<String>(
+              width: constraints.maxWidth < 620 ? constraints.maxWidth : 360,
+              child: HgMonthYearSelector(
+                years: years,
+                monthsByYear: monthsByYear,
+                selectedYear: selectedYear,
+                selectedMonth: selectedMonth,
+                hierarchicalOnChanged: (year, month) => onReportChanged(
+                    year == null || month == null
+                        ? activeReportId
+                        : '$year-${month.toString().padLeft(2, '0')}'),
                 isExpanded: true,
                 initialValue: activeReportId,
                 decoration: const InputDecoration(
@@ -181,11 +202,24 @@ class ReportMobileHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.hg;
     final line = Theme.of(context).colorScheme.outlineVariant;
+    final years = reports.map((report) => report.anio).toSet().toList();
+    final monthsByYear = <int, List<int>>{
+      for (final year in years)
+        year: reports
+            .where((report) => report.anio == year)
+            .map((report) => report.mes)
+            .toList(),
+    };
+    final activeParts = activeReportId?.split('-') ?? const <String>[];
+    final selectedYear =
+        activeParts.isEmpty ? null : int.tryParse(activeParts[0]);
+    final selectedMonth =
+        activeParts.length > 1 ? int.tryParse(activeParts[1]) : null;
     return Row(
       children: [
         Expanded(
           child: Container(
-            height: 46,
+            constraints: const BoxConstraints(minHeight: 46),
             padding: const EdgeInsets.only(left: 10),
             decoration: BoxDecoration(
               color: colors.input,
@@ -193,7 +227,15 @@ class ReportMobileHeader extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
             ),
             child: DropdownButtonHideUnderline(
-              child: HgSelectButton<String>(
+              child: HgMonthYearSelector(
+                years: years,
+                monthsByYear: monthsByYear,
+                selectedYear: selectedYear,
+                selectedMonth: selectedMonth,
+                hierarchicalOnChanged: (year, month) => onReportChanged(
+                    year == null || month == null
+                        ? activeReportId
+                        : '$year-${month.toString().padLeft(2, '0')}'),
                 value: activeReportId,
                 isExpanded: true,
                 icon: const Icon(Icons.keyboard_arrow_down),
