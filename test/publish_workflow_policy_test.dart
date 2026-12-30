@@ -28,7 +28,7 @@ void main() {
     expect(
         workflow, contains('dart run tool/release_version.dart --bump patch'));
     expect(File('pubspec.yaml').readAsStringSync(),
-        contains('version: 2.20.27+121'));
+        contains('version: 2.20.28+122'));
   });
 
   test('minor publica Android aunque no sea obligatoria', () {

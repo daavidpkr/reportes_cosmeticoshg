@@ -83,8 +83,11 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   final formKey = GlobalKey<FormState>();
   DateTime? paymentDate = initialPayment.fecha ??
       (defaultDateToToday ? fechaActualEcuador() : null);
+  DateTime? checkDate = initialPayment.fechaCheque;
   var fullPayment = initialFullPayment || lockFullPayment;
   var saving = false;
+  // A new payment must not silently become cash. Historical NULL values are
+  // preserved until the user explicitly selects a method.
   String? paymentMethod = initialPayment.metodoPago ?? 'efectivo';
   String? bankId = initialPayment.bancoEmisorCheque;
   final requireBankForCheque =
@@ -353,13 +356,14 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                         ),
                     ],
                   ),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: EdgeInsets.only(top: 6),
-                      child: Text('Selecciona un método de pago.'),
+                  if (paymentMethod != null)
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: EdgeInsets.only(top: 6),
+                        child: Text('Selecciona un método de pago.'),
+                      ),
                     ),
-                  ),
                   if (paymentMethod == 'cheque') ...[
                     const SizedBox(height: 12),
                     _responsivePaymentField(
@@ -401,7 +405,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                                   Image.asset(bank.asset,
                                       width: 28, height: 28),
                                   const SizedBox(width: 10),
-                                  Expanded(child: Text(bank.nombre)),
+                                  Expanded(child: Text(bank.nombreCompleto)),
                                 ],
                               ),
                             ),
@@ -412,6 +416,34 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                                 (value == null || value.isEmpty)
                             ? 'Seleccione el banco emisor.'
                             : null,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    StatefulBuilder(
+                      builder: (context, updateCheckDate) => SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('payment-check-date'),
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: checkDate ??
+                                  paymentDate ??
+                                  fechaActualEcuador(),
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime(2100),
+                              helpText: 'Fecha del cheque',
+                            );
+                            if (picked != null) {
+                              updateCheckDate(() => checkDate = DateTime(
+                                  picked.year, picked.month, picked.day));
+                            }
+                          },
+                          icon: const Icon(Icons.event_available_outlined),
+                          label: Text(checkDate == null
+                              ? 'Fecha del cheque: No disponible'
+                              : 'Fecha del cheque: ${_formatDate(checkDate!)}'),
+                        ),
                       ),
                     ),
                   ],
@@ -597,6 +629,8 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                               : null,
                           bancoEmisorCheque:
                               paymentMethod == 'cheque' ? bankId : null,
+                          fechaCheque:
+                              paymentMethod == 'cheque' ? checkDate : null,
                         ),
                       ),
                     );

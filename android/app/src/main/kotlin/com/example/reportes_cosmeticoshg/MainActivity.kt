@@ -2,6 +2,7 @@ package com.example.reportes_cosmeticoshg
 
 import android.Manifest
 import android.content.ContentValues
+import android.app.DownloadManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -105,6 +106,9 @@ class MainActivity : FlutterActivity() {
                     ),
                 )
                 "prepareDownload" -> prepareUpdateDownload(call, result)
+                "enqueueBackgroundDownload" -> enqueueBackgroundDownload(call, result)
+                "backgroundDownloadStatus" -> backgroundDownloadStatus(call, result)
+                "cancelBackgroundDownload" -> cancelBackgroundDownload(call, result)
                 "validateApk" -> validateUpdateApk(call, result)
                 "canInstallPackages" -> result.success(canInstallPackages())
                 "requestInstallPermission" -> requestInstallPermission(result)
@@ -299,6 +303,64 @@ class MainActivity : FlutterActivity() {
             if (file.name != "update-$build.apk") file.delete()
         }
         result.success(directory.absolutePath)
+    }
+
+    private fun enqueueBackgroundDownload(call: MethodCall, result: MethodChannel.Result) {
+        val build = call.argument<Int>("build")
+        val url = call.argument<String>("url")?.trim()
+        if (build == null || url.isNullOrBlank() || !url.startsWith("https://")) {
+            result.error("invalid_update_download", "Datos de descarga no válidos.", null)
+            return
+        }
+        val directory = updateDirectory()
+        if (!directory.exists() && !directory.mkdirs()) {
+            result.error("update_directory", "No se pudo preparar la carpeta segura.", null)
+            return
+        }
+        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        val request = DownloadManager.Request(Uri.parse(url)).apply {
+            setTitle("Cosméticos HG")
+            setDescription("Descargando actualización $build")
+            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+            setAllowedOverMetered(true)
+            setAllowedOverRoaming(true)
+            setDestinationInExternalFilesDir(
+                this@MainActivity,
+                Environment.DIRECTORY_DOWNLOADS,
+                "updates/update-$build.apk",
+            )
+        }
+        val id = manager.enqueue(request)
+        getSharedPreferences("android_updates", MODE_PRIVATE)
+            .edit().putLong("download_$build", id).apply()
+        result.success(id)
+    }
+
+    private fun backgroundDownloadStatus(call: MethodCall, result: MethodChannel.Result) {
+        val id = call.argument<Number>("id")?.toLong()
+        if (id == null) { result.error("invalid_download_id", "Descarga inválida.", null); return }
+        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+            if (!cursor.moveToFirst()) { result.success(mapOf("status" to "missing")); return }
+            val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+            val done = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+            val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+            val localUri = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))
+            val state = when (status) {
+                DownloadManager.STATUS_SUCCESSFUL -> "successful"
+                DownloadManager.STATUS_FAILED -> "failed"
+                DownloadManager.STATUS_PAUSED -> "paused"
+                DownloadManager.STATUS_PENDING -> "pending"
+                else -> "running"
+            }
+            result.success(mapOf("status" to state, "downloaded" to done, "total" to total, "uri" to localUri))
+        }
+    }
+
+    private fun cancelBackgroundDownload(call: MethodCall, result: MethodChannel.Result) {
+        val id = call.argument<Number>("id")?.toLong()
+        if (id != null) (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).remove(id)
+        result.success(null)
     }
 
     private fun validateUpdateApk(call: MethodCall, result: MethodChannel.Result) {

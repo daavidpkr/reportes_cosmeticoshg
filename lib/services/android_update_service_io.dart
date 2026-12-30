@@ -199,22 +199,99 @@ class AndroidUpdateService {
     final target =
         File('$directory${Platform.pathSeparator}update-${manifest.build}.apk');
     try {
-      if (await partial.exists()) await partial.delete();
       if (await target.exists()) await target.delete();
-      final request = http.Request('GET', Uri.parse(manifest.apkUrl));
+      var received = await partial.exists() ? await partial.length() : 0;
+      if (received > manifest.apkSize) {
+        await partial.delete();
+        received = 0;
+      }
+      // Android DownloadManager continues outside the Flutter process and
+      // survives background suspension/restarts. Keep the HTTP path below as
+      // a compatibility fallback for platforms/older hosts without it.
+      try {
+        final downloadId = await _channel.invokeMethod<int>(
+          'enqueueBackgroundDownload',
+          {'build': manifest.build, 'url': manifest.apkUrl},
+        );
+        if (downloadId != null) {
+          while (true) {
+            if (_cancelled) {
+              await _channel.invokeMethod<void>(
+                  'cancelBackgroundDownload', {'id': downloadId});
+              throw const _DownloadCancelled();
+            }
+            final status = await _channel.invokeMapMethod<String, dynamic>(
+              'backgroundDownloadStatus',
+              {'id': downloadId},
+            );
+            final state = status?['status']?.toString();
+            final done = (status?['downloaded'] as num?)?.toDouble() ?? 0;
+            final total = (status?['total'] as num?)?.toDouble() ?? 0;
+            if (total > 0) onProgress((done / total).clamp(0, 1));
+            if (state == 'successful') {
+              final uri = status?['uri']?.toString() ?? '';
+              final path =
+                  uri.startsWith('file://') ? Uri.parse(uri).toFilePath() : uri;
+              final file = File(path);
+              if (!await file.exists() ||
+                  await file.length() != manifest.apkSize) {
+                throw const FormatException(
+                    'El tamaño publicado no coincide con el APK.');
+              }
+              final digest = await sha256.bind(file.openRead()).first;
+              if (digest.toString() != manifest.apkSha256) {
+                throw const FormatException('El SHA-256 del APK no coincide.');
+              }
+              final valid = await _channel.invokeMethod<bool>('validateApk', {
+                    'path': file.path,
+                    'build': manifest.build,
+                    'version': manifest.version,
+                  }) ??
+                  false;
+              if (!valid) {
+                await file.delete();
+                throw const FormatException(
+                    'El archivo no es un APK válido para esta aplicación.');
+              }
+              onProgress(1);
+              return file.path;
+            }
+            if (state == 'failed' || state == 'missing') {
+              throw const HttpException(
+                  'Android no pudo completar la descarga.');
+            }
+            await Future<void>.delayed(const Duration(seconds: 1));
+          }
+        }
+      } on MissingPluginException {
+        // Native channel unavailable: use the verified foreground fallback.
+      }
+      var request = http.Request('GET', Uri.parse(manifest.apkUrl));
       request.headers['Accept'] = 'application/vnd.android.package-archive';
-      final response =
+      if (received > 0) request.headers['Range'] = 'bytes=$received-';
+      var response =
           await client.send(request).timeout(const Duration(seconds: 20));
-      if (response.statusCode != 200) {
+      if (received > 0 && response.statusCode == 200) {
+        await response.stream.drain();
+        await partial.delete();
+        received = 0;
+        request = http.Request('GET', Uri.parse(manifest.apkUrl));
+        request.headers['Accept'] = 'application/vnd.android.package-archive';
+        response =
+            await client.send(request).timeout(const Duration(seconds: 20));
+      }
+      if (response.statusCode != 200 && response.statusCode != 206) {
         throw HttpException('La descarga respondió ${response.statusCode}.');
       }
       final declaredLength = response.contentLength;
-      if (declaredLength != null && declaredLength != manifest.apkSize) {
+      if (declaredLength != null &&
+          received + declaredLength != manifest.apkSize) {
         throw const FormatException(
             'El tamaño publicado no coincide con el APK.');
       }
-      final sink = partial.openWrite();
-      var received = 0;
+      final sink = partial.openWrite(
+          mode: received > 0 ? FileMode.append : FileMode.write);
+      onProgress(received / manifest.apkSize);
       try {
         await for (final chunk in response.stream) {
           if (_cancelled) throw const _DownloadCancelled();
@@ -250,8 +327,12 @@ class AndroidUpdateService {
       }
       onProgress(1);
       return target.path;
-    } catch (_) {
-      if (await partial.exists()) await partial.delete();
+    } catch (error) {
+      // Keep incomplete files so a later foreground attempt can resume them.
+      // A digest mismatch is different: the partial payload is not trustworthy.
+      if (error.toString().contains('SHA-256') && await partial.exists()) {
+        await partial.delete();
+      }
       rethrow;
     } finally {
       client.close();

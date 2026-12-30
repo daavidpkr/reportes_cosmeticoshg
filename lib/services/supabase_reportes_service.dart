@@ -43,7 +43,8 @@ bool _abonosIguales(Abono left, Abono right) =>
     _fechaAbono(left.fecha) == _fechaAbono(right.fecha) &&
     left.metodoPago == right.metodoPago &&
     left.numeroCheque == right.numeroCheque &&
-    left.bancoEmisorCheque == right.bancoEmisorCheque;
+    left.bancoEmisorCheque == right.bancoEmisorCheque &&
+    _fechaAbono(left.fechaCheque) == _fechaAbono(right.fechaCheque);
 
 String? _fechaAbono(DateTime? value) =>
     value?.toIso8601String().substring(0, 10);
@@ -55,7 +56,8 @@ bool abonoCoincideCanonico(Abono actual, Abono esperado) =>
     _fechaAbono(actual.fecha) == _fechaAbono(esperado.fecha) &&
     actual.metodoPago == esperado.metodoPago &&
     actual.numeroCheque == esperado.numeroCheque &&
-    actual.bancoEmisorCheque == esperado.bancoEmisorCheque;
+    actual.bancoEmisorCheque == esperado.bancoEmisorCheque &&
+    _fechaAbono(actual.fechaCheque) == _fechaAbono(esperado.fechaCheque);
 
 class ReportPaymentConflictException implements Exception {
   const ReportPaymentConflictException({required this.snapshot, this.cause});
@@ -699,6 +701,9 @@ List<FilaVenta> construirFilasConsolidadas({
     final bancos = dato['bancos_emisores_abonos'] is List
         ? dato['bancos_emisores_abonos'] as List
         : const [];
+    final fechasCheque = dato['fechas_cheque_abonos'] is List
+        ? dato['fechas_cheque_abonos'] as List
+        : const [];
     final pagos = List<Abono>.generate(abonos.length, (indice) {
       final pago = Abono(
         valor: (abonos[indice] as num?)?.toDouble() ?? 0,
@@ -722,6 +727,10 @@ List<FilaVenta> construirFilasConsolidadas({
                 metodos[indice]?.toString() == 'cheque'
             ? bancos[indice]?.toString()
             : null,
+        fechaCheque:
+            indice < fechasCheque.length && fechasCheque[indice] != null
+                ? DateTime.tryParse(fechasCheque[indice].toString())
+                : null,
       );
       if (indice < fechas.length && fechas[indice] != null) {
         pago.fecha = DateTime.tryParse(fechas[indice].toString());
@@ -871,6 +880,9 @@ GlobalInvoiceRow globalInvoiceRowFromJson(Map<String, dynamic> data) {
   final bankIds = data['bancos_emisores_abonos'] is List
       ? data['bancos_emisores_abonos'] as List
       : const [];
+  final checkDates = data['fechas_cheque_abonos'] is List
+      ? data['fechas_cheque_abonos'] as List
+      : const [];
   final payments = List<Abono>.generate(amounts.length, (index) {
     final payment = Abono(
       valor: (amounts[index] as num?)?.toDouble() ?? 0,
@@ -892,6 +904,9 @@ GlobalInvoiceRow globalInvoiceRowFromJson(Map<String, dynamic> data) {
               index < methods.length &&
               methods[index]?.toString() == 'cheque'
           ? bankIds[index]?.toString()
+          : null,
+      fechaCheque: index < checkDates.length && checkDates[index] != null
+          ? DateTime.tryParse(checkDates[index].toString())
           : null,
     );
     if (index < dates.length && dates[index] != null) {
@@ -1399,6 +1414,18 @@ class SupabaseReportesService {
             esNuevo: esNuevo,
             requestId: requestId,
           ));
+      await _client.rpc('enterprise_set_report_payment_check_date', params: {
+        'p_request_id': newRequestId(),
+        'p_ref_fact': fila.referencia.trim(),
+        'p_row_number': fila.numero,
+        'p_report_name': mesReporte,
+        'p_payment_index': indiceCanonico,
+        'p_expected_amount': nuevo.valor,
+        'p_expected_method': nuevo.metodoPago,
+        'p_check_date': nuevo.metodoPago == 'cheque'
+            ? nuevo.fechaCheque?.toIso8601String().substring(0, 10)
+            : null,
+      });
     } catch (error, stackTrace) {
       // The function returns void. A transport/protocol failure can therefore
       // arrive after PostgreSQL committed the mutation. Always read the
@@ -1446,7 +1473,7 @@ class SupabaseReportesService {
     final persisted = await _client
         .from('reportes_ventas')
         .select(
-            'ref_fact,nro_fila,abonos,numeros_recibo,comentarios_abonos,fechas_abonos,metodos_pago_abonos,numeros_cheque_abonos,bancos_emisores_abonos')
+            'ref_fact,nro_fila,abonos,numeros_recibo,comentarios_abonos,fechas_abonos,fechas_cheque_abonos,metodos_pago_abonos,numeros_cheque_abonos,bancos_emisores_abonos')
         .eq('ref_fact', fila.referencia.trim())
         .eq('mes_reporte', mesReporte)
         .maybeSingle();
@@ -1464,6 +1491,7 @@ class SupabaseReportesService {
     final numerosCheque =
         persisted['numeros_cheque_abonos'] as List? ?? const [];
     final bancos = persisted['bancos_emisores_abonos'] as List? ?? const [];
+    final fechasCheque = persisted['fechas_cheque_abonos'] as List? ?? const [];
     final confirmada = FilaVenta.fromJson(fila.toJson());
     confirmada
       ..referencia = persisted['ref_fact']?.toString() ?? fila.referencia
@@ -1484,6 +1512,10 @@ class SupabaseReportesService {
           fecha: index < fechas.length && fechas[index] != null
               ? DateTime.tryParse(fechas[index].toString())
               : null,
+          fechaCheque:
+              index < fechasCheque.length && fechasCheque[index] != null
+                  ? DateTime.tryParse(fechasCheque[index].toString())
+                  : null,
           metodoPago: index < metodos.length &&
                   metodosPagoPermitidos.contains(metodos[index]?.toString())
               ? metodos[index].toString()

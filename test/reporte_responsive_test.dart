@@ -4,6 +4,7 @@ import 'package:cosmeticos_hg_reportes/screens/reporte/report_invoice_table.dart
 import 'package:cosmeticos_hg_reportes/services/reportes_store.dart';
 import 'package:cosmeticos_hg_reportes/theme/hg_theme.dart';
 import 'package:cosmeticos_hg_reportes/widgets/hg_menu_widgets.dart';
+import 'package:cosmeticos_hg_reportes/widgets/hg_month_year_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,7 +47,7 @@ void main() {
       final title = tester.getRect(find.text('Reporte de ventas'));
       final controls = [
         tester.getRect(find.widgetWithText(TextButton, 'Ocultar resumen')),
-        tester.getRect(find.byType(HgSelectField<int?>).first),
+        tester.getRect(find.byType(HgMonthYearSelector)),
         tester.getRect(find.widgetWithText(OutlinedButton, 'Nuevo mes')),
         tester
             .getRect(find.widgetWithText(OutlinedButton, 'Subir facturas (0)')),

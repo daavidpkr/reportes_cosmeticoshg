@@ -29,9 +29,17 @@ void main() {
       ),
     ));
 
-    await tester.tap(find.text('2025'));
+    await tester.tap(find.text('Diciembre 2025'));
     await tester.pumpAndSettle();
-    expect(find.text('2026'), findsOneWidget);
-    expect(find.text('Mes'), findsOneWidget);
+    expect(find.text('Elige el año'), findsOneWidget);
+    await tester.tap(find.text('2026'));
+    await tester.pumpAndSettle();
+    expect(find.text('Febrero'), findsOneWidget);
+    expect(find.text('Junio'), findsNothing);
+    await tester.tap(find.text('Febrero'));
+    await tester.pumpAndSettle();
+    expect(year, 2026);
+    expect(month, 2);
+    expect(find.text('Febrero 2026'), findsOneWidget);
   });
 }

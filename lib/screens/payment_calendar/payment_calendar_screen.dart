@@ -423,13 +423,16 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     }
   }
 
-  Future<void> _payment(PaymentCalendarEntry entry) async {
+  Future<void> _payment(PaymentCalendarEntry entry,
+      {bool fullPayment = false}) async {
     if (entry.balance <= .005) return;
     final result = await showPaymentEditorDialog(
       context: context,
       title: 'Registrar abono',
       availableBalance: entry.balance,
       initialPayment: Abono(),
+      initialFullPayment: fullPayment,
+      lockFullPayment: fullPayment,
       fullPaymentEnabled: true,
       defaultDateToToday: true,
       invoiceLabel:
@@ -440,14 +443,16 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     await _savePayment(entry, result.payment!.valor,
         comment: result.payment!.comentario,
         receipt: result.payment!.numeroRecibo,
-        paymentMethod: result.payment!.metodoPago ?? 'efectivo',
+        paymentMethod: result.payment!.metodoPago!,
         checkNumber: result.payment!.numeroCheque,
         bankId: result.payment!.bancoEmisorCheque,
+        checkDate: result.payment!.fechaCheque,
         paymentDate: result.payment!.fecha,
         payInFull: (result.payment!.valor - entry.balance).abs() <= .005);
   }
 
   Future<void> _paid(PaymentCalendarEntry entry) async {
+    if (entry.balance >= 0) return _payment(entry, fullPayment: true);
     final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => HgDialogShell(
@@ -493,6 +498,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
       String paymentMethod = 'efectivo',
       String? checkNumber,
       String? bankId,
+      DateTime? checkDate,
       bool payInFull = false,
       DateTime? paymentDate}) async {
     final saved = await controller.recordPayment(entry, amount,
@@ -501,6 +507,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
         paymentMethod: paymentMethod,
         checkNumber: checkNumber,
         bankId: bankId,
+        checkDate: checkDate,
         payInFull: payInFull,
         paymentDate: paymentDate);
     if (!mounted) return;

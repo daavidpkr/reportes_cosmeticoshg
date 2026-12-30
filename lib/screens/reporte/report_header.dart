@@ -201,7 +201,6 @@ class ReportMobileHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.hg;
-    final line = Theme.of(context).colorScheme.outlineVariant;
     final years = reports.map((report) => report.anio).toSet().toList();
     final monthsByYear = <int, List<int>>{
       for (final year in years)
@@ -218,48 +217,21 @@ class ReportMobileHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 46),
-            padding: const EdgeInsets.only(left: 10),
-            decoration: BoxDecoration(
-              color: colors.input,
-              border: Border.all(color: line),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: DropdownButtonHideUnderline(
-              child: HgMonthYearSelector(
-                years: years,
-                monthsByYear: monthsByYear,
-                selectedYear: selectedYear,
-                selectedMonth: selectedMonth,
-                hierarchicalOnChanged: (year, month) => onReportChanged(
-                    year == null || month == null
-                        ? activeReportId
-                        : '$year-${month.toString().padLeft(2, '0')}'),
-                value: activeReportId,
-                isExpanded: true,
-                icon: const Icon(Icons.keyboard_arrow_down),
-                dropdownColor: colors.panel,
-                style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600),
-                items: reports
-                    .map((report) => DropdownMenuItem(
-                          value: report.id,
-                          child: Row(children: [
-                            Icon(Icons.calendar_month_outlined,
-                                size: 20, color: colors.plum),
-                            const SizedBox(width: 8),
-                            Expanded(
-                                child: Text(report.nombre,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis)),
-                          ]),
-                        ))
-                    .toList(),
-                onChanged: onReportChanged,
-              ),
+          child: HgMonthYearSelector(
+            years: years,
+            monthsByYear: monthsByYear,
+            selectedYear: selectedYear,
+            selectedMonth: selectedMonth,
+            hierarchicalOnChanged: (year, month) => onReportChanged(
+                year == null || month == null
+                    ? activeReportId
+                    : '$year-${month.toString().padLeft(2, '0')}'),
+            decoration: InputDecoration(
+              isDense: true,
+              filled: true,
+              fillColor: colors.input,
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
         ),

@@ -22,6 +22,7 @@ abstract interface class CalendarPaymentDataSource {
     String paymentMethod,
     String? checkNumber,
     String? bankId,
+    DateTime? checkDate,
     bool payInFull,
   });
 }
@@ -152,6 +153,7 @@ class PaymentCalendarRepository
     String paymentMethod = 'efectivo',
     String? checkNumber,
     String? bankId,
+    DateTime? checkDate,
     bool payInFull = false,
   }) async {
     await _ensureInvoiceMutable(entry.facturaId);
@@ -179,6 +181,13 @@ class PaymentCalendarRepository
           expectedCheckNumber:
               paymentMethod == 'cheque' ? checkNumber?.trim() : null,
           expectedBankId: paymentMethod == 'cheque' ? bankId?.trim() : null);
+      if (paymentMethod == 'cheque' && checkDate != null) {
+        await _persistLatestCheckDate(
+          entry,
+          checkDate,
+          expectedAmount: payInFull ? entry.balance : amount,
+        );
+      }
       return remaining;
     } catch (error, stackTrace) {
       // RPC may have committed before PostgREST reported a null/transport
@@ -201,6 +210,44 @@ class PaymentCalendarRepository
       }
       Error.throwWithStackTrace(error, stackTrace);
     }
+  }
+
+  Future<void> _persistLatestCheckDate(
+    PaymentCalendarEntry entry,
+    DateTime checkDate, {
+    required double expectedAmount,
+  }) async {
+    final target = await _client
+        .from('reportes_ventas')
+        .select(
+            'nro_fila,mes_reporte,abonos,metodos_pago_abonos,fechas_cheque_abonos')
+        .eq('ref_fact', entry.facturaId)
+        .order('mes_reporte', ascending: true)
+        .order('nro_fila', ascending: true)
+        .limit(1)
+        .maybeSingle();
+    final amounts = target?['abonos'] as List? ?? const [];
+    if (target == null || amounts.isEmpty) {
+      throw StateError('canonical payment row was not found');
+    }
+    final index = amounts.length - 1;
+    final methods = target['metodos_pago_abonos'] as List? ?? const [];
+    final dates =
+        List<Object?>.from(target['fechas_cheque_abonos'] as List? ?? const []);
+    while (dates.length < amounts.length) {
+      dates.add(null);
+    }
+    dates[index] = _date(checkDate);
+    await _client.rpc('enterprise_set_report_payment_check_date', params: {
+      'p_request_id': newRequestId(),
+      'p_ref_fact': entry.facturaId,
+      'p_row_number': target['nro_fila'],
+      'p_report_name': target['mes_reporte'].toString(),
+      'p_payment_index': index,
+      'p_expected_amount': expectedAmount,
+      'p_expected_method': methods.length > index ? methods[index] : 'cheque',
+      'p_check_date': _date(checkDate),
+    });
   }
 
   @override
@@ -254,7 +301,7 @@ class PaymentCalendarRepository
     final rows = await _client
         .from('reportes_ventas')
         .select(
-            'abonos,numeros_recibo,comentarios_abonos,metodos_pago_abonos,numeros_cheque_abonos,bancos_emisores_abonos')
+            'abonos,numeros_recibo,comentarios_abonos,metodos_pago_abonos,numeros_cheque_abonos,bancos_emisores_abonos,fechas_cheque_abonos')
         .eq('ref_fact', facturaId.trim());
     final reportRows = List<Map<String, dynamic>>.from(rows);
     if (reportRows.isEmpty) return null;
@@ -270,6 +317,7 @@ class PaymentCalendarRepository
       final methods = row['metodos_pago_abonos'] as List? ?? const [];
       final checkNumbers = row['numeros_cheque_abonos'] as List? ?? const [];
       final bankIds = row['bancos_emisores_abonos'] as List? ?? const [];
+      final checkDates = row['fechas_cheque_abonos'] as List? ?? const [];
       return List.generate(
           amounts.length,
           (index) => (
@@ -290,6 +338,10 @@ class PaymentCalendarRepository
                 bankId: index < bankIds.length && bankIds[index] != null
                     ? bankIds[index].toString()
                     : null,
+                checkDate:
+                    index < checkDates.length && checkDates[index] != null
+                        ? DateTime.tryParse(checkDates[index].toString())
+                        : null,
               ));
     }).toList(growable: false);
     final paid = payments.fold<double>(0, (sum, item) => sum + item.amount);
@@ -399,6 +451,7 @@ typedef _CanonicalPaymentItem = ({
   String method,
   String? checkNumber,
   String? bankId,
+  DateTime? checkDate,
 });
 
 class _CanonicalPayment {

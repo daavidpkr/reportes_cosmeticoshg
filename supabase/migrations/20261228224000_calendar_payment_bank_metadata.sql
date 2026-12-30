@@ -3,7 +3,7 @@ begin;
 -- Extends the existing calendar-payment RPC with the cheque issuer id.
 -- The old eight-argument signature is removed so PostgREST cannot route
 -- calendar writes to a contract that silently drops the bank metadata.
-drop function if exists public.record_calendar_payment(uuid,uuid,numeric,text,bigint,text,text,boolean);
+drop function if exists public.record_calendar_payment(uuid,uuid,numeric,text,bigint,text,text,text,boolean);
 
 create function public.record_calendar_payment(
   p_request_id uuid, p_reminder_id uuid, p_amount numeric,

@@ -85,9 +85,10 @@ class DiagnosticLogEntry {
       severity: severity,
       module: '${json['module'] ?? 'General'}',
       code: json['code']?.toString(),
-      message: '${json['message'] ?? ''}',
+      message: DiagnosticLogger.sanitize('${json['message'] ?? ''}'),
       context: json['context'] is Map
-          ? Map<String, dynamic>.from(json['context'] as Map)
+          ? DiagnosticLogger._sanitizeMap(
+              Map<String, dynamic>.from(json['context'] as Map))
           : const <String, dynamic>{},
       solution: '${json['solution'] ?? ''}',
       appVersion: '${json['appVersion'] ?? DiagnosticLogger.appVersion}',
@@ -98,7 +99,9 @@ class DiagnosticLogEntry {
           math.max(1, int.tryParse('${json['repetitions'] ?? 1}') ?? 1),
       firstSeen: date('firstSeen'),
       lastSeen: date('lastSeen'),
-      stackTrace: json['stackTrace']?.toString(),
+      stackTrace: json['stackTrace'] == null
+          ? null
+          : DiagnosticLogger.sanitize(json['stackTrace'].toString()),
     );
   }
 
@@ -370,6 +373,16 @@ class DiagnosticLogger {
     value = value.replaceAllMapped(
         RegExp(
             r'(password|token|secret|api[_-]?key|anon[_-]?key)\s*[:=]\s*[^,;\s]+',
+            caseSensitive: false),
+        (match) => '${match.group(1)}=[REDACTED]');
+    value = value.replaceAllMapped(
+        RegExp(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+'),
+        (_) => '[JWT REDACTED]');
+    value = value.replaceAllMapped(
+        RegExp(r'Failing row contains \([^\r\n]*\)', caseSensitive: false),
+        (_) => 'Failing row contains ([DATABASE ROW REDACTED])');
+    value = value.replaceAllMapped(
+        RegExp(r'(sig|signature|jwt|access_token|refresh_token)=[^&\s,]+',
             caseSensitive: false),
         (match) => '${match.group(1)}=[REDACTED]');
     value = value.replaceAll(

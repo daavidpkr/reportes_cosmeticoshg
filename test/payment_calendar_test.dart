@@ -79,6 +79,7 @@ class FakeCalendarRepository
       String paymentMethod = 'efectivo',
       String? checkNumber,
       String? bankId,
+      DateTime? checkDate,
       bool payInFull = false}) async {
     if (fail || amount <= 0 || amount > entry.balance + .005) {
       throw Exception('remote');
@@ -600,6 +601,9 @@ void main() {
           find.byKey(const ValueKey('payment-amount')), '40');
       await tester.pump();
       expect(find.text(r'Guardar $40.00'), findsOneWidget);
+      await tester
+          .ensureVisible(find.byKey(const ValueKey('payment-method-efectivo')));
+      await tester.tap(find.byKey(const ValueKey('payment-method-efectivo')));
       await tester.tap(find.text(r'Guardar $40.00'));
       await tester.pumpAndSettle();
       expect(repository.payments, 1);

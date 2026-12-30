@@ -787,8 +787,11 @@ class _PaymentLine extends StatelessWidget {
         if (payment.metodoPago == 'cheque') {
           fields.add(_PaymentValue(
               'Banco emisor',
-              bancoEmisorChequePorId(payment.bancoEmisorCheque)?.nombre ??
+              bancoEmisorChequePorId(payment.bancoEmisorCheque)
+                      ?.nombreCompleto ??
                   'Sin registrar'));
+          fields.add(_PaymentValue('Fecha del cheque',
+              payment.fechaCheque == null ? '—' : _date(payment.fechaCheque!)));
         }
         final content = compact
             ? Wrap(spacing: 18, runSpacing: 12, children: fields)
