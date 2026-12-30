@@ -1284,10 +1284,33 @@ class SupabaseReportesService {
     if (ref.isEmpty) return null;
     final response = await _client
         .from('payment_reminders')
-        .select('payment_date')
+        .select('payment_date,active')
         .eq('factura_id', ref)
         .maybeSingle();
-    return DateTime.tryParse(response?['payment_date']?.toString() ?? '');
+    if (response == null || response['active'] == false) return null;
+    final master = await _client
+        .from('facturas_maestras')
+        .select('venta,operational_status')
+        .eq('ref_fact', ref)
+        .maybeSingle();
+    if (master?['operational_status']?.toString() == 'cancelled') return null;
+    final sale = (master?['venta'] as num?)?.toDouble();
+    if (sale != null) {
+      final rows = await _client
+          .from('reportes_ventas')
+          .select('abonos')
+          .eq('ref_fact', ref);
+      final paid = (rows as List).fold<double>(0, (sum, row) {
+        final values = row['abonos'] as List? ?? const [];
+        return sum +
+            values.fold<double>(
+                0,
+                (subtotal, value) =>
+                    subtotal + ((value as num?)?.toDouble() ?? 0));
+      });
+      if (paid + .005 >= sale) return null;
+    }
+    return DateTime.tryParse(response['payment_date']?.toString() ?? '');
   }
 
   Future<void> guardarFactura(Factura factura) => _guardarFacturaRpc(factura);
@@ -1393,6 +1416,7 @@ class SupabaseReportesService {
     required int indice,
     required Abono nuevo,
     required bool esNuevo,
+    String? requestIdOverride,
   }) async {
     final canonicos =
         fila.abonos.where(_esAbonoCanonico).toList(growable: false);
@@ -1400,7 +1424,7 @@ class SupabaseReportesService {
         ? canonicos.length
         : fila.abonos.take(indice).where(_esAbonoCanonico).length;
     final anterior = esNuevo ? Abono() : fila.abonos[indice];
-    final requestId = newRequestId();
+    final requestId = requestIdOverride ?? newRequestId();
     final paymentIndex = indiceCanonico;
     final expectedCanonical = nuevo;
     try {

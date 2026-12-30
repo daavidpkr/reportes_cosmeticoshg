@@ -6,7 +6,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -77,6 +76,15 @@ class PaymentReceiptEligibility {
     );
     return total > 0 && invoiceBalanceCents(invoice) == 0 && paid == total;
   }
+
+  static bool canShareIndividual(FilaVenta invoice, int paymentIndex) {
+    if (invoice.anulada || invoice.pendienteVerificacion) return false;
+    if (paymentIndex < 0 || paymentIndex >= invoice.abonos.length) return false;
+    final payment = invoice.abonos[paymentIndex];
+    return payment.valor > 0 ||
+        payment.numeroRecibo != null ||
+        payment.comentario.trim().isNotEmpty;
+  }
 }
 
 typedef PaymentReceiptInvoiceLoader = Future<InvoiceDetailSnapshot?> Function(
@@ -100,15 +108,26 @@ class PaymentReceiptData {
       address: OrganizationIdentity.noDisponible,
     ),
     this.customer,
+    this.paymentIndex,
   });
 
   final FilaVenta invoice;
   final OrganizationIdentity organization;
   final BillingCustomer? customer;
+  final int? paymentIndex;
+
+  bool get isIndividual => paymentIndex != null;
+  Abono? get selectedPayment => paymentIndex != null &&
+          paymentIndex! >= 0 &&
+          paymentIndex! < invoice.abonos.length
+      ? invoice.abonos[paymentIndex!]
+      : null;
 
   String get reference => _available(invoice.referencia, invoice.numeroFactura);
   String get invoiceNumber => _invoiceNumber(invoice);
-  String get receiptNumber => 'REC-$invoiceNumber';
+  String get receiptNumber => selectedPayment?.numeroRecibo == null
+      ? 'REC-$invoiceNumber'
+      : 'REC-${selectedPayment!.numeroRecibo}';
   String get fileName =>
       'Recibo-REC-${_sanitizeFilePart(_receiptFilePart(invoice))}.png';
 
@@ -250,7 +269,11 @@ class PaymentReceiptPngService {
 
   Future<Uint8List> render(FilaVenta invoice, BuildContext context,
       {PaymentReceiptData? data}) async {
-    if (!PaymentReceiptEligibility.canShare(invoice)) {
+    final eligible = data?.isIndividual == true
+        ? PaymentReceiptEligibility.canShareIndividual(
+            invoice, data!.paymentIndex!)
+        : PaymentReceiptEligibility.canShare(invoice);
+    if (!eligible) {
       throw StateError('La factura no cumple las condiciones del comprobante.');
     }
     if (!context.mounted) {
@@ -274,17 +297,24 @@ class PaymentReceiptPngService {
       );
       entry = OverlayEntry(
         builder: (_) => Positioned(
-          left: -1200,
+          // Keep the boundary inside the viewport. Some Android GPU paths do
+          // not paint a boundary positioned fully off-screen.
+          left: 0,
           top: 0,
-          child: Theme(
-            data: ThemeData.light(useMaterial3: true),
-            child: Material(
-              color: const Color(0xFFF4EFF2),
-              child: RepaintBoundary(
-                key: boundaryKey,
-                child: PaymentReceiptWidget(
-                  data: data ?? PaymentReceiptData(invoice: invoice),
-                  logoImage: logoImage!,
+          child: IgnorePointer(
+            child: Opacity(
+              opacity: .01,
+              child: Theme(
+                data: ThemeData.light(useMaterial3: true),
+                child: Material(
+                  color: const Color(0xFFF4EFF2),
+                  child: RepaintBoundary(
+                    key: boundaryKey,
+                    child: PaymentReceiptWidget(
+                      data: data ?? PaymentReceiptData(invoice: invoice),
+                      logoImage: logoImage!,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -308,12 +338,6 @@ class PaymentReceiptPngService {
           throw StateError(
               'La pantalla del comprobante ya no está disponible.');
         }
-        // A boundary can have a size before the overlay has actually painted.
-        // Avoid engine capture while another frame is still scheduled.
-        if (WidgetsBinding.instance.hasScheduledFrame ||
-            WidgetsBinding.instance.schedulerPhase != SchedulerPhase.idle) {
-          continue;
-        }
         final renderObject = boundaryKey.currentContext?.findRenderObject();
         if (renderObject is RenderRepaintBoundary &&
             renderObject.attached &&
@@ -335,7 +359,22 @@ class PaymentReceiptPngService {
       if (bytes == null || bytes.lengthInBytes == 0) {
         throw StateError('El PNG generado está vacío.');
       }
-      return bytes.buffer.asUint8List();
+      final png = bytes.buffer.asUint8List();
+      final decoded = await ui.instantiateImageCodec(png).timeout(
+            const Duration(seconds: 5),
+            onTimeout: () =>
+                throw TimeoutException('El PNG no pudo validarse.'),
+          );
+      try {
+        final frame = await decoded.getNextFrame();
+        if (frame.image.width < 100 || frame.image.height < 100) {
+          throw StateError('El PNG generado tiene dimensiones inválidas.');
+        }
+        frame.image.dispose();
+      } finally {
+        decoded.dispose();
+      }
+      return png;
     } finally {
       image?.dispose();
       if (inserted) entry?.remove();
@@ -345,9 +384,31 @@ class PaymentReceiptPngService {
 
   Future<PaymentReceiptShareStatus> share(
       FilaVenta invoice, BuildContext context) async {
+    return _share(invoice, context);
+  }
+
+  Future<PaymentReceiptShareStatus> shareIndividual(
+      FilaVenta invoice, int paymentIndex, BuildContext context) async {
+    if (!PaymentReceiptEligibility.canShareIndividual(invoice, paymentIndex)) {
+      return PaymentReceiptShareStatus.failed;
+    }
+    return _share(invoice, context, paymentIndex: paymentIndex);
+  }
+
+  Future<PaymentReceiptShareStatus> _share(
+      FilaVenta invoice, BuildContext context,
+      {int? paymentIndex}) async {
     final fallback = PaymentReceiptData(invoice: invoice);
     try {
-      final data = await hydrate(invoice);
+      final hydrated = await hydrate(invoice);
+      final data = paymentIndex == null
+          ? hydrated
+          : PaymentReceiptData(
+              invoice: hydrated.invoice,
+              organization: hydrated.organization,
+              customer: hydrated.customer,
+              paymentIndex: paymentIndex,
+            );
       final bytes = await render(data.invoice, context, data: data).timeout(
         const Duration(seconds: 20),
         onTimeout: () => throw TimeoutException(
@@ -437,6 +498,15 @@ class PaymentReceiptWidget extends StatelessWidget {
             p.numeroRecibo != null ||
             p.comentario.trim().isNotEmpty)
         .toList();
+    final selected = data.selectedPayment;
+    final saldoAnterior = selected == null
+        ? 0.0
+        : invoice.venta -
+            invoice.abonos
+                .take(data.paymentIndex!)
+                .fold<double>(0, (sum, item) => sum + item.valor);
+    final saldoPosterior =
+        selected == null ? invoice.saldo : saldoAnterior - selected.valor;
     return SizedBox(
       width: 920,
       child: DecoratedBox(
@@ -518,7 +588,10 @@ class PaymentReceiptWidget extends StatelessWidget {
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.5)),
                         const SizedBox(height: 5),
-                        const Text('Recibo de pago',
+                        Text(
+                            data.isIndividual
+                                ? 'Comprobante de abono'
+                                : 'Recibo de pago',
                             style: TextStyle(
                                 fontSize: 23,
                                 fontWeight: FontWeight.w800,
@@ -537,8 +610,9 @@ class PaymentReceiptWidget extends StatelessWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _Notice(
-                        'Pago total recibido de la factura ${data.invoiceNumber}.'),
+                    _Notice(data.isIndividual
+                        ? 'Copia informativa del abono ${data.paymentIndex! + 1} de la factura ${data.invoiceNumber}.'
+                        : 'Pago total recibido de la factura ${data.invoiceNumber}.'),
                     const SizedBox(height: 18),
                     Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -570,14 +644,43 @@ class PaymentReceiptWidget extends StatelessWidget {
                       const SizedBox(width: 12),
                       Expanded(
                           child: _Metric(
-                              'Total pagado', _money(invoice.totalAbonos))),
+                              data.isIndividual
+                                  ? 'Abono individual'
+                                  : 'Total pagado',
+                              _money(selected?.valor ?? invoice.totalAbonos))),
                       const SizedBox(width: 12),
                       Expanded(
-                          child: _Metric('Saldo pendiente', '\$0,00',
-                              success: true))
+                          child: _Metric(
+                              data.isIndividual
+                                  ? 'Saldo anterior'
+                                  : 'Saldo pendiente',
+                              data.isIndividual
+                                  ? _money(saldoAnterior)
+                                  : '\$0,00',
+                              success: !data.isIndividual)),
+                      if (data.isIndividual) ...[
+                        const SizedBox(height: 12),
+                        Row(children: [
+                          Expanded(
+                              child: _Metric(
+                                  'Saldo posterior', _money(saldoPosterior),
+                                  success: saldoPosterior <= .005)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                              child: _Metric(
+                                  'Total acumulado',
+                                  _money(invoice.abonos
+                                      .take(data.paymentIndex! + 1)
+                                      .fold<double>(0,
+                                          (sum, item) => sum + item.valor)))),
+                        ]),
+                      ],
                     ]),
                     const SizedBox(height: 22),
-                    const Text('Historial de abonos',
+                    Text(
+                        data.isIndividual
+                            ? 'Abono seleccionado'
+                            : 'Historial de abonos',
                         style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,

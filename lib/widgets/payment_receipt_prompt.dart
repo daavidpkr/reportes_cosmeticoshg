@@ -8,6 +8,7 @@ Future<void> showPaymentReceiptPrompt(
   BuildContext context,
   FilaVenta invoice, {
   PaymentReceiptPngService? service,
+  int? paymentIndex,
 }) async {
   if (!context.mounted) return;
   var sharing = false;
@@ -40,9 +41,13 @@ Future<void> showPaymentReceiptPrompt(
                   child: const Icon(Icons.check,
                       color: Color(0xFF00E676), size: 42)),
               const SizedBox(height: 16),
-              const Text('Factura pagada completamente',
+              Text(
+                  paymentIndex == null
+                      ? 'Factura pagada completamente'
+                      : 'Comprobante de abono histÃ³rico',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w700)),
               const SizedBox(height: 7),
               Text('¿Quieres compartir el comprobante de pago?',
                   textAlign: TextAlign.center,
@@ -88,9 +93,12 @@ Future<void> showPaymentReceiptPrompt(
                               sharing = true;
                               error = null;
                             });
-                            final result =
-                                await (service ?? PaymentReceiptPngService())
-                                    .share(invoice, context);
+                            final receiptService =
+                                service ?? PaymentReceiptPngService();
+                            final result = paymentIndex == null
+                                ? await receiptService.share(invoice, context)
+                                : await receiptService.shareIndividual(
+                                    invoice, paymentIndex, context);
                             if (!context.mounted) return;
                             if (result == PaymentReceiptShareStatus.failed) {
                               setState(() {

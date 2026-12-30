@@ -270,7 +270,10 @@ class ProfileSessionService {
       if (session == null || user == null) {
         return 'No se recibió una sesión válida.';
       }
-      final profile = await resolveProfile(user);
+      // Resolve the membership through the candidate session. Using the
+      // global client here accidentally checked the currently active profile
+      // instead of the credentials being added.
+      final profile = await resolveProfile(user, client: candidate);
       if (profile == null || profile.organizationId.isEmpty) {
         return 'El usuario no tiene una organización autorizada.';
       }
@@ -318,14 +321,16 @@ class ProfileSessionService {
     if (remember && profile != null) await storage.saveMetadata(profile);
   }
 
-  Future<StoredProfile?> resolveProfile(User user) async {
-    return _resolveProfileFromMembership(user);
+  Future<StoredProfile?> resolveProfile(User user,
+      {SupabaseClient? client}) async {
+    return _resolveProfileFromMembership(user, client: client);
   }
 
-  Future<StoredProfile?> _resolveProfileFromMembership(User user) async {
+  Future<StoredProfile?> _resolveProfileFromMembership(User user,
+      {SupabaseClient? client}) async {
     final fallback = profileFor(user)!;
-    final client = Supabase.instance.client;
-    final membership = await client
+    final authClient = client ?? Supabase.instance.client;
+    final membership = await authClient
         .from('organization_members')
         .select('organization_id')
         .eq('user_id', user.id)
@@ -334,7 +339,7 @@ class ProfileSessionService {
     final organizationId =
         membership?['organization_id']?.toString() ?? fallback.organizationId;
     if (organizationId.isEmpty) return fallback;
-    final organization = await client
+    final organization = await authClient
         .from('organizations')
         .select('name, environment')
         .eq('id', organizationId)

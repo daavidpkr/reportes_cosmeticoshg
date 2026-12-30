@@ -389,6 +389,7 @@ class _ReporteScreenState extends State<ReporteScreen>
       service: SupabaseReportPaymentsService(_supabaseReportes),
       onPersisted: () async => paymentCalendarRefresh.refresh(),
     );
+    unawaited(_paymentsController.syncOffline());
     _customerController = ReportCustomerController(
       lookup: CustomerTermsLookupAdapter(
         widget.customerFinder ??
@@ -444,6 +445,8 @@ class _ReporteScreenState extends State<ReporteScreen>
       unawaited(_realtimeController.pause());
       return;
     }
+    unawaited(_paymentsController.syncOffline());
+    unawaited(_actualizarConsumidoresDeAbonos());
     unawaited(_realtimeController.resume(_realtimeTarget));
   }
 
@@ -1145,6 +1148,14 @@ class _ReporteScreenState extends State<ReporteScreen>
         return false;
       }
       final mensaje = resultadoPago.message ?? '';
+      if (resultadoPago.status == ReportPaymentStatus.pendingOffline) {
+        _mostrarErrorNube(
+          mensaje.isEmpty
+              ? 'Abono pendiente de sincronización. No se emitirá comprobante hasta confirmarlo.'
+              : mensaje,
+        );
+        return false;
+      }
       if (resultadoPago.status == ReportPaymentStatus.rejected &&
           mensaje.contains('Sobrepago')) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1253,6 +1264,12 @@ class _ReporteScreenState extends State<ReporteScreen>
             desdePerfilCliente ? null : () => _openCustomerProfile(fila),
         onShareReceipt: (invoice) =>
             PaymentReceiptPngService().share(invoice, context),
+        onSharePaymentReceipt: (invoice, paymentIndex) =>
+            showPaymentReceiptPrompt(
+          context,
+          invoice,
+          paymentIndex: paymentIndex,
+        ),
         onClosed: () async {
           if (mesReporte != null) await _cargarReportes();
           paymentCalendarRefresh.refresh();

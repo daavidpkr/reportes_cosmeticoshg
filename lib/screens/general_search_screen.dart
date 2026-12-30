@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/invoice_status.dart';
 import '../models/fila_venta.dart';
 import '../services/supabase_reportes_service.dart';
+import '../services/payment_mutation_bus.dart';
 import '../theme/hg_theme.dart';
 import 'reporte/report_invoice_table.dart';
 import 'reporte/report_responsive_layout.dart';
@@ -63,12 +64,24 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
   String? _error;
   final _rows = <GlobalInvoiceRow>[];
 
+  @override
+  void initState() {
+    super.initState();
+    PaymentMutationBus.instance.addListener(_onConfirmedMutation);
+  }
+
+  void _onConfirmedMutation() {
+    if (!mounted || _controller.text.trim().isEmpty || _loading) return;
+    unawaited(_load(replace: true));
+  }
+
   GlobalInvoiceSearch get _search =>
       widget.search ??
       (_service ??= SupabaseReportesService()).buscarFilasGlobales;
 
   @override
   void dispose() {
+    PaymentMutationBus.instance.removeListener(_onConfirmedMutation);
     _generation++;
     _debounce?.cancel();
     _controller.dispose();

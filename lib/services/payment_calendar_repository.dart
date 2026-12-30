@@ -92,6 +92,7 @@ class PaymentCalendarRepository
     return (rows as List)
         .map(
             (row) => PaymentCalendarEntry.fromJson(row as Map<String, dynamic>))
+        .where((entry) => entry.balance > .005)
         .toList();
   }
 
@@ -104,6 +105,7 @@ class PaymentCalendarRepository
     });
     return (rows as List)
         .map((row) => SchedulableInvoice.fromJson(row as Map<String, dynamic>))
+        .where((entry) => entry.balance > .005)
         .toList(growable: false);
   }
 

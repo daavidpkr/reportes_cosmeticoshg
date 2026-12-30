@@ -6,6 +6,9 @@ import '../../models/fila_venta.dart';
 import '../../services/diagnostic_logger.dart';
 import '../../services/supabase_reportes_service.dart';
 import '../../services/payment_completion.dart';
+import '../../services/payment_mutation_bus.dart';
+import '../../services/offline_store.dart';
+import '../../services/request_id.dart';
 
 enum ReportPaymentStatus {
   saved,
@@ -19,6 +22,7 @@ enum ReportPaymentStatus {
   network,
   server,
   failed,
+  pendingOffline,
 }
 
 class ReportPaymentResult {
@@ -57,14 +61,16 @@ class SupabaseReportPaymentsService implements ReportPaymentsService {
     String reportName,
     int index,
     Abono payment,
-    bool isNew,
-  ) =>
+    bool isNew, {
+    String? requestId,
+  }) =>
       service.guardarAbono(
         fila: row,
         mesReporte: reportName,
         indice: index,
         nuevo: payment,
         esNuevo: isNew,
+        requestIdOverride: requestId,
       );
 
   @override
@@ -86,6 +92,27 @@ class ReportPaymentsController {
   final ReportPaymentsService service;
   final Future<void> Function()? onPersisted;
   final Set<String> _pending = {};
+
+  Future<void> syncOffline() => OfflineSyncEngine(
+        replay: (operation) async {
+          if (operation.entity != 'report_payment') return;
+          final payload = operation.payload;
+          final result = await save(
+            row: FilaVenta.fromJson(
+                Map<String, dynamic>.from(payload['row'] as Map)),
+            reportName: payload['report_name'].toString(),
+            index: (payload['index'] as num).toInt(),
+            payment: Abono.fromJson(
+                Map<String, dynamic>.from(payload['payment'] as Map)),
+            isNew: payload['is_new'] == true,
+            requestId: operation.requestId,
+          );
+          if (!result.succeeded) {
+            throw StateError(
+                result.message ?? 'No se pudo sincronizar el abono.');
+          }
+        },
+      ).sync();
 
   ReportPaymentStatus _statusFromError(Object error) {
     final message = error is PostgrestException
@@ -136,6 +163,7 @@ class ReportPaymentsController {
     required Abono payment,
     bool isNew = false,
     bool fullPayment = false,
+    String? requestId,
   }) async {
     if (row.anulada) {
       return const ReportPaymentResult(
@@ -183,10 +211,12 @@ class ReportPaymentsController {
     }
     try {
       final confirmed = service is SupabaseReportPaymentsService
-          ? await (service as SupabaseReportPaymentsService)
-              .savePaymentAtomic(row, reportName, index, proposedPayment, isNew)
+          ? await (service as SupabaseReportPaymentsService).savePaymentAtomic(
+              row, reportName, index, proposedPayment, isNew,
+              requestId: requestId)
           : await service.savePayment(proposal, reportName);
       _replacePayments(row, confirmed);
+      PaymentMutationBus.instance.notifyConfirmed(reference: row.referencia);
       await _notifyPersisted();
       final completed = isFullPaymentTransition(rowSnapshot, confirmed)
           ? FilaVenta.fromJson(confirmed.toJson())
@@ -197,11 +227,41 @@ class ReportPaymentsController {
       );
     } catch (error) {
       unawaited(_logFailure('edit', error));
+      final status = _statusFromError(error);
+      if (status == ReportPaymentStatus.network) {
+        final session = Supabase.instance.client.auth.currentSession;
+        final operationRequestId = requestId ?? newRequestId();
+        if (session != null) {
+          await OfflineOutbox.instance.enqueue(OfflineOperation(
+            id: operationRequestId,
+            userId: session.user.id,
+            organizationId:
+                session.user.userMetadata?['organization_id']?.toString() ??
+                    session.user.appMetadata['organization_id']?.toString() ??
+                    '',
+            entity: 'report_payment',
+            requestId: operationRequestId,
+            payload: {
+              'row': rowSnapshot.toJson(),
+              'report_name': reportName,
+              'index': index,
+              'payment': proposedPayment.toJson(),
+              'is_new': isNew,
+            },
+            createdAt: DateTime.now().toUtc(),
+          ));
+          return const ReportPaymentResult(
+            ReportPaymentStatus.pendingOffline,
+            message:
+                'Abono guardado localmente; se sincronizará al recuperar conexión.',
+          );
+        }
+      }
       if (error is ReportPaymentConflictException) {
         _replacePayments(row, error.snapshot);
       }
       return ReportPaymentResult(
-        _statusFromError(error),
+        status,
         message: error.toString(),
         refreshedRow:
             error is ReportPaymentConflictException ? error.snapshot : null,
@@ -261,6 +321,7 @@ class ReportPaymentsController {
         Abono.fromJson(row.abonos[index].toJson()),
       );
       _replacePayments(row, confirmed);
+      PaymentMutationBus.instance.notifyConfirmed(reference: row.referencia);
       await _notifyPersisted();
       return const ReportPaymentResult(ReportPaymentStatus.saved);
     } catch (error) {

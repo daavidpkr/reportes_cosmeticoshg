@@ -37,6 +37,8 @@ Future<void> showInvoiceDetailDialog(
   Future<void> Function()? onReschedule,
   Future<bool> Function()? onViewCustomerProfile,
   Future<PaymentReceiptShareStatus> Function(FilaVenta invoice)? onShareReceipt,
+  Future<void> Function(FilaVenta invoice, int paymentIndex)?
+      onSharePaymentReceipt,
   Future<void> Function()? onClosed,
 }) async {
   final fallback = InvoiceDetailSnapshot(
@@ -73,6 +75,7 @@ Future<void> showInvoiceDetailDialog(
       onEditPayment: onEditPayment,
       onPayInFull: onPayInFull,
       onShareReceipt: onShareReceipt,
+      onSharePaymentReceipt: onSharePaymentReceipt,
     ),
   );
   switch (action?.type) {
@@ -118,6 +121,7 @@ class _InvoiceDetailDialog extends StatefulWidget {
     this.onEditPayment,
     this.onPayInFull,
     this.onShareReceipt,
+    this.onSharePaymentReceipt,
   });
 
   final String canonicalReference;
@@ -134,6 +138,8 @@ class _InvoiceDetailDialog extends StatefulWidget {
   final Future<void> Function()? onPayInFull;
   final Future<PaymentReceiptShareStatus> Function(FilaVenta invoice)?
       onShareReceipt;
+  final Future<void> Function(FilaVenta invoice, int paymentIndex)?
+      onSharePaymentReceipt;
 
   @override
   State<_InvoiceDetailDialog> createState() => _InvoiceDetailDialogState();
@@ -236,6 +242,11 @@ class _InvoiceDetailDialogState extends State<_InvoiceDetailDialog> {
     } finally {
       if (mounted) setState(() => _sharingReceipt = false);
     }
+  }
+
+  Future<void> _sharePaymentReceipt(int index) async {
+    if (widget.onSharePaymentReceipt == null) return;
+    await widget.onSharePaymentReceipt!(_detail.invoice, index);
   }
 
   String _date(DateTime value) =>
@@ -732,6 +743,18 @@ class _InvoiceDetailDialogState extends State<_InvoiceDetailDialog> {
                 Text(_money(payment.valor),
                     style: const TextStyle(fontWeight: FontWeight.w800)),
               ])),
+          IconButton(
+            key: ValueKey('share-payment-$index'),
+            tooltip: 'Compartir comprobante del abono ${index + 1}',
+            onPressed: widget.onSharePaymentReceipt == null
+                ? null
+                : () => _sharePaymentReceipt(index),
+            icon: const Icon(Icons.ios_share_outlined),
+            style: IconButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                side: BorderSide(color: Theme.of(context).dividerColor)),
+          ),
+          const SizedBox(width: 6),
           IconButton(
             key: ValueKey('edit-payment-$index'),
             tooltip: 'Editar o eliminar abono ${index + 1}',
