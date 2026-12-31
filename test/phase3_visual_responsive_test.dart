@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:cosmeticos_hg_reportes/screens/payment_calendar/widgets/calendar_header.dart';
 import 'package:cosmeticos_hg_reportes/screens/reporte/report_header.dart';
-import 'package:cosmeticos_hg_reportes/screens/reporte/report_responsive_layout.dart';
+import 'package:cosmeticos_hg_reportes/screens/reporte_screen.dart';
 import 'package:cosmeticos_hg_reportes/services/reportes_store.dart';
 import 'package:cosmeticos_hg_reportes/theme/hg_theme.dart';
 import 'package:cosmeticos_hg_reportes/widgets/hg_menu_widgets.dart';
@@ -118,7 +118,67 @@ void main() {
     await tester.tap(find.byTooltip('Abrir menú'));
     await tester.pumpAndSettle();
     expect(find.text('Opción extensa'), findsOneWidget);
+    final optionRect = tester.getRect(find.text('Opción extensa'));
+    expect(optionRect.left, greaterThanOrEqualTo(0));
+    expect(optionRect.top, greaterThanOrEqualTo(0));
+    expect(optionRect.right, lessThanOrEqualTo(320));
+    expect(optionRect.bottom, lessThanOrEqualTo(300));
     expect(tester.takeException(), isNull);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+  });
+
+  testWidgets('menú real del logo permanece visible en ambos extremos',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 600));
+    for (final alignment in [Alignment.centerLeft, Alignment.centerRight]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.light(useMaterial3: true).copyWith(
+            extensions: const [HgThemeColors.light],
+          ),
+          home: MediaQuery(
+            data: const MediaQueryData(size: Size(320, 600)),
+            child: Scaffold(
+              body: Align(
+                alignment: alignment,
+                child: ReportLogoMenu(
+                  destination: ReportDestination.sellers,
+                  onSelected: (_) {},
+                  onVerifyInvoices: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('report-logo-menu')));
+      await tester.pumpAndSettle();
+      final overlaySizes = find
+          .byType(Overlay)
+          .evaluate()
+          .map((element) => element.renderObject)
+          .whereType<RenderBox>()
+          .map((renderObject) => renderObject.size)
+          .toList();
+      final bounds = Size(
+        overlaySizes.map((size) => size.width).reduce((a, b) => a > b ? a : b),
+        overlaySizes.map((size) => size.height).reduce((a, b) => a > b ? a : b),
+      );
+      for (final label in [
+        'Vendedores',
+        'Verificar facturas',
+        'Estadísticas',
+        'Logs y diagnóstico',
+      ]) {
+        final rect = tester.getRect(find.text(label));
+        expect(rect.left, greaterThanOrEqualTo(0), reason: label);
+        expect(rect.top, greaterThanOrEqualTo(0), reason: label);
+        expect(rect.right, lessThanOrEqualTo(bounds.width), reason: label);
+        expect(rect.bottom, lessThanOrEqualTo(bounds.height), reason: label);
+      }
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+    }
     addTearDown(() => tester.binding.setSurfaceSize(null));
   });
 }

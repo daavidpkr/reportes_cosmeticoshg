@@ -285,9 +285,9 @@ class ReportMobileSummary extends StatelessWidget {
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Histórico',
+                  Text('Histórico',
                       style: TextStyle(
-                          color: Color(0xFFBBAFBA),
+                          color: context.hg.mutedText,
                           fontSize: 11,
                           fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),

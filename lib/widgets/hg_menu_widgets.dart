@@ -221,14 +221,23 @@ class _HgActionMenuButtonState<T> extends State<HgActionMenuButton<T>> {
     if (_entry != null) return _close();
     final render = context.findRenderObject() as RenderBox?;
     if (render == null) return;
-    final top = render.localToGlobal(Offset.zero).dy;
+    final originGlobal = render.localToGlobal(Offset.zero);
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final overlayBox = overlay.context.findRenderObject() as RenderBox?;
+    if (overlayBox == null || !overlayBox.hasSize) return;
+    final origin = overlayBox.globalToLocal(originGlobal);
+    final top = origin.dy;
     final bottom = top + render.size.height;
     final screen = MediaQuery.sizeOf(context);
-    final origin = render.localToGlobal(Offset.zero);
     final safe = MediaQuery.paddingOf(context);
-    final viewportLeft = safe.left + 12;
-    final viewportRight = screen.width - safe.right - 12;
-    final right = origin.dx + render.size.width;
+    final overlaySize = overlayBox.size;
+    final safeTopLeft = Offset(safe.left + 12, safe.top + 12);
+    final safeBottomRight = Offset(
+        overlaySize.width - safe.right - 12, screen.height - safe.bottom - 12);
+    final viewportLeft = safeTopLeft.dx;
+    final viewportRight = safeBottomRight.dx;
+    final viewportTop = safeTopLeft.dy;
+    final viewportBottom = safeBottomRight.dy;
     final availableViewportWidth =
         (viewportRight - viewportLeft).clamp(0.0, double.infinity).toDouble();
     if (availableViewportWidth <= 0) return;
@@ -237,19 +246,29 @@ class _HgActionMenuButtonState<T> extends State<HgActionMenuButton<T>> {
         (widget.constraints?.maxWidth ?? widget.constraints?.minWidth ?? 260.0)
             .clamp(minimumWidth, availableViewportWidth)
             .toDouble();
-    final rightAligned = right + width > viewportRight;
-    final horizontalCorrection = rightAligned
-        ? (viewportRight - right).clamp(-width + 12, 0.0).toDouble()
-        : (viewportLeft - origin.dx).clamp(0.0, width - 12).toDouble();
-    _up = screen.height - bottom < 300 && top > 300;
+    final preferredLeft = origin.dx;
+    final menuLeft =
+        preferredLeft.clamp(viewportLeft, viewportRight - width).toDouble();
+    final preferredTop = bottom + 6;
+    final spaceBelow =
+        (viewportBottom - preferredTop).clamp(1.0, double.infinity).toDouble();
+    final spaceAbove =
+        (top - 6 - viewportTop).clamp(1.0, double.infinity).toDouble();
+    _up = spaceBelow < HgMenuMetrics.maxListHeight;
+    final maxHeight = (_up ? spaceAbove : spaceBelow)
+        .clamp(1.0, HgMenuMetrics.maxListHeight)
+        .toDouble();
+    final preferredMenuTop = _up ? top - 6 - maxHeight : preferredTop;
+    final menuTop =
+        preferredMenuTop.clamp(viewportTop, viewportBottom - 1).toDouble();
     _entry = OverlayEntry(
         builder: (context) => _MenuOverlay<T>(
               link: _link,
               focusNode: _focusNode,
               up: _up,
               width: width,
-              rightAligned: rightAligned,
-              horizontalCorrection: horizontalCorrection,
+              menuOffset: Offset(menuLeft, menuTop),
+              maxHeight: maxHeight,
               entries: widget.itemBuilder(context),
               onSelected: (value) {
                 _close();
@@ -299,8 +318,8 @@ class _MenuOverlay<T> extends StatelessWidget {
       required this.onClose,
       required this.up,
       required this.width,
-      required this.rightAligned,
-      required this.horizontalCorrection});
+      required this.menuOffset,
+      required this.maxHeight});
   final LayerLink link;
   final FocusNode focusNode;
   final List<PopupMenuEntry<T>> entries;
@@ -308,8 +327,8 @@ class _MenuOverlay<T> extends StatelessWidget {
   final VoidCallback onClose;
   final bool up;
   final double width;
-  final bool rightAligned;
-  final double horizontalCorrection;
+  final Offset menuOffset;
+  final double maxHeight;
 
   Widget _entry(BuildContext context, PopupMenuEntry<T> entry) {
     if (entry is PopupMenuDivider) {
@@ -372,22 +391,16 @@ class _MenuOverlay<T> extends StatelessWidget {
                 onTap: onClose,
               ),
             ),
-            CompositedTransformFollower(
-              link: link,
-              showWhenUnlinked: false,
-              targetAnchor: rightAligned
-                  ? (up ? Alignment.topRight : Alignment.bottomRight)
-                  : (up ? Alignment.topLeft : Alignment.bottomLeft),
-              followerAnchor: rightAligned
-                  ? (up ? Alignment.bottomRight : Alignment.topRight)
-                  : (up ? Alignment.bottomLeft : Alignment.topLeft),
-              offset: Offset(horizontalCorrection, up ? -6 : 6),
+            Positioned(
+              left: menuOffset.dx,
+              top: menuOffset.dy,
               child: Material(
                 color: Colors.transparent,
                 child: Container(
                   width: width,
-                  constraints: const BoxConstraints(
-                    maxHeight: HgMenuMetrics.maxListHeight,
+                  constraints: BoxConstraints(
+                    maxHeight:
+                        maxHeight.clamp(1.0, HgMenuMetrics.maxListHeight),
                   ),
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
@@ -501,14 +514,23 @@ class _HgSelectFieldState<T> extends State<HgSelectField<T>> {
     if (_entry != null) return _close();
     final render = context.findRenderObject() as RenderBox?;
     if (render == null) return;
-    final top = render.localToGlobal(Offset.zero).dy;
+    final originGlobal = render.localToGlobal(Offset.zero);
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final overlayBox = overlay.context.findRenderObject() as RenderBox?;
+    if (overlayBox == null || !overlayBox.hasSize) return;
+    final origin = overlayBox.globalToLocal(originGlobal);
+    final top = origin.dy;
     final bottom = top + render.size.height;
     final screen = MediaQuery.sizeOf(context);
-    final origin = render.localToGlobal(Offset.zero);
     final safe = MediaQuery.paddingOf(context);
-    final viewportLeft = safe.left + 12;
-    final viewportRight = screen.width - safe.right - 12;
-    final right = origin.dx + render.size.width;
+    final overlaySize = overlayBox.size;
+    final safeTopLeft = Offset(safe.left + 12, safe.top + 12);
+    final safeBottomRight = Offset(
+        overlaySize.width - safe.right - 12, screen.height - safe.bottom - 12);
+    final viewportLeft = safeTopLeft.dx;
+    final viewportRight = safeBottomRight.dx;
+    final viewportTop = safeTopLeft.dy;
+    final viewportBottom = safeBottomRight.dy;
     final availableViewportWidth =
         (viewportRight - viewportLeft).clamp(0.0, double.infinity).toDouble();
     if (availableViewportWidth <= 0) return;
@@ -516,19 +538,28 @@ class _HgSelectFieldState<T> extends State<HgSelectField<T>> {
     final width = render.size.width
         .clamp(minimumWidth, availableViewportWidth)
         .toDouble();
-    final rightAligned = right + width > viewportRight;
-    final horizontalCorrection = rightAligned
-        ? (viewportRight - right).clamp(-width + 12, 0.0).toDouble()
-        : (viewportLeft - origin.dx).clamp(0.0, width - 12).toDouble();
-    _up = screen.height - bottom < 260 && top > 260;
+    final menuLeft =
+        origin.dx.clamp(viewportLeft, viewportRight - width).toDouble();
+    final preferredTop = bottom + 6;
+    final spaceBelow =
+        (viewportBottom - preferredTop).clamp(1.0, double.infinity).toDouble();
+    final spaceAbove =
+        (top - 6 - viewportTop).clamp(1.0, double.infinity).toDouble();
+    _up = spaceBelow < HgMenuMetrics.maxListHeight;
+    final maxHeight = (_up ? spaceAbove : spaceBelow)
+        .clamp(1.0, HgMenuMetrics.maxListHeight)
+        .toDouble();
+    final preferredMenuTop = _up ? top - 6 - maxHeight : preferredTop;
+    final menuTop =
+        preferredMenuTop.clamp(viewportTop, viewportBottom - 1).toDouble();
     _entry = OverlayEntry(
         builder: (context) => _SelectOverlay<T>(
             link: _link,
             focusNode: _focusNode,
             up: _up,
             width: width,
-            rightAligned: rightAligned,
-            horizontalCorrection: horizontalCorrection,
+            menuOffset: Offset(menuLeft, menuTop),
+            maxHeight: maxHeight,
             items: widget.items,
             selected: _selected,
             onSelected: (value) {
@@ -608,8 +639,8 @@ class _SelectOverlay<T> extends StatelessWidget {
       required this.focusNode,
       required this.up,
       required this.width,
-      required this.rightAligned,
-      required this.horizontalCorrection,
+      required this.menuOffset,
+      required this.maxHeight,
       required this.items,
       required this.selected,
       required this.onSelected,
@@ -618,8 +649,8 @@ class _SelectOverlay<T> extends StatelessWidget {
   final FocusNode focusNode;
   final bool up;
   final double width;
-  final bool rightAligned;
-  final double horizontalCorrection;
+  final Offset menuOffset;
+  final double maxHeight;
   final List<DropdownMenuItem<T>> items;
   final T? selected;
   final ValueChanged<T> onSelected;
@@ -636,22 +667,16 @@ class _SelectOverlay<T> extends StatelessWidget {
                 onTap: onClose,
               ),
             ),
-            CompositedTransformFollower(
-              link: link,
-              showWhenUnlinked: false,
-              targetAnchor: rightAligned
-                  ? (up ? Alignment.topRight : Alignment.bottomRight)
-                  : (up ? Alignment.topLeft : Alignment.bottomLeft),
-              followerAnchor: rightAligned
-                  ? (up ? Alignment.bottomRight : Alignment.topRight)
-                  : (up ? Alignment.bottomLeft : Alignment.topLeft),
-              offset: Offset(horizontalCorrection, up ? -6 : 6),
+            Positioned(
+              left: menuOffset.dx,
+              top: menuOffset.dy,
               child: Material(
                 color: Colors.transparent,
                 child: Container(
                   width: width,
-                  constraints: const BoxConstraints(
-                    maxHeight: HgMenuMetrics.maxListHeight,
+                  constraints: BoxConstraints(
+                    maxHeight:
+                        maxHeight.clamp(1.0, HgMenuMetrics.maxListHeight),
                   ),
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(

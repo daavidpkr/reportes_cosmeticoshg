@@ -325,12 +325,12 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = context.hg;
     final statusColor = switch (semanticStatus) {
-      InvoiceStatus.paid => const Color(0xFF00E676),
-      InvoiceStatus.partial =>
-        isDark ? const Color(0xFFFFFF00) : const Color(0xFFFFC400),
-      InvoiceStatus.overdue => const Color(0xFF00B7FF),
-      InvoiceStatus.cancelled => const Color(0xFFFF1744),
-      InvoiceStatus.pending => const Color(0xFF81747F),
+      InvoiceStatus.paid => colors.positive,
+      InvoiceStatus.partial => colors.warning,
+      InvoiceStatus.overdue =>
+        isDark ? const Color(0xFF8ED8FF) : const Color(0xFF126B95),
+      InvoiceStatus.cancelled => colors.danger,
+      InvoiceStatus.pending => colors.disabledText,
     };
     final cardColor = switch (semanticStatus) {
       InvoiceStatus.paid =>
@@ -339,10 +339,10 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
         (isDark ? HgThemeColors.dark.warning : colors.warning)
             .withValues(alpha: isDark ? .28 : .24),
       InvoiceStatus.overdue =>
-        isDark ? const Color(0xFF173142) : const Color(0xFFE4F2FA),
+        isDark ? const Color(0xFF173142) : const Color(0xFFE5F4FF),
       InvoiceStatus.cancelled =>
         isDark ? const Color(0xFF4B2632) : const Color(0xFFFBE7EC),
-      InvoiceStatus.pending => isDark ? const Color(0xFF251C26) : colors.panel,
+      InvoiceStatus.pending => colors.tableHeader,
     };
     return Card(
       key: ValueKey(
@@ -395,11 +395,10 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
             Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                    color: statusColor,
-                    borderRadius: BorderRadius.circular(99)),
+                    color: cardColor, borderRadius: BorderRadius.circular(99)),
                 child: Text(status,
                     style: TextStyle(
-                        color: isDark ? const Color(0xFF171217) : colors.panel,
+                        color: statusColor,
                         fontSize: 11,
                         fontWeight: FontWeight.w700))),
           ]),
@@ -628,8 +627,8 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
                         decoration: InputDecoration(
                           hintText: 'Factura, cliente o nombre comercial',
                           prefixIcon: const Icon(Icons.search, size: 21),
-                          hintStyle: const TextStyle(
-                              color: Color(0xFFBBAFBA), fontSize: 14),
+                          hintStyle: TextStyle(
+                              color: context.hg.mutedText, fontSize: 14),
                           contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 12),
                           filled: true,

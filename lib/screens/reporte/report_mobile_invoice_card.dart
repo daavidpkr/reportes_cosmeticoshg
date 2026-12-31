@@ -4,9 +4,6 @@ import 'report_invoice_table.dart';
 import '../../theme/hg_theme.dart';
 import '../../widgets/hg_menu_widgets.dart';
 
-const _mobileText = Color(0xFFF5EFF4);
-const _mobileMuted = Color(0xFFCDC2CC);
-
 @immutable
 class ReportMobileInvoiceCardData {
   const ReportMobileInvoiceCardData({
@@ -91,6 +88,17 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                         ? const Color(0xFF173142)
                         : const Color(0xFFE5F4FF))
                     : colors.panel;
+    final statusForeground = data.cancelled
+        ? colors.danger
+        : data.paid
+            ? colors.positive
+            : data.partialPayment
+                ? colors.warning
+                : overdue
+                    ? (Theme.of(context).brightness == Brightness.dark
+                        ? const Color(0xFF8ED8FF)
+                        : const Color(0xFF126B95))
+                    : colors.mutedText;
     final selectedSeller = data.cancelled ? '' : data.seller;
     return Container(
       decoration: BoxDecoration(
@@ -132,8 +140,8 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                       data.customerName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: _mobileText,
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
                           fontSize: 13.5,
                           height: 1.3,
                           fontWeight: FontWeight.w700),
@@ -152,30 +160,27 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(99)),
                           child: Text(status,
                               style: TextStyle(
-                                  color: Theme.of(context).brightness ==
-                                          Brightness.dark
-                                      ? const Color(0xFF171217)
-                                      : Theme.of(context).colorScheme.onSurface,
+                                  color: statusForeground,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700)),
                         ),
                         if (data.cancelled)
-                          const Text('Vendedor: ANULADA',
+                          Text('Vendedor: ANULADA',
                               style: TextStyle(
-                                  color: _mobileMuted, fontSize: 11.5))
+                                  color: colors.mutedText, fontSize: 11.5))
                         else if (data.onSellerChanged != null)
                           _sellerDropdown(context, selectedSeller)
                         else if (data.sellerDisplay?.isNotEmpty == true)
                           Text(data.sellerDisplay!,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  color: _mobileMuted, fontSize: 11.5)),
+                              style: TextStyle(
+                                  color: colors.mutedText, fontSize: 11.5)),
                         Text(
                           'Ref. ${visibleTableReference(data.reference)} · Esmaltes: ${data.nailPolish}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: _mobileMuted, fontSize: 11.5),
+                          style: TextStyle(
+                              color: colors.mutedText, fontSize: 11.5),
                         ),
                       ],
                     ),
@@ -187,16 +192,15 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(data.cancelled ? 'ANULADA' : _money(data.balance),
-                      style: const TextStyle(
-                          color: _mobileText,
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
                           fontSize: 20,
                           height: 1.1,
                           fontWeight: FontWeight.w700)),
-                  const Text('saldo',
-                      style: TextStyle(color: _mobileMuted, fontSize: 11)),
+                  Text('saldo',
+                      style: TextStyle(color: colors.mutedText, fontSize: 11)),
                   Text('de ${data.cancelled ? '—' : _money(data.sale)}',
-                      style:
-                          const TextStyle(color: _mobileMuted, fontSize: 11)),
+                      style: TextStyle(color: colors.mutedText, fontSize: 11)),
                 ],
               ),
             ],
@@ -217,14 +221,14 @@ class ReportMobileInvoiceCard extends StatelessWidget {
         isDense: true,
         isExpanded: true,
         underline: const SizedBox.shrink(),
-        icon: const Icon(Icons.keyboard_arrow_down,
-            size: 14, color: _mobileMuted),
+        icon: Icon(Icons.keyboard_arrow_down,
+            size: 14, color: context.hg.mutedText),
         dropdownColor: context.hg.panel,
         style: TextStyle(
             color: Theme.of(context).colorScheme.onSurface, fontSize: 11.5),
         hint: Text(data.sellerDisplay ?? 'Vendedor',
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: _mobileMuted, fontSize: 11.5)),
+            style: TextStyle(color: context.hg.mutedText, fontSize: 11.5)),
         selectedItemBuilder: (_) => [
           const Align(
               alignment: Alignment.centerLeft,

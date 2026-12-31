@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../models/payment_calendar_entry.dart';
+import '../../../theme/hg_theme.dart';
 
 class CalendarDayCell extends StatelessWidget {
   const CalendarDayCell({
@@ -30,6 +31,8 @@ class CalendarDayCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final weekend = day.weekday >= DateTime.saturday;
     final overdue = day.isBefore(DateTime.now());
+    final colors = context.hg;
+    final scheme = Theme.of(context).colorScheme;
     // Quick scheduling and the invoice indicator are independent. Keeping
     // onAdd in this condition used to hide every weekday count on desktop.
     final hasInvoices = entries.isNotEmpty;
@@ -46,14 +49,13 @@ class CalendarDayCell extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: selected
-                ? const Color(0xff482232)
+                ? colors.burgundy
                 : weekend
-                    ? const Color(0xff1d161e)
-                    : const Color(0xff251c26),
+                    ? colors.tableHeader
+                    : colors.panel,
             borderRadius: BorderRadius.circular(13),
             border: Border.all(
-              color:
-                  selected ? const Color(0xffc9a8d4) : const Color(0xff3a2e3b),
+              color: selected ? colors.lilac : scheme.outlineVariant,
               width: selected ? 1.5 : 1,
             ),
           ),
@@ -68,17 +70,21 @@ class CalendarDayCell extends StatelessWidget {
                       vertical: compact ? 1 : 3, horizontal: compact ? 3 : 5),
                   alignment: Alignment.center,
                   decoration: today
-                      ? const BoxDecoration(
-                          color: Color(0xfff5eff4), shape: BoxShape.circle)
+                      ? BoxDecoration(
+                          color: selected
+                              ? scheme.onPrimary
+                              : scheme.secondaryContainer,
+                          shape: BoxShape.circle)
                       : null,
                   child: Text('${day.day}',
                       style: TextStyle(
                         color: today
-                            ? const Color(0xff171217)
+                            ? scheme.onSecondaryContainer
                             : currentMonth
-                                ? const Color(0xfff5eff4)
-                                : const Color(0xfff5eff4)
-                                    .withValues(alpha: .35),
+                                ? (selected
+                                    ? scheme.onPrimary
+                                    : scheme.onSurface)
+                                : scheme.onSurface.withValues(alpha: .38),
                         fontSize: compact ? 12 : 13,
                         fontWeight: FontWeight.w700,
                       )),
@@ -96,15 +102,13 @@ class CalendarDayCell extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: overdue
-                          ? const Color(0xff00b7ff)
-                          : const Color(0xffa84d70),
+                          ? colors.danger.withValues(alpha: .16)
+                          : colors.warningContainer,
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text('${entries.length}',
                         style: TextStyle(
-                            color: overdue
-                                ? const Color(0xff08202c)
-                                : Colors.white,
+                            color: overdue ? colors.danger : colors.warning,
                             fontSize: 11,
                             fontWeight: FontWeight.w700)),
                   ),
@@ -120,13 +124,13 @@ class CalendarDayCell extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: overdue
-                          ? const Color(0xff00b7ff)
-                          : const Color(0xffa84d70),
+                          ? colors.danger.withValues(alpha: .16)
+                          : colors.warningContainer,
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text('${entries.length}',
-                        style: const TextStyle(
-                            color: Colors.white,
+                        style: TextStyle(
+                            color: overdue ? colors.danger : colors.warning,
                             fontSize: 10,
                             fontWeight: FontWeight.w700)),
                   ),

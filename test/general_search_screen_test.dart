@@ -408,8 +408,8 @@ void main() {
       expect(
         shape.side.color,
         brightness == Brightness.dark
-            ? const Color(0xFFFFFF00)
-            : const Color(0xFFFFC400),
+            ? HgThemeColors.dark.warning
+            : HgThemeColors.light.warning,
       );
       expect(shape.side.width, 1.4);
       expect(tester.takeException(), isNull);
