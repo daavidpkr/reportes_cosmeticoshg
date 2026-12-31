@@ -80,7 +80,8 @@ class FakeCalendarRepository
       String? checkNumber,
       String? bankId,
       DateTime? checkDate,
-      bool payInFull = false}) async {
+      bool payInFull = false,
+      DateTime? paymentDate}) async {
     if (fail || amount <= 0 || amount > entry.balance + .005) {
       throw Exception('remote');
     }

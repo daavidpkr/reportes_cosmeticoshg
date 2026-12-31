@@ -136,14 +136,8 @@ class PaymentCalendarController extends ChangeNotifier {
           checkNumber: checkNumber,
           bankId: bankId,
           checkDate: checkDate,
-          payInFull: payInFull);
-      if (paymentRepository is CalendarPaymentDateDataSource) {
-        await (paymentRepository as CalendarPaymentDateDataSource)
-            .persistLatestPaymentDate(
-          entry,
-          paymentDate ?? fechaActualEcuador(),
-        );
-      }
+          payInFull: payInFull,
+          paymentDate: paymentDate ?? fechaActualEcuador());
       _cache.clear();
       try {
         await load(refresh: true);

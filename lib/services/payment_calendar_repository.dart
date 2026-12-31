@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/payment_calendar_entry.dart';
 import '../models/billing_customer.dart';
+import '../models/fila_venta.dart';
 import 'request_id.dart';
 
 abstract interface class PaymentCalendarDataSource {
@@ -24,6 +25,7 @@ abstract interface class CalendarPaymentDataSource {
     String? bankId,
     DateTime? checkDate,
     bool payInFull,
+    DateTime? paymentDate,
   });
 }
 
@@ -157,11 +159,12 @@ class PaymentCalendarRepository
     String? bankId,
     DateTime? checkDate,
     bool payInFull = false,
+    DateTime? paymentDate,
   }) async {
     await _ensureInvoiceMutable(entry.facturaId);
     final requestId = newRequestId();
     try {
-      final rows = await _client.rpc('record_calendar_payment', params: {
+      final rows = await _client.rpc('record_calendar_payment_atomic', params: {
         'p_request_id': requestId,
         'p_reminder_id': entry.reminderId,
         'p_amount': amount,
@@ -172,6 +175,10 @@ class PaymentCalendarRepository
             paymentMethod == 'cheque' ? checkNumber?.trim() : null,
         'p_bank_id': paymentMethod == 'cheque' ? bankId?.trim() : null,
         'p_pay_in_full': payInFull,
+        'p_payment_date': _date(paymentDate ?? fechaActualEcuador()),
+        'p_check_date': paymentMethod == 'cheque' && checkDate != null
+            ? _date(checkDate)
+            : null,
       });
       final row = (rows as List).single as Map<String, dynamic>;
       final remaining = (row['remaining_balance'] as num).toDouble();
@@ -183,13 +190,6 @@ class PaymentCalendarRepository
           expectedCheckNumber:
               paymentMethod == 'cheque' ? checkNumber?.trim() : null,
           expectedBankId: paymentMethod == 'cheque' ? bankId?.trim() : null);
-      if (paymentMethod == 'cheque' && checkDate != null) {
-        await _persistLatestCheckDate(
-          entry,
-          checkDate,
-          expectedAmount: payInFull ? entry.balance : amount,
-        );
-      }
       return remaining;
     } catch (error, stackTrace) {
       // RPC may have committed before PostgREST reported a null/transport
@@ -212,44 +212,6 @@ class PaymentCalendarRepository
       }
       Error.throwWithStackTrace(error, stackTrace);
     }
-  }
-
-  Future<void> _persistLatestCheckDate(
-    PaymentCalendarEntry entry,
-    DateTime checkDate, {
-    required double expectedAmount,
-  }) async {
-    final target = await _client
-        .from('reportes_ventas')
-        .select(
-            'nro_fila,mes_reporte,abonos,metodos_pago_abonos,fechas_cheque_abonos')
-        .eq('ref_fact', entry.facturaId)
-        .order('mes_reporte', ascending: true)
-        .order('nro_fila', ascending: true)
-        .limit(1)
-        .maybeSingle();
-    final amounts = target?['abonos'] as List? ?? const [];
-    if (target == null || amounts.isEmpty) {
-      throw StateError('canonical payment row was not found');
-    }
-    final index = amounts.length - 1;
-    final methods = target['metodos_pago_abonos'] as List? ?? const [];
-    final dates =
-        List<Object?>.from(target['fechas_cheque_abonos'] as List? ?? const []);
-    while (dates.length < amounts.length) {
-      dates.add(null);
-    }
-    dates[index] = _date(checkDate);
-    await _client.rpc('enterprise_set_report_payment_check_date', params: {
-      'p_request_id': newRequestId(),
-      'p_ref_fact': entry.facturaId,
-      'p_row_number': target['nro_fila'],
-      'p_report_name': target['mes_reporte'].toString(),
-      'p_payment_index': index,
-      'p_expected_amount': expectedAmount,
-      'p_expected_method': methods.length > index ? methods[index] : 'cheque',
-      'p_check_date': _date(checkDate),
-    });
   }
 
   @override

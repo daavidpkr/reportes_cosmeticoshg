@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'offline_store_stub.dart'
@@ -30,12 +31,14 @@ class OfflineOperation {
     this.state = OfflineOperationState.pending,
     this.attempts = 0,
     this.lastError,
+    this.fingerprint,
   });
 
   final String id, userId, organizationId, entity, requestId;
   final Map<String, dynamic> payload;
   final DateTime createdAt;
   final String? revision, lastError;
+  final String? fingerprint;
   final OfflineOperationState state;
   final int attempts;
 
@@ -51,6 +54,7 @@ class OfflineOperation {
         'state': state.name,
         'attempts': attempts,
         'last_error': lastError,
+        'fingerprint': fingerprint,
       };
 
   factory OfflineOperation.fromJson(Map<String, dynamic> json) =>
@@ -64,16 +68,24 @@ class OfflineOperation {
         createdAt:
             DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now(),
         revision: json['revision']?.toString(),
-        state: OfflineOperationState.values.firstWhere(
-          (value) => value.name == json['state'],
-          orElse: () => OfflineOperationState.pending,
-        ),
+        // Operations written before fingerprints existed are retained but
+        // must be reviewed instead of being replayed with uncertain content.
+        state: json['fingerprint'] == null
+            ? OfflineOperationState.requiresReview
+            : OfflineOperationState.values.firstWhere(
+                (value) => value.name == json['state'],
+                orElse: () => OfflineOperationState.pending,
+              ),
         attempts: (json['attempts'] as num?)?.toInt() ?? 0,
         lastError: json['last_error']?.toString(),
+        fingerprint: json['fingerprint']?.toString(),
       );
 
   OfflineOperation copyWith(
-          {OfflineOperationState? state, int? attempts, String? lastError}) =>
+          {OfflineOperationState? state,
+          int? attempts,
+          String? lastError,
+          String? fingerprint}) =>
       OfflineOperation(
         id: id,
         userId: userId,
@@ -86,7 +98,38 @@ class OfflineOperation {
         state: state ?? this.state,
         attempts: attempts ?? this.attempts,
         lastError: lastError ?? this.lastError,
+        fingerprint: fingerprint ?? this.fingerprint,
       );
+}
+
+String offlineOperationFingerprint({
+  required String userId,
+  required String organizationId,
+  required String entity,
+  required String requestId,
+  required Map<String, dynamic> payload,
+}) {
+  final canonical = jsonEncode(_canonicalize({
+    'user_id': userId,
+    'organization_id': organizationId,
+    'entity': entity,
+    'request_id': requestId,
+    'payload': payload,
+  }));
+  return sha256.convert(utf8.encode(canonical)).toString();
+}
+
+Object? _canonicalize(Object? value) {
+  if (value is Map) {
+    final keys = value.keys.map((key) => key.toString()).toList()..sort();
+    return <String, Object?>{
+      for (final key in keys) key: _canonicalize(value[key]),
+    };
+  }
+  if (value is Iterable) {
+    return value.map(_canonicalize).toList(growable: false);
+  }
+  return value;
 }
 
 class OfflineOutbox {
@@ -118,10 +161,26 @@ class OfflineOutbox {
 
   Future<void> enqueue(OfflineOperation operation) => _lock.run(() async {
         await _ensureLoaded();
+        final fingerprint = operation.fingerprint ??
+            offlineOperationFingerprint(
+                userId: operation.userId,
+                organizationId: operation.organizationId,
+                entity: operation.entity,
+                requestId: operation.requestId,
+                payload: operation.payload);
         if (_operations.any((item) => item.requestId == operation.requestId)) {
+          final existing = _operations
+              .firstWhere((item) => item.requestId == operation.requestId);
+          if (existing.fingerprint == null) {
+            throw StateError('offline request id requires manual review');
+          }
+          if (existing.fingerprint != fingerprint) {
+            throw StateError(
+                'offline request id reused with different content');
+          }
           return;
         }
-        _operations.add(operation);
+        _operations.add(operation.copyWith(fingerprint: fingerprint));
         await _persist();
       });
 
@@ -155,17 +214,28 @@ class OfflineSyncEngine {
   OfflineSyncEngine({required this.replay});
   final Future<void> Function(OfflineOperation operation) replay;
   bool _running = false;
+  static bool _globalRunning = false;
 
   Future<void> sync() async {
-    if (_running) return;
+    if (_running || _globalRunning) return;
     final session = Supabase.instance.client.auth.currentSession;
     if (session == null) return;
+    final organizationId =
+        session.user.userMetadata?['organization_id']?.toString() ??
+            session.user.appMetadata['organization_id']?.toString() ??
+            '';
+    if (organizationId.isEmpty) return;
     _running = true;
+    _globalRunning = true;
     try {
       final operations = await OfflineOutbox.instance.all();
       for (final operation in operations.where((item) =>
           item.userId == session.user.id &&
-          item.state == OfflineOperationState.pending)) {
+          item.organizationId == organizationId &&
+          (item.state == OfflineOperationState.pending ||
+              item.state == OfflineOperationState.syncing ||
+              item.state == OfflineOperationState.recoverableError) &&
+          item.fingerprint != null)) {
         final syncing = operation.copyWith(
           state: OfflineOperationState.syncing,
           attempts: operation.attempts + 1,
@@ -184,6 +254,7 @@ class OfflineSyncEngine {
       }
     } finally {
       _running = false;
+      _globalRunning = false;
     }
   }
 }

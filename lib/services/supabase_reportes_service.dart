@@ -1428,7 +1428,7 @@ class SupabaseReportesService {
     final paymentIndex = indiceCanonico;
     final expectedCanonical = nuevo;
     try {
-      await _client.rpc('enterprise_upsert_report_payment',
+      await _client.rpc('enterprise_record_report_payment',
           params: construirParametrosGuardarAbono(
             fila: fila,
             mesReporte: mesReporte,
@@ -1437,19 +1437,9 @@ class SupabaseReportesService {
             nuevo: nuevo,
             esNuevo: esNuevo,
             requestId: requestId,
-          ));
-      await _client.rpc('enterprise_set_report_payment_check_date', params: {
-        'p_request_id': newRequestId(),
-        'p_ref_fact': fila.referencia.trim(),
-        'p_row_number': fila.numero,
-        'p_report_name': mesReporte,
-        'p_payment_index': indiceCanonico,
-        'p_expected_amount': nuevo.valor,
-        'p_expected_method': nuevo.metodoPago,
-        'p_check_date': nuevo.metodoPago == 'cheque'
-            ? nuevo.fechaCheque?.toIso8601String().substring(0, 10)
-            : null,
-      });
+          )..['p_check_date'] = nuevo.metodoPago == 'cheque'
+              ? nuevo.fechaCheque?.toIso8601String().substring(0, 10)
+              : null);
     } catch (error, stackTrace) {
       // The function returns void. A transport/protocol failure can therefore
       // arrive after PostgreSQL committed the mutation. Always read the

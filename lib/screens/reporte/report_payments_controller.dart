@@ -203,6 +203,9 @@ class ReportPaymentsController {
     }
     final rowSnapshot = FilaVenta.fromJson(row.toJson());
     final proposedPayment = Abono.fromJson(payment.toJson());
+    // Allocate the id before the first network attempt. It is the identity of
+    // this mutation, including a timeout, a lost response and offline replay.
+    final operationRequestId = requestId ?? newRequestId();
     final proposal = FilaVenta.fromJson(row.toJson());
     if (isNew) {
       proposal.abonos.add(proposedPayment);
@@ -213,7 +216,7 @@ class ReportPaymentsController {
       final confirmed = service is SupabaseReportPaymentsService
           ? await (service as SupabaseReportPaymentsService).savePaymentAtomic(
               row, reportName, index, proposedPayment, isNew,
-              requestId: requestId)
+              requestId: operationRequestId)
           : await service.savePayment(proposal, reportName);
       _replacePayments(row, confirmed);
       PaymentMutationBus.instance.notifyConfirmed(reference: row.referencia);
@@ -230,7 +233,6 @@ class ReportPaymentsController {
       final status = _statusFromError(error);
       if (status == ReportPaymentStatus.network) {
         final session = Supabase.instance.client.auth.currentSession;
-        final operationRequestId = requestId ?? newRequestId();
         if (session != null) {
           await OfflineOutbox.instance.enqueue(OfflineOperation(
             id: operationRequestId,
