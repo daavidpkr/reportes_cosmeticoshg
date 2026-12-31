@@ -177,8 +177,7 @@ void main() {
     expect(find.text('Nueva avenida'), findsOneWidget);
   });
 
-  testWidgets('tarjetas usan estados fluorescentes de la tabla',
-      (tester) async {
+  testWidgets('tarjetas usan estados semánticos accesibles', (tester) async {
     final repository = _HistoryRepository();
     await tester.pumpWidget(_profile(
       repository: repository,
@@ -203,19 +202,19 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(border('PARTIAL').side.color, const Color(0xFFFFC400));
+    expect(border('PARTIAL').side.color, const Color(0xFF865900));
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('customer-invoice-PAID')),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(border('PAID').side.color, const Color(0xFF00E676));
+    expect(border('PAID').side.color, const Color(0xFF28613E));
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('customer-invoice-CANCELLED')),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(border('CANCELLED').side.color, const Color(0xFFFF1744));
+    expect(border('CANCELLED').side.color, const Color(0xFF9A2945));
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(_profile(
@@ -229,7 +228,7 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(border('PARTIAL').side.color, const Color(0xFFFFFF00));
+    expect(border('PARTIAL').side.color, const Color(0xFFD4AC5B));
   });
 
   testWidgets('tarjeta abre el detalle único y conserva el perfil al cerrar',

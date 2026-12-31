@@ -372,27 +372,18 @@ class ReportEditableInvoiceRow {
       );
 
   Color _rowBackground(BuildContext context) => switch (data.status) {
-        ReportInvoiceRowStatus.paid => context.hg.positiveContainer,
-        ReportInvoiceRowStatus.partialPayment => context.hg.warningContainer,
-        ReportInvoiceRowStatus.overdue =>
-          Theme.of(context).brightness == Brightness.dark
-              ? const Color(0xFF173142)
-              : const Color(0xFFE5F4FF),
-        ReportInvoiceRowStatus.cancelled =>
-          Theme.of(context).brightness == Brightness.dark
-              ? const Color(0xFF4B2632)
-              : const Color(0xFFFCE7EC),
+        ReportInvoiceRowStatus.paid => context.hg.paidBackground,
+        ReportInvoiceRowStatus.partialPayment => context.hg.partialBackground,
+        ReportInvoiceRowStatus.overdue => context.hg.overdueBackground,
+        ReportInvoiceRowStatus.cancelled => context.hg.cancelledBackground,
         ReportInvoiceRowStatus.normal => context.hg.panel,
       };
 
   Color _rowBorder(BuildContext context) => switch (data.status) {
-        ReportInvoiceRowStatus.paid => context.hg.positive,
-        ReportInvoiceRowStatus.partialPayment => context.hg.warning,
-        ReportInvoiceRowStatus.overdue =>
-          Theme.of(context).brightness == Brightness.dark
-              ? const Color(0xFF00B7FF)
-              : const Color(0xFF168BC4),
-        ReportInvoiceRowStatus.cancelled => context.hg.danger,
+        ReportInvoiceRowStatus.paid => context.hg.paidBorder,
+        ReportInvoiceRowStatus.partialPayment => context.hg.partialBorder,
+        ReportInvoiceRowStatus.overdue => context.hg.overdueBorder,
+        ReportInvoiceRowStatus.cancelled => context.hg.cancelledBorder,
         ReportInvoiceRowStatus.normal =>
           Theme.of(context).colorScheme.outlineVariant,
       };

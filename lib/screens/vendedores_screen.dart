@@ -24,8 +24,9 @@ class _SellerReferenceCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 13),
       decoration: BoxDecoration(
-          color: const Color(0xFF251C26),
-          border: Border.all(color: const Color(0xFF493A49)),
+          color: context.hg.panel,
+          border:
+              Border.all(color: Theme.of(context).colorScheme.outlineVariant),
           borderRadius: BorderRadius.circular(16)),
       child: Row(children: [
         Container(
@@ -332,15 +333,16 @@ class _VendedoresContentState extends State<VendedoresContent> {
               child: Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                    color: const Color(0xFF251C26),
-                    border: Border.all(color: const Color(0xFF493A49)),
+                    color: context.hg.panel,
+                    border: Border.all(
+                        color: Theme.of(context).colorScheme.outlineVariant),
                     borderRadius: BorderRadius.circular(18)),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('Nuevo vendedor',
+                      Text('Nuevo vendedor',
                           style: TextStyle(
-                              color: Color(0xFFF5EFF4),
+                              color: Theme.of(context).colorScheme.onSurface,
                               fontSize: 17,
                               fontWeight: FontWeight.w700)),
                       const SizedBox(height: 12),

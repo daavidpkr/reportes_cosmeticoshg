@@ -27,14 +27,11 @@ Color? reportInvoiceRowBackground(
       (theme.brightness == Brightness.dark
           ? HgThemeColors.dark
           : HgThemeColors.light);
-  final alpha = theme.brightness == Brightness.dark ? .28 : .24;
   return switch (status) {
-    ReportInvoiceRowStatus.cancelled => colors.danger.withValues(alpha: alpha),
-    ReportInvoiceRowStatus.paid => colors.positive.withValues(alpha: alpha),
-    ReportInvoiceRowStatus.partialPayment =>
-      colors.warning.withValues(alpha: alpha),
-    ReportInvoiceRowStatus.overdue =>
-      const Color(0xFF168CFF).withValues(alpha: alpha),
+    ReportInvoiceRowStatus.cancelled => colors.cancelledBackground,
+    ReportInvoiceRowStatus.paid => colors.paidBackground,
+    ReportInvoiceRowStatus.partialPayment => colors.partialBackground,
+    ReportInvoiceRowStatus.overdue => colors.overdueBackground,
     ReportInvoiceRowStatus.normal => null,
   };
 }
@@ -42,20 +39,34 @@ Color? reportInvoiceRowBackground(
 Color reportInvoiceRowBorder(
   BuildContext context,
   ReportInvoiceRowStatus status,
-) =>
-    reportInvoiceRowBorderForBrightness(Theme.of(context).brightness, status);
+) {
+  final colors = context.hg;
+  return switch (status) {
+    ReportInvoiceRowStatus.cancelled => colors.cancelledBorder,
+    ReportInvoiceRowStatus.paid => colors.paidBorder,
+    ReportInvoiceRowStatus.partialPayment => colors.partialBorder,
+    ReportInvoiceRowStatus.overdue => colors.overdueBorder,
+    ReportInvoiceRowStatus.normal => Colors.transparent,
+  };
+}
 
 Color reportInvoiceRowBorderForBrightness(
   Brightness brightness,
   ReportInvoiceRowStatus status,
 ) =>
     switch (status) {
-      ReportInvoiceRowStatus.cancelled => const Color(0xFFFF1744),
-      ReportInvoiceRowStatus.paid => const Color(0xFF00E676),
+      ReportInvoiceRowStatus.cancelled => brightness == Brightness.dark
+          ? const Color(0xFFE17A91)
+          : const Color(0xFF9A2945),
+      ReportInvoiceRowStatus.paid => brightness == Brightness.dark
+          ? const Color(0xFF72B88A)
+          : const Color(0xFF28613E),
       ReportInvoiceRowStatus.partialPayment => brightness == Brightness.dark
           ? const Color(0xFFFFFF00)
           : const Color(0xFFFFC400),
-      ReportInvoiceRowStatus.overdue => const Color(0xFF00B7FF),
+      ReportInvoiceRowStatus.overdue => brightness == Brightness.dark
+          ? const Color(0xFF00B7FF)
+          : const Color(0xFF126B95),
       ReportInvoiceRowStatus.normal => Colors.transparent,
     };
 

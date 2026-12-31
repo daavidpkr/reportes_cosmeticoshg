@@ -620,14 +620,14 @@ extension _ReporteScreenView on _ReporteScreenState {
   Widget _filaAccionesMovil() => LayoutBuilder(
         builder: (context, constraints) {
           final title = Row(mainAxisSize: MainAxisSize.min, children: [
-            const Text('Clientes',
+            Text('Clientes',
                 style: TextStyle(
-                    color: Color(0xFFC9A8D4),
+                    color: context.hg.burgundy,
                     fontSize: 15,
                     fontWeight: FontWeight.w600)),
             const SizedBox(width: 6),
             Text('${_filasVisibles.length} registros',
-                style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
+                style: TextStyle(color: context.hg.mutedText, fontSize: 12)),
           ]);
           final actions = Row(mainAxisSize: MainAxisSize.min, children: [
             _accionCompactaMovil(
@@ -638,7 +638,7 @@ extension _ReporteScreenView on _ReporteScreenState {
               tooltip: 'Eliminar cliente',
               onPressed: _eliminarReporteCliente,
               icon: const Icon(Icons.delete_outline, size: 18),
-              color: const Color(0xFFC9A8D4),
+              color: context.hg.burgundy,
               visualDensity: VisualDensity.compact,
             ),
           ]);
@@ -664,7 +664,7 @@ extension _ReporteScreenView on _ReporteScreenState {
                         tooltip: 'Eliminar cliente',
                         onPressed: _eliminarReporteCliente,
                         icon: const Icon(Icons.delete_outline, size: 18),
-                        color: const Color(0xFFC9A8D4),
+                        color: context.hg.burgundy,
                         visualDensity: VisualDensity.compact,
                       ),
                     ],
@@ -680,8 +680,8 @@ extension _ReporteScreenView on _ReporteScreenState {
         icon: Icon(icon, size: 16),
         label: Text(label),
         style: TextButton.styleFrom(
-          foregroundColor: const Color(0xFFC9A8D4),
-          backgroundColor: const Color(0xFF3A293E),
+          foregroundColor: context.hg.burgundy,
+          backgroundColor: context.hg.infoBackground,
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
           minimumSize: Size.zero,
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -714,6 +714,9 @@ extension _ReporteScreenView on _ReporteScreenState {
                   _actualizarFiltros(() => _filtroEstado = option.$1),
               visualDensity: VisualDensity.compact,
               labelStyle: TextStyle(
+                color: _filtroEstado == option.$1
+                    ? Theme.of(context).colorScheme.onPrimary
+                    : context.hg.mutedText,
                 fontSize: 12,
                 fontWeight: _filtroEstado == option.$1
                     ? FontWeight.w700
@@ -722,7 +725,7 @@ extension _ReporteScreenView on _ReporteScreenState {
               side: BorderSide(
                   color: Theme.of(context).colorScheme.outlineVariant),
               selectedColor: context.hg.burgundy,
-              backgroundColor: Colors.transparent,
+              backgroundColor: context.hg.panel,
             ),
             const SizedBox(width: 7),
           ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/fila_venta.dart';
+import '../../theme/hg_theme.dart';
 import '../../widgets/hg_dialog_tokens.dart';
 
 class ReportAdditionalPaymentsDialog extends StatefulWidget {
@@ -63,8 +64,8 @@ class _ReportAdditionalPaymentsDialogState
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 11),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2F3F34),
-                          border: Border.all(color: const Color(0xFF72B88A)),
+                          color: context.hg.paidBackground,
+                          border: Border.all(color: context.hg.paidBorder),
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Row(
@@ -119,18 +120,20 @@ class _ReportAdditionalPaymentsDialogState
 
   Widget _header(BuildContext context, FilaVenta row) => Container(
         padding: const EdgeInsets.fromLTRB(20, 18, 14, 18),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient:
-              LinearGradient(colors: [Color(0xFF591530), Color(0xFF3D1A4A)]),
+              LinearGradient(colors: [context.hg.infoBorder, context.hg.plum]),
         ),
         child: Row(children: [
           Expanded(
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                const Text('Abonos adicionales',
-                    style:
-                        TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                Text('Abonos adicionales',
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.onPrimary,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
                 Text(
                     'Factura ${row.numeroFactura.isEmpty ? row.referencia : row.numeroFactura} · ${row.cliente}',
@@ -163,9 +166,9 @@ class _ReportAdditionalPaymentsDialogState
                 height: 40,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                    color: const Color(0xFF3D1A4A),
+                    color: context.hg.infoBackground,
                     shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFC9A24C))),
+                    border: Border.all(color: context.hg.gold)),
                 child: Text('$index',
                     style: const TextStyle(fontWeight: FontWeight.w800))),
             const SizedBox(width: 12),
@@ -193,8 +196,8 @@ class _ReportAdditionalPaymentsDialogState
             const SizedBox(width: 8),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text('\$${payment.valor.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                      color: Color(0xFFA8E0BB),
+                  style: TextStyle(
+                      color: context.hg.paidForeground,
                       fontSize: 17,
                       fontWeight: FontWeight.w800)),
               Text('Editar ›',

@@ -71,14 +71,17 @@ void main() {
     expect(find.byType(IconButton), findsNothing);
   });
 
-  test('cancelled conserva borde fluorescente en claro y oscuro', () {
-    for (final brightness in [Brightness.light, Brightness.dark]) {
-      expect(
-        reportInvoiceRowBorderForBrightness(
-            brightness, ReportInvoiceRowStatus.cancelled),
-        const Color(0xFFFF1744),
-      );
-    }
+  test('cancelled usa bordes semánticos accesibles por tema', () {
+    expect(
+      reportInvoiceRowBorderForBrightness(
+          Brightness.light, ReportInvoiceRowStatus.cancelled),
+      const Color(0xFF9A2945),
+    );
+    expect(
+      reportInvoiceRowBorderForBrightness(
+          Brightness.dark, ReportInvoiceRowStatus.cancelled),
+      const Color(0xFFE17A91),
+    );
   });
 
   testWidgets('móvil muestra ANULADA también para una factura normal',

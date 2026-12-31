@@ -18,6 +18,28 @@ class HgThemeColors extends ThemeExtension<HgThemeColors> {
     required this.warningContainer,
     required this.danger,
     required this.hover,
+    required this.paidForeground,
+    required this.paidBackground,
+    required this.paidBorder,
+    required this.pendingForeground,
+    required this.pendingBackground,
+    required this.pendingBorder,
+    required this.partialForeground,
+    required this.partialBackground,
+    required this.partialBorder,
+    required this.overdueForeground,
+    required this.overdueBackground,
+    required this.overdueBorder,
+    required this.cancelledForeground,
+    required this.cancelledBackground,
+    required this.cancelledBorder,
+    required this.infoForeground,
+    required this.infoBackground,
+    required this.infoBorder,
+    required this.financialSurface,
+    required this.financialSurfaceVariant,
+    required this.financialProgressTrack,
+    required this.financialProgressValue,
   });
 
   final Color panel;
@@ -35,6 +57,14 @@ class HgThemeColors extends ThemeExtension<HgThemeColors> {
   final Color warningContainer;
   final Color danger;
   final Color hover;
+  final Color paidForeground, paidBackground, paidBorder;
+  final Color pendingForeground, pendingBackground, pendingBorder;
+  final Color partialForeground, partialBackground, partialBorder;
+  final Color overdueForeground, overdueBackground, overdueBorder;
+  final Color cancelledForeground, cancelledBackground, cancelledBorder;
+  final Color infoForeground, infoBackground, infoBorder;
+  final Color financialSurface, financialSurfaceVariant;
+  final Color financialProgressTrack, financialProgressValue;
 
   static const light = HgThemeColors(
     panel: Colors.white,
@@ -52,6 +82,28 @@ class HgThemeColors extends ThemeExtension<HgThemeColors> {
     warningContainer: Color(0xFFFBF0DC),
     danger: Color(0xFF9A2945),
     hover: Color(0x147A1F3D),
+    paidForeground: Color(0xFF1B5E36),
+    paidBackground: Color(0xFFE5F2E9),
+    paidBorder: Color(0xFF28613E),
+    pendingForeground: Color(0xFF5D4300),
+    pendingBackground: Color(0xFFFFF3D6),
+    pendingBorder: Color(0xFF865900),
+    partialForeground: Color(0xFF5D4300),
+    partialBackground: Color(0xFFFBF0DC),
+    partialBorder: Color(0xFF865900),
+    overdueForeground: Color(0xFF075777),
+    overdueBackground: Color(0xFFE5F4FF),
+    overdueBorder: Color(0xFF126B95),
+    cancelledForeground: Color(0xFF7B1832),
+    cancelledBackground: Color(0xFFFCE7EC),
+    cancelledBorder: Color(0xFF9A2945),
+    infoForeground: Color(0xFF4B2760),
+    infoBackground: Color(0xFFF2E9F4),
+    infoBorder: Color(0xFF7A1F3D),
+    financialSurface: Color(0xFFFFF7FA),
+    financialSurfaceVariant: Color(0xFFF8EAF1),
+    financialProgressTrack: Color(0xFFE8C878),
+    financialProgressValue: Color(0xFF28613E),
   );
 
   static const dark = HgThemeColors(
@@ -70,6 +122,28 @@ class HgThemeColors extends ThemeExtension<HgThemeColors> {
     warningContainer: Color(0xFF3A2D1D),
     danger: Color(0xFFE17A91),
     hover: Color(0x2EA84D70),
+    paidForeground: Color(0xFFA8E0BB),
+    paidBackground: Color(0xFF20372A),
+    paidBorder: Color(0xFF72B88A),
+    pendingForeground: Color(0xFFFFD98A),
+    pendingBackground: Color(0xFF3A2D1D),
+    pendingBorder: Color(0xFFD4AC5B),
+    partialForeground: Color(0xFFFFD98A),
+    partialBackground: Color(0xFF3A2D1D),
+    partialBorder: Color(0xFFD4AC5B),
+    overdueForeground: Color(0xFF8ED8FF),
+    overdueBackground: Color(0xFF173142),
+    overdueBorder: Color(0xFF00B7FF),
+    cancelledForeground: Color(0xFFFFB3C2),
+    cancelledBackground: Color(0xFF4B2632),
+    cancelledBorder: Color(0xFFE17A91),
+    infoForeground: Color(0xFFE2B8F0),
+    infoBackground: Color(0xFF3A293E),
+    infoBorder: Color(0xFFA84D70),
+    financialSurface: Color(0xFF251C26),
+    financialSurfaceVariant: Color(0xFF2D232E),
+    financialProgressTrack: Color(0xFF6D5527),
+    financialProgressValue: Color(0xFF72B88A),
   );
 
   @override

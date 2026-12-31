@@ -13,6 +13,7 @@ import '../widgets/hg_dialog_shell.dart';
 import '../widgets/hg_alert_dialog.dart';
 import '../widgets/hg_menu_widgets.dart';
 import '../widgets/customer_invoice_mini_panel.dart';
+import '../theme/hg_theme.dart';
 import 'customer_history_screen.dart';
 
 String _invoiceCountLabel(int count) =>
@@ -838,16 +839,17 @@ class _ReferenceCustomerKpis extends StatelessWidget {
               Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                      color: const Color(0xFF251C26),
-                      border: Border.all(color: const Color(0xFF493A49)),
+                      color: context.hg.panel,
+                      border: Border.all(
+                          color: Theme.of(context).colorScheme.outlineVariant),
                       borderRadius: BorderRadius.circular(13)),
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(item.$1,
-                            style: const TextStyle(
-                                color: Color(0xFFBBAFBA), fontSize: 10)),
+                            style: TextStyle(
+                                color: context.hg.mutedText, fontSize: 10)),
                         Text(item.$2,
                             style: const TextStyle(
                                 fontSize: 17, fontWeight: FontWeight.w700))
@@ -902,12 +904,12 @@ class _CustomerAvatar extends StatelessWidget {
       height: 42,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: const Color(0xFF3A293E),
+        color: context.hg.infoBackground,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(initials.isEmpty ? '?' : initials,
-          style: const TextStyle(
-              color: Color(0xFFC9A8D4), fontWeight: FontWeight.w700)),
+          style: TextStyle(
+              color: context.hg.infoForeground, fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -919,10 +921,10 @@ class _ReferenceCustomerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = customer.debt <= .005
-        ? const Color(0xFF72B88A)
+        ? context.hg.paidBorder
         : customer.overdue
-            ? const Color(0xFF00B7FF)
-            : const Color(0xFFD4AC5B);
+            ? context.hg.overdueBorder
+            : context.hg.pendingBorder;
     final status = customer.debt <= .005
         ? 'Al día'
         : customer.overdue
@@ -938,7 +940,7 @@ class _ReferenceCustomerCard extends StatelessWidget {
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth > 820) {
         return Card(
-          color: const Color(0xFF251C26),
+          color: context.hg.panel,
           margin: EdgeInsets.zero,
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -948,7 +950,8 @@ class _ReferenceCustomerCard extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
               decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFF3A2E3B)),
+                border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(children: [
@@ -1000,7 +1003,7 @@ class _ReferenceCustomerCard extends StatelessWidget {
         );
       }
       return Card(
-        color: const Color(0xFF251C26),
+        color: context.hg.panel,
         child: ListTile(
           onTap: onOpen,
           contentPadding:
@@ -1052,7 +1055,7 @@ class _CustomerDetailSheet extends StatelessWidget {
   VoidCallback get onOpenInvoices => callbacks.onOpenInvoices;
   @override
   Widget build(BuildContext context) => Material(
-      color: const Color(0xFF251C26),
+      color: context.hg.panel,
       borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       child: ConstrainedBox(
           constraints:
@@ -1070,12 +1073,13 @@ class _CustomerDetailSheet extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                 Text(customer.name,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 18,
                                         fontWeight: FontWeight.w700)),
                                 Text(customer.commercialName,
-                                    style: const TextStyle(
-                                        color: Color(0xFFD5C9D4), fontSize: 13))
+                                    style: TextStyle(
+                                        color: context.hg.mutedText,
+                                        fontSize: 13))
                               ])),
                           IconButton(
                               onPressed: () => Navigator.pop(context),
@@ -1083,10 +1087,11 @@ class _CustomerDetailSheet extends StatelessWidget {
                         ]),
                     const SizedBox(height: 12),
                     Row(children: [
-                      _detailKpi(
-                          'Saldo', '\$${customer.debt.toStringAsFixed(2)}'),
+                      _detailKpi(context, 'Saldo',
+                          '\$${customer.debt.toStringAsFixed(2)}'),
                       const SizedBox(width: 10),
-                      _detailKpi('Facturas totales', '${customer.invoiceCount}',
+                      _detailKpi(context, 'Facturas totales',
+                          '${customer.invoiceCount}',
                           onTap: onOpenInvoices)
                     ]),
                     const SizedBox(height: 10),
@@ -1110,7 +1115,8 @@ class _CustomerDetailSheet extends StatelessWidget {
                         onPressed: onDelete,
                         child: const Text('Eliminar cliente'))
                   ]))));
-  Widget _detailKpi(String label, String value, {VoidCallback? onTap}) =>
+  Widget _detailKpi(BuildContext context, String label, String value,
+          {VoidCallback? onTap}) =>
       Expanded(
           child: InkWell(
         onTap: onTap,
@@ -1118,13 +1124,12 @@ class _CustomerDetailSheet extends StatelessWidget {
         child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-                color: const Color(0xFF2D232E),
+                color: context.hg.input,
                 borderRadius: BorderRadius.circular(13)),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label,
-                  style:
-                      const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
+                  style: TextStyle(color: context.hg.mutedText, fontSize: 12)),
               const SizedBox(height: 3),
               Text(value,
                   style: const TextStyle(
@@ -1139,15 +1144,20 @@ class _CustomerDetailPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: const Color(0xFF251C26),
+        color: context.hg.panel,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
               padding: const EdgeInsets.fromLTRB(20, 20, 14, 20),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Color(0xFF591530), Color(0xFF3D1A4A)],
+                  colors: Theme.of(context).brightness == Brightness.dark
+                      ? [const Color(0xFF591530), const Color(0xFF3D1A4A)]
+                      : [
+                          context.hg.infoBackground,
+                          context.hg.financialSurfaceVariant
+                        ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -1158,22 +1168,23 @@ class _CustomerDetailPanel extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                       Text(callbacks.customer.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 18, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 3),
                       Text(
                           callbacks.customer.commercialName.isEmpty
                               ? 'Sin nombre comercial'
                               : callbacks.customer.commercialName,
-                          style: const TextStyle(
-                              color: Color(0xFFD5C9D4), fontSize: 13),
+                          style: TextStyle(
+                              color: context.hg.mutedText, fontSize: 13),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis),
                     ])),
                 IconButton(
                     tooltip: 'Cerrar',
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, color: Colors.white)),
+                    icon: Icon(Icons.close,
+                        color: Theme.of(context).colorScheme.onSurface)),
               ]),
             ),
             Expanded(
@@ -1183,17 +1194,17 @@ class _CustomerDetailPanel extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(children: [
-                        _panelKpi('Saldo',
+                        _panelKpi(context, 'Saldo',
                             '\$${callbacks.customer.debt.toStringAsFixed(2)}'),
                         const SizedBox(width: 10),
-                        _panelKpi('Facturas totales',
+                        _panelKpi(context, 'Facturas totales',
                             '${callbacks.customer.invoiceCount}',
                             onTap: callbacks.onOpenInvoices),
                       ]),
                       const SizedBox(height: 12),
-                      const Text('Plazo de pago:',
+                      Text('Plazo de pago:',
                           style: TextStyle(
-                              color: Color(0xFFBBAFBA),
+                              color: context.hg.mutedText,
                               fontSize: 12,
                               fontWeight: FontWeight.w600)),
                       const SizedBox(height: 6),
@@ -1217,7 +1228,7 @@ class _CustomerDetailPanel extends StatelessWidget {
                       TextButton(
                           onPressed: callbacks.onDelete,
                           style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFFE17A91)),
+                              foregroundColor: context.hg.danger),
                           child: const Text('Eliminar cliente')),
                     ]),
               ),
@@ -1226,7 +1237,8 @@ class _CustomerDetailPanel extends StatelessWidget {
         ),
       );
 
-  Widget _panelKpi(String label, String value, {VoidCallback? onTap}) =>
+  Widget _panelKpi(BuildContext context, String label, String value,
+          {VoidCallback? onTap}) =>
       Expanded(
         child: InkWell(
           onTap: onTap,
@@ -1234,13 +1246,12 @@ class _CustomerDetailPanel extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-                color: const Color(0xFF2D232E),
+                color: context.hg.input,
                 borderRadius: BorderRadius.circular(13)),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label,
-                  style:
-                      const TextStyle(color: Color(0xFFBBAFBA), fontSize: 12)),
+                  style: TextStyle(color: context.hg.mutedText, fontSize: 12)),
               const SizedBox(height: 3),
               Text(value,
                   style: const TextStyle(

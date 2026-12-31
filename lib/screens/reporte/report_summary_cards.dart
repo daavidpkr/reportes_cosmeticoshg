@@ -211,13 +211,16 @@ class ReportMobileSummary extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(17),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF482232), Color(0xFF2F1F38)],
+            gradient: LinearGradient(
+              colors: [
+                context.hg.financialSurface,
+                context.hg.financialSurfaceVariant
+              ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(21),
-            border: Border.all(color: const Color(0xFF5A3A50)),
+            border: Border.all(color: context.hg.infoBorder),
           ),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -225,12 +228,11 @@ class ReportMobileSummary extends StatelessWidget {
               Expanded(
                   child: Text('Ventas del mes',
                       style: TextStyle(
-                          color: Colors.white.withValues(alpha: .78),
-                          fontSize: 12.5))),
+                          color: context.hg.mutedText, fontSize: 12.5))),
               TextButton(
                 onPressed: onToggleDetail,
                 style: TextButton.styleFrom(
-                  foregroundColor: Colors.white.withValues(alpha: .78),
+                  foregroundColor: context.hg.burgundy,
                   padding: EdgeInsets.zero,
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -240,8 +242,8 @@ class ReportMobileSummary extends StatelessWidget {
             ]),
             const SizedBox(height: 3),
             Text(monthlyValues[0],
-                style: const TextStyle(
-                    color: Colors.white,
+                style: TextStyle(
+                    color: context.hg.burgundy,
                     fontSize: 33,
                     fontWeight: FontWeight.w700)),
             if (showDetail) ...[
@@ -251,9 +253,9 @@ class ReportMobileSummary extends StatelessWidget {
                   child: LinearProgressIndicator(
                       value: ratio,
                       minHeight: 9,
-                      backgroundColor: const Color(0xFFD4AC5B),
-                      valueColor:
-                          const AlwaysStoppedAnimation(Color(0xFF72B88A)))),
+                      backgroundColor: context.hg.financialProgressTrack,
+                      valueColor: AlwaysStoppedAnimation(
+                          context.hg.financialProgressValue))),
               const SizedBox(height: 10),
               Row(children: [
                 Expanded(
@@ -261,13 +263,13 @@ class ReportMobileSummary extends StatelessWidget {
                         context,
                         'Cobrado · ${(ratio * 100).round()}%',
                         monthlyValues[1],
-                        const Color(0xFF72B88A))),
+                        context.hg.paidForeground)),
                 Expanded(
                     child: _splitValue(
                         context,
                         'Por cobrar · ${((1 - ratio) * 100).round()}%',
                         monthlyValues[2],
-                        const Color(0xFFD4AC5B),
+                        context.hg.pendingForeground,
                         right: true)),
               ]),
             ],
@@ -326,9 +328,7 @@ class ReportMobileSummary extends StatelessWidget {
               right ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             Text(label,
-                style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 12)),
+                style: TextStyle(color: context.hg.mutedText, fontSize: 12)),
             Text(value,
                 style: TextStyle(
                     color: color, fontSize: 18, fontWeight: FontWeight.w700))

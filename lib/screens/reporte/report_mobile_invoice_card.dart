@@ -65,40 +65,32 @@ class ReportMobileInvoiceCard extends StatelessWidget {
     final overdue = status == 'Atrasada' || status == 'Vencida';
     final colors = context.hg;
     final color = data.cancelled
-        ? colors.danger
+        ? colors.cancelledBorder
         : data.paid
-            ? colors.positive
+            ? colors.paidBorder
             : data.partialPayment
-                ? colors.warning
+                ? colors.partialBorder
                 : overdue
-                    ? (Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF00B7FF)
-                        : const Color(0xFF168BC4))
-                    : Theme.of(context).colorScheme.outlineVariant;
+                    ? colors.overdueBorder
+                    : colors.pendingBorder;
     final background = data.cancelled
-        ? (Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFF4B2632)
-            : const Color(0xFFFCE7EC))
+        ? colors.cancelledBackground
         : data.paid
-            ? colors.positiveContainer
+            ? colors.paidBackground
             : data.partialPayment
-                ? colors.warningContainer
+                ? colors.partialBackground
                 : overdue
-                    ? (Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF173142)
-                        : const Color(0xFFE5F4FF))
+                    ? colors.overdueBackground
                     : colors.panel;
     final statusForeground = data.cancelled
-        ? colors.danger
+        ? colors.cancelledForeground
         : data.paid
-            ? colors.positive
+            ? colors.paidForeground
             : data.partialPayment
-                ? colors.warning
+                ? colors.partialForeground
                 : overdue
-                    ? (Theme.of(context).brightness == Brightness.dark
-                        ? const Color(0xFF8ED8FF)
-                        : const Color(0xFF126B95))
-                    : colors.mutedText;
+                    ? colors.overdueForeground
+                    : colors.pendingForeground;
     final selectedSeller = data.cancelled ? '' : data.seller;
     return Container(
       decoration: BoxDecoration(
