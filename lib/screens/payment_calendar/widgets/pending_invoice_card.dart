@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../models/payment_calendar_entry.dart';
 import '../../../models/fila_venta.dart';
 import '../../../models/invoice_status.dart';
+import '../../../theme/hg_theme.dart';
 
 String calendarDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
@@ -41,21 +42,32 @@ class PendingInvoiceCard extends StatelessWidget {
       dueDate: entry.reminderDate,
     );
     final overdue = entry.reminderDate.isBefore(fechaActualEcuador());
+    final colors = context.hg;
     final accent = highlighted
-        ? const Color(0xffc9a8d4)
+        ? colors.infoBorder
         : status == InvoiceStatus.paid
-            ? const Color(0xff00e676)
+            ? colors.paidBorder
             : overdue
-                ? const Color(0xff00b7ff)
-                : const Color(0xffa84d70);
+                ? colors.overdueBorder
+                : colors.pendingBorder;
+    final background = highlighted
+        ? colors.infoBackground
+        : status == InvoiceStatus.paid
+            ? colors.paidBackground
+            : overdue
+                ? colors.overdueBackground
+                : colors.panel;
+    final foreground = status == InvoiceStatus.paid
+        ? colors.paidForeground
+        : overdue
+            ? colors.overdueForeground
+            : highlighted
+                ? colors.infoForeground
+                : colors.pendingForeground;
     return Card(
       clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.zero,
-      color: status == InvoiceStatus.paid
-          ? const Color(0xff2f3f34)
-          : overdue
-              ? const Color(0xff173142)
-              : null,
+      color: background,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: accent.withValues(alpha: .75)),
@@ -76,23 +88,27 @@ class PendingInvoiceCard extends StatelessWidget {
                             fontSize: 14, fontWeight: FontWeight.w700)),
                     if (entry.nombreComercial.trim().isNotEmpty)
                       Text(entry.nombreComercial,
-                          style: const TextStyle(
-                              color: Color(0xffc9a8d4), fontSize: 12)),
+                          style:
+                              TextStyle(color: colors.mutedText, fontSize: 12)),
                   ],
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                    color: accent, borderRadius: BorderRadius.circular(99)),
+                    color: background,
+                    border: Border.all(color: accent),
+                    borderRadius: BorderRadius.circular(99)),
                 child: Text(
                   status == InvoiceStatus.paid
                       ? 'Pagada'
                       : overdue
                           ? 'Vencida'
                           : 'Pendiente',
-                  style: const TextStyle(
-                      fontSize: 11, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                      color: foreground,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700),
                 ),
               ),
             ]),

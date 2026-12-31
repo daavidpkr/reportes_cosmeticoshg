@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/payment_calendar_entry.dart';
 import '../../../services/payment_calendar_repository.dart';
+import '../../../theme/hg_theme.dart';
 import '../widgets/pending_invoice_card.dart';
 
 Future<String?> showScheduleInvoiceDialog(
@@ -86,11 +87,12 @@ class _ScheduleInvoiceDialogState extends State<_ScheduleInvoiceDialog> {
   @override
   Widget build(BuildContext context) => Dialog(
         insetPadding: const EdgeInsets.all(20),
-        backgroundColor: const Color(0xFF251C26),
+        backgroundColor: context.hg.panel,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
-            side: const BorderSide(color: Color(0xFF493A49))),
+            side: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600, maxHeight: 720),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -102,7 +104,8 @@ class _ScheduleInvoiceDialogState extends State<_ScheduleInvoiceDialog> {
                 controller: _search,
                 autofocus: true,
                 onChanged: _changed,
-                style: const TextStyle(color: Color(0xFFF5EFF4)),
+                style:
+                    TextStyle(color: Theme.of(context).colorScheme.onSurface),
                 decoration: const InputDecoration(
                   hintText: 'Buscar factura o cliente',
                   prefixIcon: Icon(Icons.search),
@@ -120,9 +123,14 @@ class _ScheduleInvoiceDialogState extends State<_ScheduleInvoiceDialog> {
 
   Widget _header(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(20, 18, 14, 18),
-        decoration: const BoxDecoration(
-            gradient:
-                LinearGradient(colors: [Color(0xFF591530), Color(0xFF3D1A4A)]),
+        decoration: BoxDecoration(
+            gradient: LinearGradient(
+                colors: Theme.of(context).brightness == Brightness.dark
+                    ? const [Color(0xFF591530), Color(0xFF3D1A4A)]
+                    : [
+                        context.hg.infoBackground,
+                        context.hg.financialSurfaceVariant
+                      ]),
             borderRadius: BorderRadius.vertical(top: Radius.circular(21))),
         child: Row(children: [
           Expanded(

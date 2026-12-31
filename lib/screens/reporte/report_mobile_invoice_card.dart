@@ -92,7 +92,9 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                     ? colors.overdueForeground
                     : colors.pendingForeground;
     final selectedSeller = data.cancelled ? '' : data.seller;
+    final statusKey = status.toLowerCase();
     return Container(
+      key: Key('invoice-status-card-$statusKey'),
       decoration: BoxDecoration(
         color: background,
         border: Border.all(
@@ -145,10 +147,12 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Container(
+                          key: Key('invoice-status-pill-$statusKey'),
                           padding: const EdgeInsets.symmetric(
                               horizontal: 9, vertical: 4),
                           decoration: BoxDecoration(
-                              color: color,
+                              color: background,
+                              border: Border.all(color: color),
                               borderRadius: BorderRadius.circular(99)),
                           child: Text(status,
                               style: TextStyle(

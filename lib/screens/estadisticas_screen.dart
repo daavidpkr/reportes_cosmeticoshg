@@ -376,18 +376,21 @@ class _FinancialCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final pct = resumen.porcentajeCobranza.clamp(0, 100).toDouble();
     final colors = context.hg;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF591530), Color(0xFF3D1A4A)],
+          colors: dark
+              ? const [Color(0xFF591530), Color(0xFF3D1A4A)]
+              : [colors.financialSurface, colors.financialSurfaceVariant],
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF591530).withValues(alpha: .22),
+            color: colors.infoBorder.withValues(alpha: .22),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -399,17 +402,17 @@ class _FinancialCard extends StatelessWidget {
           final left = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('VENTAS TOTALES',
+              Text('VENTAS TOTALES',
                   style: TextStyle(
-                      color: Color(0xFFD9C6D6),
+                      color: dark ? const Color(0xFFD9C6D6) : colors.mutedText,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       letterSpacing: .7)),
               const SizedBox(height: 7),
               FittedBox(
                   child: Text(dinero(resumen.ventas),
-                      style: const TextStyle(
-                          color: Colors.white,
+                      style: TextStyle(
+                          color: dark ? Colors.white : colors.burgundy,
                           fontSize: 38,
                           fontWeight: FontWeight.w800))),
               if (variacion != null || anterior != null) ...[
@@ -420,8 +423,8 @@ class _FinancialCard extends StatelessWidget {
                       : '${variacion! >= 0 ? '↑' : '↓'} ${variacion!.abs().toStringAsFixed(1)}% vs. ${anterior!.etiqueta}',
                   style: TextStyle(
                       color: variacion == null
-                          ? const Color(0xFFD9C6D6)
-                          : const Color(0xFF72B88A),
+                          ? colors.mutedText
+                          : colors.paidForeground,
                       fontSize: 11,
                       fontWeight: FontWeight.w600),
                 ),
@@ -444,13 +447,15 @@ class _FinancialCard extends StatelessWidget {
                   child: LinearProgressIndicator(
                       value: pct / 100,
                       minHeight: 12,
-                      backgroundColor: Colors.white.withValues(alpha: .18),
+                      backgroundColor: dark
+                          ? Colors.white.withValues(alpha: .18)
+                          : colors.financialProgressTrack,
                       color: colors.gold)),
               const SizedBox(height: 7),
               Text(
                   '${resumen.porcentajeCobranza.toStringAsFixed(1)}% de cobranza',
-                  style: const TextStyle(
-                      color: Color(0xFFF5EFF4),
+                  style: TextStyle(
+                      color: dark ? const Color(0xFFF5EFF4) : colors.mutedText,
                       fontSize: 12,
                       fontWeight: FontWeight.w700)),
             ],
@@ -474,22 +479,25 @@ class _FinancialValue extends StatelessWidget {
   const _FinancialValue(this.label, this.value);
   final String label, value;
   @override
-  Widget build(BuildContext context) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label,
-            style: const TextStyle(
-                color: Color(0xFFD9C6D6),
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: .6)),
-        const SizedBox(height: 5),
-        FittedBox(
-            child: Text(value,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800))),
-      ]);
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final colors = context.hg;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label,
+          style: TextStyle(
+              color: dark ? const Color(0xFFD9C6D6) : colors.mutedText,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: .6)),
+      const SizedBox(height: 5),
+      FittedBox(
+          child: Text(value,
+              style: TextStyle(
+                  color: dark ? Colors.white : colors.burgundy,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800))),
+    ]);
+  }
 }
 
 class _Kpi extends StatelessWidget {

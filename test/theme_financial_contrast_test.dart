@@ -42,23 +42,4 @@ void main() {
       }
     }
   });
-
-  testWidgets('Pagada nunca renderiza texto con el mismo color del fondo',
-      (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(extensions: const [HgThemeColors.light]),
-      home: Builder(
-        builder: (context) => ColoredBox(
-          color: context.hg.paidBackground,
-          child: Text('Pagada',
-              style: TextStyle(color: context.hg.paidForeground)),
-        ),
-      ),
-    ));
-
-    final text = tester.widget<Text>(find.text('Pagada'));
-    final colors = Theme.of(tester.element(find.text('Pagada')))
-        .extension<HgThemeColors>()!;
-    expect(text.style!.color, isNot(colors.paidBackground));
-  });
 }

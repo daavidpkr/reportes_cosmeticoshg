@@ -417,6 +417,7 @@ class _CatalogViewerScreenState extends State<CatalogViewerScreen> {
             padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
             itemCount: _pages,
             itemBuilder: (context, index) {
+              final colors = context.hg;
               final page = index + 1;
               final active = page == _page;
               return Padding(
@@ -427,12 +428,12 @@ class _CatalogViewerScreenState extends State<CatalogViewerScreen> {
                   borderRadius: BorderRadius.circular(8),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF251C26),
+                      color: colors.panel,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: active
-                            ? const Color(0xFFC9A8D4)
-                            : const Color(0xFF493A49),
+                            ? colors.infoBorder
+                            : Theme.of(context).colorScheme.outlineVariant,
                         width: active ? 2 : 1,
                       ),
                     ),
@@ -463,9 +464,8 @@ class _CatalogViewerScreenState extends State<CatalogViewerScreen> {
                                 fontSize: 11,
                                 fontWeight:
                                     active ? FontWeight.w800 : FontWeight.w500,
-                                color: active
-                                    ? const Color(0xFFC9A8D4)
-                                    : const Color(0xFFBBAFBA),
+                                color:
+                                    active ? colors.burgundy : colors.mutedText,
                               )),
                         ),
                       ],

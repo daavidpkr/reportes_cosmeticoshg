@@ -971,8 +971,8 @@ class _ReferenceCustomerCard extends StatelessWidget {
                             : customer.commercialName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: Color(0xFFCDC2CC), fontSize: 13))),
+                        style: TextStyle(
+                            color: context.hg.mutedText, fontSize: 13))),
                 SizedBox(
                     width: 90,
                     child: Text(

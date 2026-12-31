@@ -206,21 +206,25 @@ class ReportMobileSummary extends StatelessWidget {
     final sales = _money(monthlyValues[0]);
     final collected = _money(monthlyValues[1]);
     final ratio = sales <= 0 ? 0.0 : (collected / sales).clamp(0.0, 1.0);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
         Container(
           padding: const EdgeInsets.all(17),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [
-                context.hg.financialSurface,
-                context.hg.financialSurfaceVariant
-              ],
+              colors: dark
+                  ? const [Color(0xFF482232), Color(0xFF2F1F38)]
+                  : [
+                      context.hg.financialSurface,
+                      context.hg.financialSurfaceVariant
+                    ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(21),
-            border: Border.all(color: context.hg.infoBorder),
+            border: Border.all(
+                color: dark ? const Color(0xFF5A3A50) : context.hg.infoBorder),
           ),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -228,11 +232,16 @@ class ReportMobileSummary extends StatelessWidget {
               Expanded(
                   child: Text('Ventas del mes',
                       style: TextStyle(
-                          color: context.hg.mutedText, fontSize: 12.5))),
+                          color: dark
+                              ? Colors.white.withValues(alpha: .78)
+                              : context.hg.mutedText,
+                          fontSize: 12.5))),
               TextButton(
                 onPressed: onToggleDetail,
                 style: TextButton.styleFrom(
-                  foregroundColor: context.hg.burgundy,
+                  foregroundColor: dark
+                      ? Colors.white.withValues(alpha: .78)
+                      : context.hg.burgundy,
                   padding: EdgeInsets.zero,
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -243,7 +252,7 @@ class ReportMobileSummary extends StatelessWidget {
             const SizedBox(height: 3),
             Text(monthlyValues[0],
                 style: TextStyle(
-                    color: context.hg.burgundy,
+                    color: dark ? Colors.white : context.hg.burgundy,
                     fontSize: 33,
                     fontWeight: FontWeight.w700)),
             if (showDetail) ...[

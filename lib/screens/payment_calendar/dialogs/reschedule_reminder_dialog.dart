@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../models/payment_calendar_entry.dart';
 import '../../../models/payment_calendar_rules.dart';
+import '../../../theme/hg_theme.dart';
 
 class ReminderEdit {
   const ReminderEdit(this.date, this.comment);
@@ -51,15 +52,16 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
   @override
   Widget build(BuildContext context) => Dialog(
         insetPadding: const EdgeInsets.all(20),
-        backgroundColor: const Color(0xFF251C26),
+        backgroundColor: context.hg.panel,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
-            side: const BorderSide(color: Color(0xFF493A49))),
+            side: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant)),
         child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720, maxHeight: 780),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              _header(),
+              _header(context),
               Flexible(
                   child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
@@ -68,24 +70,30 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
             ])),
       );
 
-  Widget _header() => Container(
+  Widget _header(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(20, 18, 14, 18),
-        decoration: const BoxDecoration(
-            gradient:
-                LinearGradient(colors: [Color(0xFF591530), Color(0xFF3D1A4A)]),
+        decoration: BoxDecoration(
+            gradient: LinearGradient(
+                colors: Theme.of(context).brightness == Brightness.dark
+                    ? const [Color(0xFF591530), Color(0xFF3D1A4A)]
+                    : [
+                        context.hg.infoBackground,
+                        context.hg.financialSurfaceVariant
+                      ]),
             borderRadius: BorderRadius.vertical(top: Radius.circular(21))),
         child: Row(children: [
           Expanded(
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                const Text('Reprogramar recordatorio',
-                    style:
-                        TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                Text('Reprogramar recordatorio',
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700)),
                 Text(
                     'Factura ${widget.entry.invoiceNumber} · ${widget.entry.cliente} · Saldo \$${widget.entry.balance.toStringAsFixed(2)}',
-                    style:
-                        const TextStyle(color: Color(0xFFE4D5E2), fontSize: 13),
+                    style: TextStyle(color: context.hg.mutedText, fontSize: 13),
                     overflow: TextOverflow.ellipsis),
               ])),
           IconButton(

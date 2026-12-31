@@ -325,7 +325,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = context.hg;
     final statusColor = switch (semanticStatus) {
-      InvoiceStatus.paid => colors.positive,
+      InvoiceStatus.paid => colors.paidBorder,
       InvoiceStatus.partial => colors.warning,
       InvoiceStatus.overdue =>
         isDark ? const Color(0xFF8ED8FF) : const Color(0xFF126B95),
@@ -333,15 +333,11 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
       InvoiceStatus.pending => colors.disabledText,
     };
     final cardColor = switch (semanticStatus) {
-      InvoiceStatus.paid =>
-        isDark ? const Color(0xFF2F3F34) : colors.positiveContainer,
+      InvoiceStatus.paid => colors.paidBackground,
       InvoiceStatus.partial =>
-        (isDark ? HgThemeColors.dark.warning : colors.warning)
-            .withValues(alpha: isDark ? .28 : .24),
-      InvoiceStatus.overdue =>
-        isDark ? const Color(0xFF173142) : const Color(0xFFE5F4FF),
-      InvoiceStatus.cancelled =>
-        isDark ? const Color(0xFF4B2632) : const Color(0xFFFBE7EC),
+        colors.warning.withValues(alpha: isDark ? .28 : .24),
+      InvoiceStatus.overdue => colors.overdueBackground,
+      InvoiceStatus.cancelled => colors.cancelledBackground,
       InvoiceStatus.pending => colors.tableHeader,
     };
     return Card(
