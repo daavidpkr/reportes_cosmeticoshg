@@ -30,7 +30,7 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
   static const _lilacSoft = Color(0xFFF2E9F4);
   static const _background = Color(0xFFF5F3F6);
   static const _ink = Color(0xFF241420);
-  static const _inkSoft = Color(0xFF8A7C89);
+  static const _inkSoft = Color(0xFF665765);
   static const _line = Color(0xFFEAE3EA);
 
   final _auth = Supabase.instance.client.auth;
@@ -233,6 +233,39 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
             fontWeight: FontWeight.w500,
           ),
         ),
+        dialogTheme: const DialogThemeData(
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          titleTextStyle: TextStyle(
+            color: _ink,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+          contentTextStyle: TextStyle(color: _ink, fontSize: 14),
+        ),
+        dropdownMenuTheme: const DropdownMenuThemeData(
+          menuStyle: MenuStyle(
+            backgroundColor: WidgetStatePropertyAll(Colors.white),
+            surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
+          ),
+        ),
+        dataTableTheme: DataTableThemeData(
+          headingRowColor: const WidgetStatePropertyAll(_lilacSoft),
+          headingTextStyle: const TextStyle(
+            color: _plum,
+            fontWeight: FontWeight.w700,
+          ),
+          dataTextStyle: const TextStyle(color: _ink),
+          dividerThickness: .7,
+          dataRowColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected) ||
+                states.contains(WidgetState.hovered)) {
+              return _lilacSoft;
+            }
+            return Colors.transparent;
+          }),
+        ),
+        iconTheme: const IconThemeData(color: _plum),
         navigationBarTheme: NavigationBarThemeData(
           backgroundColor: Colors.white,
           indicatorColor: Colors.transparent,

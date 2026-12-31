@@ -18,18 +18,23 @@ class CalendarHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (_, constraints) {
+        final monthTitle = FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.center,
+            child: Text(monthLabel,
+                maxLines: 1,
+                softWrap: false,
+                textAlign: TextAlign.center,
+                style: Theme.of(context)
+                    .textTheme
+                    .titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w700)));
         final navigation = Row(children: [
           IconButton(
               tooltip: 'Mes anterior',
               onPressed: onPrevious,
               icon: const Icon(Icons.chevron_left)),
-          Expanded(
-              child: Text(monthLabel,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w700))),
+          Expanded(child: monthTitle),
           IconButton(
               tooltip: 'Mes siguiente',
               onPressed: onNext,

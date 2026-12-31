@@ -323,6 +323,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
         invoiceStatus(row, scheduledDate: invoice.paymentDate);
     final status = invoiceDisplayStatus(row, semanticStatus).toUpperCase();
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colors = context.hg;
     final statusColor = switch (semanticStatus) {
       InvoiceStatus.paid => const Color(0xFF00E676),
       InvoiceStatus.partial =>
@@ -333,16 +334,15 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
     };
     final cardColor = switch (semanticStatus) {
       InvoiceStatus.paid =>
-        isDark ? const Color(0xFF2F3F34) : context.hg.positiveContainer,
+        isDark ? const Color(0xFF2F3F34) : colors.positiveContainer,
       InvoiceStatus.partial =>
-        (isDark ? HgThemeColors.dark.warning : HgThemeColors.light.warning)
+        (isDark ? HgThemeColors.dark.warning : colors.warning)
             .withValues(alpha: isDark ? .28 : .24),
       InvoiceStatus.overdue =>
         isDark ? const Color(0xFF173142) : const Color(0xFFE4F2FA),
       InvoiceStatus.cancelled =>
         isDark ? const Color(0xFF4B2632) : const Color(0xFFFBE7EC),
-      InvoiceStatus.pending =>
-        isDark ? const Color(0xFF251C26) : context.hg.panel,
+      InvoiceStatus.pending => isDark ? const Color(0xFF251C26) : colors.panel,
     };
     return Card(
       key: ValueKey(
@@ -398,8 +398,8 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
                     color: statusColor,
                     borderRadius: BorderRadius.circular(99)),
                 child: Text(status,
-                    style: const TextStyle(
-                        color: Color(0xFF171217),
+                    style: TextStyle(
+                        color: isDark ? const Color(0xFF171217) : colors.panel,
                         fontSize: 11,
                         fontWeight: FontWeight.w700))),
           ]),
@@ -426,7 +426,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
                     .map((field) => Expanded(child: field))
                     .toList(growable: false));
           }),
-          const Divider(height: 18, color: Color(0x33493A49)),
+          Divider(height: 18, color: Theme.of(context).colorScheme.outline),
           Row(children: [
             _searchMoney('Venta', row.anulada ? 'ANULADA' : _money(row.venta)),
             _searchMoney('Total abonado',
@@ -448,48 +448,58 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
               ),
             ),
           const SizedBox(height: 8),
-          Row(children: [
-            Expanded(
-                child: Text(
-                    realPayments.isEmpty
-                        ? 'Sin abonos todavía'
-                        : realPayments
-                            .asMap()
-                            .entries
-                            .map((entry) =>
-                                'Abono ${row.abonos.indexOf(entry.value) + 1} · ${_money(entry.value.valor)}'
-                                '${entry.value.fecha == null ? '' : ' · ${_formatPaymentDate(entry.value.fecha!)}'}')
-                            .join('  '),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        color: Color(0xFFCDC2CC), fontSize: 11))),
-            if (row.saldo > .005)
-              FilledButton.icon(
-                key: ValueKey(
-                    'global-add-payment-${invoice.reportMonth}-${row.numero}'),
-                onPressed: row.anulada
-                    ? null
-                    : () => widget.onEditPayment(invoice, newPaymentIndex,
-                        isNew: true),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Añadir abono'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 46),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  backgroundColor: const Color(0xFF7A1F3D),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(
+                realPayments.isEmpty
+                    ? 'Sin abonos todavía'
+                    : realPayments
+                        .asMap()
+                        .entries
+                        .map((entry) =>
+                            'Abono ${row.abonos.indexOf(entry.value) + 1} · ${_money(entry.value.valor)}'
+                            '${entry.value.fecha == null ? '' : ' · ${_formatPaymentDate(entry.value.fecha!)}'}')
+                        .join('  '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: colors.mutedText, fontSize: 11)),
+            if (row.saldo > .005 || widget.onPayInFull != null)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (row.saldo > .005)
+                      FilledButton.icon(
+                        key: ValueKey(
+                            'global-add-payment-${invoice.reportMonth}-${row.numero}'),
+                        onPressed: row.anulada
+                            ? null
+                            : () => widget.onEditPayment(
+                                invoice, newPaymentIndex,
+                                isNew: true),
+                        icon: const Icon(Icons.add, size: 16),
+                        label: const Text('Añadir abono'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 46),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          backgroundColor: const Color(0xFF7A1F3D),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                    if (widget.onPayInFull != null)
+                      OutlinedButton.icon(
+                        key: ValueKey(
+                            'global-pay-in-full-${invoice.reportMonth}-${row.numero}'),
+                        onPressed: row.anulada
+                            ? null
+                            : () => widget.onPayInFull!(invoice),
+                        icon: const Icon(Icons.done_all, size: 16),
+                        label: const Text('Pagar total'),
+                      ),
+                  ],
                 ),
-              ),
-            if (widget.onPayInFull != null)
-              OutlinedButton.icon(
-                key: ValueKey(
-                    'global-pay-in-full-${invoice.reportMonth}-${row.numero}'),
-                onPressed:
-                    row.anulada ? null : () => widget.onPayInFull!(invoice),
-                icon: const Icon(Icons.done_all, size: 16),
-                label: const Text('Pagar total'),
               ),
           ]),
         ]),
@@ -502,11 +512,12 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
-            style: const TextStyle(color: Color(0xFFBBAFBA), fontSize: 10.5)),
+            style: TextStyle(color: context.hg.mutedText, fontSize: 10.5)),
         Text(value,
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xFFF5EFF4), fontSize: 12)),
+            softWrap: false,
+            style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface, fontSize: 12)),
       ],
     );
     return SizedBox(
@@ -522,23 +533,22 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
           margin: const EdgeInsets.symmetric(horizontal: 4),
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 13),
           decoration: BoxDecoration(
-            color: const Color(0xFF1D161E),
+            color: context.hg.panel,
             borderRadius: BorderRadius.circular(13),
           ),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label,
-                style:
-                    const TextStyle(color: Color(0xFFBBAFBA), fontSize: 11.5)),
+                style: TextStyle(color: context.hg.mutedText, fontSize: 11.5)),
             Text(value,
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                softWrap: false,
                 style: TextStyle(
                     color: emphasized
                         ? positive
-                            ? const Color(0xFF72B88A)
-                            : const Color(0xFFD4AC5B)
-                        : const Color(0xFFF5EFF4),
+                            ? context.hg.positive
+                            : context.hg.gold
+                        : Theme.of(context).colorScheme.onSurface,
                     fontSize: emphasized ? 20 : 16,
                     fontWeight: FontWeight.w700)),
           ]),

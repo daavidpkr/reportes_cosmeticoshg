@@ -229,10 +229,13 @@ class _HgActionMenuButtonState<T> extends State<HgActionMenuButton<T>> {
     final viewportLeft = safe.left + 12;
     final viewportRight = screen.width - safe.right - 12;
     final right = origin.dx + render.size.width;
-    final availableWidth = (viewportRight - viewportLeft).clamp(160.0, 640.0);
+    final availableViewportWidth =
+        (viewportRight - viewportLeft).clamp(0.0, double.infinity).toDouble();
+    if (availableViewportWidth <= 0) return;
+    final minimumWidth = availableViewportWidth.clamp(0.0, 160.0).toDouble();
     final width =
         (widget.constraints?.maxWidth ?? widget.constraints?.minWidth ?? 260.0)
-            .clamp(160.0, availableWidth)
+            .clamp(minimumWidth, availableViewportWidth)
             .toDouble();
     final rightAligned = right + width > viewportRight;
     final horizontalCorrection = rightAligned
@@ -506,8 +509,12 @@ class _HgSelectFieldState<T> extends State<HgSelectField<T>> {
     final viewportLeft = safe.left + 12;
     final viewportRight = screen.width - safe.right - 12;
     final right = origin.dx + render.size.width;
+    final availableViewportWidth =
+        (viewportRight - viewportLeft).clamp(0.0, double.infinity).toDouble();
+    if (availableViewportWidth <= 0) return;
+    final minimumWidth = availableViewportWidth.clamp(0.0, 160.0).toDouble();
     final width = render.size.width
-        .clamp(160.0, (viewportRight - viewportLeft).clamp(160.0, 640.0))
+        .clamp(minimumWidth, availableViewportWidth)
         .toDouble();
     final rightAligned = right + width > viewportRight;
     final horizontalCorrection = rightAligned

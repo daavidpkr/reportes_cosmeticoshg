@@ -87,11 +87,15 @@ class HgMonthYearSelector extends StatelessWidget {
               suffixIcon: Icon(Icons.keyboard_arrow_down_rounded,
                   color: context.hg.plum),
             ),
-            child: Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600)),
+            ),
           ),
         ),
       ),
