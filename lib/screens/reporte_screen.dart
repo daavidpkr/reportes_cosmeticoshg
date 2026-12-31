@@ -53,6 +53,7 @@ import 'reporte/report_navigation_controller.dart';
 import 'reporte/report_filters_controller.dart';
 import 'reporte/report_sync_controller.dart';
 import 'reporte/report_realtime_controller.dart';
+import 'reporte/report_lifecycle_state.dart';
 import 'reporte/report_period_controller.dart';
 import 'reporte/report_invoice_controller.dart';
 import 'reporte/report_payments_controller.dart';
@@ -303,6 +304,8 @@ class _ReporteScreenState extends State<ReporteScreen>
   CustomerTermsDataSource get _profileCustomerTerms =>
       _customerTermsRepository ??= CustomerTermsRepository();
   late List<FilaVenta> _filas;
+  ReportLifecycleState _lifecycleState = ReportLifecycleState.initializing;
+  String? _activeReportId;
   int _handledCalendarRequestId = 0;
   final _busquedaController = TextEditingController();
   bool _openingInvoiceDetail = false;
@@ -426,6 +429,7 @@ class _ReporteScreenState extends State<ReporteScreen>
 
   @override
   void dispose() {
+    _lifecycleState = ReportLifecycleState.recoverableError;
     WidgetsBinding.instance.removeObserver(this);
     _filtersController.dispose();
     _syncController.removeListener(_onSyncChanged);
@@ -447,7 +451,8 @@ class _ReporteScreenState extends State<ReporteScreen>
     }
     unawaited(_paymentsController.syncOffline());
     unawaited(_actualizarConsumidoresDeAbonos());
-    unawaited(_realtimeController.resume(_realtimeTarget));
+    final target = _realtimeTarget;
+    if (target != null) unawaited(_realtimeController.resume(target));
   }
 
   void _abrirRecordatorios() => _navigate(ReportDestination.calendar);
@@ -481,13 +486,23 @@ class _ReporteScreenState extends State<ReporteScreen>
           () => _mostrarResumen = prefs.getBool('report_show_summary') ?? true);
     }
     final loaded = await _syncController.loadInitial();
+    if (!mounted) return;
     if (!loaded) {
       final error = _syncController.error;
+      _lifecycleState = error is JwtSessionLoadException
+          ? ReportLifecycleState.noSession
+          : ReportLifecycleState.recoverableError;
       _mostrarErrorNube(error is JwtSessionLoadException
           ? error.toString()
           : 'No se pudieron cargar los reportes: $error');
-    } else if (mounted) {
-      _activarReporte(_reportes.activo, guardar: false);
+    } else {
+      _lifecycleState = _syncController.hasConfirmedReports
+          ? ReportLifecycleState.ready
+          : ReportLifecycleState.noReports;
+      if (_syncController.hasConfirmedReports) {
+        _activarReporte(_reportes.activo, guardar: false);
+      }
+      setState(() {});
     }
   }
 
@@ -530,11 +545,15 @@ class _ReporteScreenState extends State<ReporteScreen>
   Future<void> _cargarReportes() async {
     final loaded = await _syncController.reload();
     if (!loaded) {
+      if (mounted) _lifecycleState = ReportLifecycleState.recoverableError;
       _mostrarErrorNube(
           'No se pudieron cargar los reportes: ${_syncController.error}');
       return;
     }
-    if (mounted) _activarReporte(_reportes.activo, guardar: false);
+    if (mounted && _syncController.hasConfirmedReports) {
+      _lifecycleState = ReportLifecycleState.ready;
+      _activarReporte(_reportes.activo, guardar: false);
+    }
   }
 
   Future<void> _actualizarDesdeSupabase() async {
@@ -582,10 +601,15 @@ class _ReporteScreenState extends State<ReporteScreen>
 
   void _activarReporte(ReporteMensual reporte, {bool guardar = true}) {
     unawaited(_periodController.activate(reporte, persist: false));
-    // Never reuse a row snapshot from a previous screen state or report.
-    reporte.filas = [];
-    reporte.facturas = [];
-    _filas = const [];
+    final reportChanged = _activeReportId != reporte.id;
+    _activeReportId = reporte.id;
+    // Keep confirmed rows while a same-report refresh/reconnect is pending.
+    // A different report must start with its own data only.
+    if (reportChanged) {
+      reporte.filas = [];
+      reporte.facturas = [];
+      _filas = const [];
+    }
     _normalizarVendedores();
     _normalizarFilas();
     _facturas
@@ -601,13 +625,23 @@ class _ReporteScreenState extends State<ReporteScreen>
     unawaited(_recuperarYEscucharReporteActivo());
   }
 
-  ReportRealtimeTarget get _realtimeTarget => ReportRealtimeTarget(
-        id: _reportes.activo.id,
-        name: _reportes.activo.nombre,
-      );
+  ReportRealtimeTarget? get _realtimeTarget {
+    if ((_lifecycleState != ReportLifecycleState.ready &&
+            _lifecycleState != ReportLifecycleState.recoverableError) ||
+        _reportes.reportes.isEmpty ||
+        _activeReportId == null) {
+      return null;
+    }
+    return ReportRealtimeTarget(
+      id: _reportes.activo.id,
+      name: _reportes.activo.nombre,
+    );
+  }
 
-  Future<void> _recuperarYEscucharReporteActivo() =>
-      _realtimeController.reconnect(_realtimeTarget);
+  Future<void> _recuperarYEscucharReporteActivo() async {
+    final target = _realtimeTarget;
+    if (target != null) await _realtimeController.reconnect(target);
+  }
 
   void _onRealtimeRows(List<Map<String, dynamic>> datos) {
     _aplicarFilasRealtime(datos, _reportes.activo);
@@ -2287,6 +2321,16 @@ class _ReporteScreenState extends State<ReporteScreen>
     // one immutable result for that frame; the next build gets a fresh result
     // after data or criteria have changed.
     _visibleRowsForBuild = null;
+    final showLastConfirmedData =
+        _lifecycleState == ReportLifecycleState.recoverableError &&
+            _activeReportId != null &&
+            _reportes.reportes.isNotEmpty;
+    if (_lifecycleState != ReportLifecycleState.ready &&
+        !showLastConfirmedData) {
+      return Scaffold(
+        body: _estadoConexion(),
+      );
+    }
     if (_esReleaseMovil) return _vistaMovil();
 
     return Scaffold(
@@ -2366,6 +2410,25 @@ class _ReporteScreenState extends State<ReporteScreen>
                                                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _estadoConexion() {
+    final mensaje = switch (_lifecycleState) {
+      ReportLifecycleState.initializing => 'Cargando reportes…',
+      ReportLifecycleState.noReports =>
+        'No hay reportes confirmados para mostrar.',
+      ReportLifecycleState.noSession =>
+        'La sesión no está disponible. Inicia sesión para recuperar los datos.',
+      ReportLifecycleState.recoverableError =>
+        'No se pudo actualizar la conexión. Se conservarán los últimos datos disponibles.',
+      ReportLifecycleState.ready => '',
+    };
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(mensaje, textAlign: TextAlign.center),
       ),
     );
   }

@@ -185,6 +185,20 @@ void main() {
       expect(controller.activeReport.id, '2026-01');
       expect(controller.error, isA<StateError>());
     });
+
+    test('distingue una respuesta vacía exitosa de una carga no disponible',
+        () async {
+      final service = FakeSyncService();
+      final controller = makeSyncController(service);
+      addTearDown(controller.dispose);
+
+      final initial = controller.loadInitial();
+      service.reportRequests.single.complete(const []);
+
+      expect(await initial, isTrue);
+      expect(controller.hasConfirmedReports, isFalse);
+      expect(controller.error, isNull);
+    });
   });
 
   group('ReportRealtimeController', () {

@@ -114,6 +114,7 @@ class ReportSyncController extends ChangeNotifier {
       const ReportesMensualesResumen.empty();
   Object? _error;
   bool _disposed = false;
+  bool _hasConfirmedReports = false;
   Future<bool>? _aggregateRefreshInFlight;
 
   bool get loading => _loading;
@@ -124,6 +125,7 @@ class ReportSyncController extends ChangeNotifier {
   ReportAggregates get aggregates => _aggregates;
   ReportesMensualesResumen get monthlySummary => _monthlySummary;
   Object? get error => _error;
+  bool get hasConfirmedReports => _hasConfirmedReports;
 
   Future<bool> loadInitial() => _load(initial: true);
 
@@ -214,6 +216,7 @@ class ReportSyncController extends ChangeNotifier {
       if (_disposed || generation != _generation) return false;
       _aggregates = aggregates;
       _monthlySummary = monthlySummary;
+      _hasConfirmedReports = reportData.isNotEmpty;
       _error = null;
       notifyListeners();
       return true;
