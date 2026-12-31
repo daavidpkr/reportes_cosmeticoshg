@@ -20,6 +20,10 @@ class AndroidUpdateService {
 
   void cancelDownload() {}
 
+  Future<Map<String, dynamic>?> backgroundDownloadStatusForBuild(
+          int build) async =>
+      null;
+
   Future<bool> canInstallPackages() async => false;
 
   Future<void> requestInstallPermission() async {}

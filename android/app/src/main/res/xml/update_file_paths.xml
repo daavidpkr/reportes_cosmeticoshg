@@ -3,4 +3,7 @@
     <cache-path
         name="verified_updates"
         path="updates/" />
+    <external-files-path
+        name="verified_external_updates"
+        path="Download/updates/" />
 </paths>

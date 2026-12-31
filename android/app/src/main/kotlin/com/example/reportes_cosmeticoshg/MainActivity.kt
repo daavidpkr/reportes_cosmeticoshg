@@ -107,6 +107,7 @@ class MainActivity : FlutterActivity() {
                 )
                 "prepareDownload" -> prepareUpdateDownload(call, result)
                 "enqueueBackgroundDownload" -> enqueueBackgroundDownload(call, result)
+                "backgroundDownloadStatusForBuild" -> backgroundDownloadStatusForBuild(call, result)
                 "backgroundDownloadStatus" -> backgroundDownloadStatus(call, result)
                 "cancelBackgroundDownload" -> cancelBackgroundDownload(call, result)
                 "validateApk" -> validateUpdateApk(call, result)
@@ -308,7 +309,10 @@ class MainActivity : FlutterActivity() {
     private fun enqueueBackgroundDownload(call: MethodCall, result: MethodChannel.Result) {
         val build = call.argument<Int>("build")
         val url = call.argument<String>("url")?.trim()
-        if (build == null || url.isNullOrBlank() || !url.startsWith("https://")) {
+        val parsedUrl = Uri.parse(url.orEmpty())
+        if (build == null || url.isNullOrBlank() || parsedUrl.scheme != "https" ||
+            parsedUrl.host != "github.com" ||
+            !parsedUrl.path.orEmpty().startsWith("/daavidpkr/reportes_cosmeticoshg/releases/download/")) {
             result.error("invalid_update_download", "Datos de descarga no válidos.", null)
             return
         }
@@ -318,6 +322,13 @@ class MainActivity : FlutterActivity() {
             return
         }
         val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        val preferences = getSharedPreferences("android_updates", MODE_PRIVATE)
+        val savedId = preferences.getLong("download_$build", 0L)
+        if (savedId > 0L && downloadCanBeReused(manager, savedId)) {
+            result.success(savedId)
+            return
+        }
+        if (savedId > 0L) preferences.edit().remove("download_$build").apply()
         val request = DownloadManager.Request(Uri.parse(url)).apply {
             setTitle("Cosméticos HG")
             setDescription("Descargando actualización $build")
@@ -331,10 +342,22 @@ class MainActivity : FlutterActivity() {
             )
         }
         val id = manager.enqueue(request)
-        getSharedPreferences("android_updates", MODE_PRIVATE)
+        preferences
             .edit().putLong("download_$build", id).apply()
         result.success(id)
     }
+
+    private fun downloadExists(manager: DownloadManager, id: Long): Boolean =
+        manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+            cursor.moveToFirst()
+        }
+
+    private fun downloadCanBeReused(manager: DownloadManager, id: Long): Boolean =
+        manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+            if (!cursor.moveToFirst()) return@use false
+            cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) !=
+                DownloadManager.STATUS_FAILED
+        }
 
     private fun backgroundDownloadStatus(call: MethodCall, result: MethodChannel.Result) {
         val id = call.argument<Number>("id")?.toLong()
@@ -361,6 +384,19 @@ class MainActivity : FlutterActivity() {
         val id = call.argument<Number>("id")?.toLong()
         if (id != null) (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).remove(id)
         result.success(null)
+    }
+
+    private fun backgroundDownloadStatusForBuild(call: MethodCall, result: MethodChannel.Result) {
+        val build = call.argument<Number>("build")?.toLong()
+        val id = build?.let {
+            getSharedPreferences("android_updates", MODE_PRIVATE)
+                .getLong("download_$it", 0L)
+        } ?: 0L
+        if (id <= 0L) {
+            result.success(mapOf("status" to "missing"))
+            return
+        }
+        backgroundDownloadStatus(MethodCall("backgroundDownloadStatus", mapOf("id" to id)), result)
     }
 
     private fun validateUpdateApk(call: MethodCall, result: MethodChannel.Result) {
@@ -478,7 +514,11 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun updateDirectory() = File(cacheDir, "updates")
+    // DownloadManager and the validator must use exactly the same directory.
+    private fun updateDirectory() = File(
+        getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+        "updates",
+    )
 
     private fun cleanupInstalledUpdates() {
         val directory = updateDirectory()
@@ -490,10 +530,20 @@ class MainActivity : FlutterActivity() {
         directory.listFiles()?.forEach { file ->
             val match = Regex("update-([0-9]+)\\.(apk|part)").matchEntire(file.name)
             val targetBuild = match?.groupValues?.get(1)?.toLongOrNull()
-            if (targetBuild == null || targetBuild <= installedBuild || file.extension == "part") {
+            if (targetBuild == null || targetBuild <= installedBuild ||
+                (file.extension == "apk" && !downloadExistsForBuild(targetBuild))) {
                 file.delete()
             }
         }
+    }
+
+    private fun downloadExistsForBuild(build: Long): Boolean {
+        val id = getSharedPreferences("android_updates", MODE_PRIVATE)
+            .getLong("download_$build", 0L)
+        return id > 0L && downloadExists(
+            getSystemService(DOWNLOAD_SERVICE) as DownloadManager,
+            id,
+        )
     }
 
     companion object {

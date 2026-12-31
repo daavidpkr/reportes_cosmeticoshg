@@ -67,6 +67,7 @@ class AndroidUpdateController extends ChangeNotifier
       installed ??= await _service.installedVersion();
       manifest = await _service.checkLatest();
       _applyManifest();
+      unawaited(_resumePersistedDownload());
     } catch (error) {
       unawaited(DiagnosticLogger.instance.error(
           'Actualización Android', 'No se pudo consultar la actualización',
@@ -82,6 +83,22 @@ class AndroidUpdateController extends ChangeNotifier
         message = _friendlyError(error, checking: true);
         notifyListeners();
       }
+    }
+  }
+
+  Future<void> _resumePersistedDownload() async {
+    final update = manifest;
+    final current = installed;
+    if (update == null || current == null || !update.isNewerThan(current)) {
+      return;
+    }
+    final saved = await _service.backgroundDownloadStatusForBuild(update.build);
+    final state = saved?['status']?.toString();
+    if (state == 'pending' ||
+        state == 'running' ||
+        state == 'paused' ||
+        state == 'successful') {
+      await download();
     }
   }
 

@@ -346,6 +346,18 @@ class AndroidUpdateService {
     _downloadClient = null;
   }
 
+  Future<Map<String, dynamic>?> backgroundDownloadStatusForBuild(
+      int build) async {
+    try {
+      return await _channel.invokeMapMethod<String, dynamic>(
+        'backgroundDownloadStatusForBuild',
+        {'build': build},
+      );
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   Future<bool> canInstallPackages() async =>
       await _channel.invokeMethod<bool>('canInstallPackages') ?? false;
 
