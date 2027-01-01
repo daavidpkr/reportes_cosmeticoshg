@@ -4,6 +4,7 @@ import '../models/payment_calendar_entry.dart';
 import '../models/billing_customer.dart';
 import '../models/fila_venta.dart';
 import 'request_id.dart';
+import 'offline_confirmed_cache.dart';
 
 abstract interface class PaymentCalendarDataSource {
   Future<List<PaymentCalendarEntry>> listMonth(DateTime month);
@@ -95,21 +96,78 @@ class PaymentCalendarRepository
 
   @override
   Future<List<PaymentCalendarEntry>> listMonth(DateTime month) async {
-    final rows = await _client.rpc('list_pending_payment_calendar', params: {
-      'p_month': _date(DateTime(month.year, month.month)),
-    });
-    return (rows as List)
-        .map(
-            (row) => PaymentCalendarEntry.fromJson(row as Map<String, dynamic>))
-        .where((entry) => entry.balance > .005)
-        .toList();
+    final entity = _calendarEntity(month);
+    try {
+      final rows = await _client.rpc('list_pending_payment_calendar', params: {
+        'p_month': _date(DateTime(month.year, month.month)),
+      });
+      final entries = (rows as List)
+          .map((row) =>
+              PaymentCalendarEntry.fromJson(row as Map<String, dynamic>))
+          .where((entry) => entry.balance > .005)
+          .toList();
+      final scope = await _cacheScope();
+      if (scope != null) {
+        await OfflineConfirmedCache.instance.replace(
+          entity: entity,
+          scope: scope,
+          items: entries.map((entry) => entry.toJson()),
+          complete: true,
+        );
+      }
+      return entries;
+    } catch (error, stackTrace) {
+      final scope = await _cacheScope();
+      final cached = scope == null
+          ? null
+          : await OfflineConfirmedCache.instance
+              .read(entity: entity, scope: scope);
+      if (cached?.complete == true) {
+        return cached!.items
+            .map(PaymentCalendarEntry.fromJson)
+            .where((entry) => entry.balance > .005)
+            .toList(growable: false);
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
   }
 
   @override
   Future<Map<int, List<int>>> listAvailablePaymentMonths() async {
-    final rows = await _client.rpc('list_pending_payment_calendar_months');
+    try {
+      final rows = await _client.rpc('list_pending_payment_calendar_months');
+      final result = _availableMonthsFromRows(rows as List);
+      final scope = await _cacheScope();
+      if (scope != null) {
+        await OfflineConfirmedCache.instance.replace(
+          entity: 'calendar_months',
+          scope: scope,
+          items: result.entries
+              .expand((entry) => entry.value.map((month) => {
+                    'year': entry.key,
+                    'month': month,
+                  }))
+              .toList(),
+          complete: true,
+        );
+      }
+      return result;
+    } catch (error, stackTrace) {
+      final scope = await _cacheScope();
+      final cached = scope == null
+          ? null
+          : await OfflineConfirmedCache.instance
+              .read(entity: 'calendar_months', scope: scope);
+      if (cached?.complete == true) {
+        return _availableMonthsFromRows(cached!.items);
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  Map<int, List<int>> _availableMonthsFromRows(List rows) {
     final result = <int, List<int>>{};
-    for (final raw in (rows as List)) {
+    for (final raw in rows) {
       final row = Map<String, dynamic>.from(raw as Map);
       final year = int.tryParse(row['year']?.toString() ?? '');
       final month = int.tryParse(row['month']?.toString() ?? '');
@@ -120,6 +178,31 @@ class PaymentCalendarRepository
       months.sort();
     }
     return result;
+  }
+
+  String _calendarEntity(DateTime month) =>
+      'payment_calendar:${month.year.toString().padLeft(4, '0')}-${month.month.toString().padLeft(2, '0')}';
+
+  Future<OfflineCacheScope?> _cacheScope() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+    final metadata = user.userMetadata ?? const <String, dynamic>{};
+    var organizationId = metadata['organization_id']?.toString();
+    if (organizationId == null || organizationId.isEmpty) {
+      try {
+        organizationId =
+            (await _client.rpc('current_organization_id'))?.toString();
+      } catch (_) {
+        return null;
+      }
+    }
+    final projectId = Uri.tryParse(_client.rest.url)?.host ?? '';
+    final scope = OfflineCacheScope(
+      projectId: projectId,
+      userId: user.id,
+      organizationId: organizationId ?? '',
+    );
+    return scope.isValid ? scope : null;
   }
 
   @override

@@ -21,6 +21,18 @@ class PaymentCalendarEntry {
   final double balance;
   final String comment;
 
+  Map<String, dynamic> toJson() => {
+        'reminder_id': reminderId,
+        'factura_id': facturaId,
+        'invoice_number': invoiceNumber,
+        'cliente': cliente,
+        'nombre_comercial': nombreComercial,
+        'invoice_date': invoiceDate.toIso8601String(),
+        'reminder_date': reminderDate.toIso8601String(),
+        'balance': balance,
+        'comment': comment,
+      };
+
   PaymentCalendarEntry copyWith({DateTime? reminderDate, String? comment}) =>
       PaymentCalendarEntry(
         reminderId: reminderId,

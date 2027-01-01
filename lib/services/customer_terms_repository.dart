@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/billing_customer.dart';
 import 'request_id.dart';
+import 'offline_confirmed_cache.dart';
 
 abstract interface class CustomerTermsDataSource {
   Future<List<BillingCustomer>> listCustomers();
@@ -46,11 +47,32 @@ class CustomerTermsRepository implements CustomerTermsDataSource {
   final SupabaseClient _client;
 
   @override
-  Future<List<BillingCustomer>> listCustomers() async =>
-      (await _client.rpc('list_enterprise_customer_summaries') as List)
-          .map((row) =>
-              BillingCustomer.fromJson(Map<String, dynamic>.from(row as Map)))
-          .toList();
+  Future<List<BillingCustomer>> listCustomers() async {
+    try {
+      final rows = List<Map<String, dynamic>>.from(
+          (await _client.rpc('list_enterprise_customer_summaries') as List)
+              .map((row) => Map<String, dynamic>.from(row as Map)));
+      final scope = await _cacheScope();
+      if (scope != null) {
+        await OfflineConfirmedCache.instance.replace(
+          entity: 'customers',
+          scope: scope,
+          items: rows,
+          complete: true,
+        );
+      }
+      return rows.map(BillingCustomer.fromJson).toList(growable: false);
+    } catch (_) {
+      final scope = await _cacheScope();
+      if (scope == null) rethrow;
+      final cached = await OfflineConfirmedCache.instance.read(
+        entity: 'customers',
+        scope: scope,
+      );
+      if (cached == null || !cached.complete) rethrow;
+      return cached.items.map(BillingCustomer.fromJson).toList(growable: false);
+    }
+  }
 
   Future<BillingCustomer?> findCustomerById(String customerId,
       {String? organizationId}) async {
@@ -62,8 +84,46 @@ class CustomerTermsRepository implements CustomerTermsDataSource {
     if (organizationId?.trim().isNotEmpty == true) {
       query = query.eq('organization_id', organizationId!.trim());
     }
-    final row = await query.maybeSingle();
-    return row == null ? null : BillingCustomer.fromJson(row);
+    try {
+      final row = await query.maybeSingle();
+      return row == null ? null : BillingCustomer.fromJson(row);
+    } catch (_) {
+      final scope = await _cacheScope(organizationId: organizationId);
+      if (scope == null) rethrow;
+      final cached = await OfflineConfirmedCache.instance.read(
+        entity: 'customers',
+        scope: scope,
+      );
+      final row = cached?.items
+          .where((item) => item['id']?.toString() == customerId)
+          .firstOrNull;
+      return row == null ? null : BillingCustomer.fromJson(row);
+    }
+  }
+
+  Future<OfflineCacheScope?> _cacheScope({String? organizationId}) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+    var organization = organizationId?.trim() ?? '';
+    if (organization.isEmpty) {
+      final metadata = {...user.appMetadata, ...?user.userMetadata};
+      organization = metadata['organization_id']?.toString().trim() ?? '';
+    }
+    if (organization.isEmpty) {
+      try {
+        organization =
+            (await _client.rpc('current_organization_id')).toString();
+      } catch (_) {
+        return null;
+      }
+    }
+    final project = Uri.tryParse(_client.rest.url)?.host ?? '';
+    final scope = OfflineCacheScope(
+      projectId: project,
+      userId: user.id,
+      organizationId: organization,
+    );
+    return scope.isValid ? scope : null;
   }
 
   @override
