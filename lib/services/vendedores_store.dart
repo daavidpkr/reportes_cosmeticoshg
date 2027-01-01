@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'request_id.dart';
+import 'offline_confirmed_cache.dart';
 
 class Vendedor {
   const Vendedor({required this.codigo, required this.nombre});
@@ -100,7 +101,11 @@ class VendedoresStore {
     }
 
     // Desde este punto Supabase es la fuente principal.
-    await _cargarDesdeSupabase();
+    try {
+      await _cargarDesdeSupabase();
+    } catch (_) {
+      if (!await _cargarDesdeCache(org)) rethrow;
+    }
   }
 
   Future<void> _migrarVendedoresLocales(SharedPreferences preferencias) async {
@@ -171,6 +176,45 @@ class VendedoresStore {
       );
 
     _ordenar();
+    final scope = _cacheScope(org);
+    if (scope != null) {
+      await OfflineConfirmedCache.instance.replace(
+        entity: 'sellers',
+        scope: scope,
+        items: vendedores.map((item) => item.toJson()),
+        complete: true,
+      );
+    }
+  }
+
+  OfflineCacheScope? _cacheScope(String? org) {
+    final user = _client.auth.currentUser;
+    if (user == null || org == null || org.isEmpty) return null;
+    final project = Uri.tryParse(_client.rest.url)?.host ?? '';
+    final scope = OfflineCacheScope(
+      projectId: project,
+      userId: user.id,
+      organizationId: org,
+    );
+    return scope.isValid ? scope : null;
+  }
+
+  Future<bool> _cargarDesdeCache(String? org) async {
+    final scope = _cacheScope(org);
+    if (scope == null) return false;
+    final cached = await OfflineConfirmedCache.instance.read(
+      entity: 'sellers',
+      scope: scope,
+    );
+    if (cached == null || !cached.complete) return false;
+    vendedores
+      ..clear()
+      ..addAll(cached.items.map((item) => Vendedor(
+            codigo: item['codigo']?.toString().trim().toUpperCase() ?? '',
+            nombre: item['nombre']?.toString().trim() ?? '',
+          )));
+    _ordenar();
+    return true;
   }
 
   Future<bool> agregar(String codigo, String nombre) async {
