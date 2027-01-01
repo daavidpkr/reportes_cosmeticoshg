@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 
 import 'package:cosmeticos_hg_reportes/services/offline_confirmed_cache.dart';
+import 'package:cosmeticos_hg_reportes/services/offline_database.dart';
 import 'package:cosmeticos_hg_reportes/services/offline_download_coordinator.dart';
 import 'package:cosmeticos_hg_reportes/services/offline_incremental_sync.dart';
 
@@ -19,6 +20,16 @@ void main() {
     userId: 'user',
     organizationId: 'org',
   );
+
+  setUp(() async {
+    for (final key in [
+      'offline-download:${scope.fingerprint}:invoices_resume_contract_v2',
+      'confirmed:invoices_resume_contract_v2:${scope.fingerprint}',
+      'confirmed:customers_incremental_contract_v1:${scope.fingerprint}',
+    ]) {
+      await OfflineLocalDatabase.instance.delete(key);
+    }
+  });
 
   test('download resumes from committed checkpoint and deduplicates pages',
       () async {

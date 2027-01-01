@@ -65,7 +65,9 @@ void main() {
     stdout.writeln('Validación UTF-8 y calidad lingüística: OK');
     return;
   }
-  for (final issue in issues) stdout.writeln(issue);
+  for (final issue in issues) {
+    stdout.writeln(issue);
+  }
   stderr.writeln(
       'Validación UTF-8 y calidad lingüística: ${issues.length} problema(s).');
   exitCode = 1;

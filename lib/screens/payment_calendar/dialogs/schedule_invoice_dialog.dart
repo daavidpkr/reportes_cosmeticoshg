@@ -131,7 +131,8 @@ class _ScheduleInvoiceDialogState extends State<_ScheduleInvoiceDialog> {
                         context.hg.infoBackground,
                         context.hg.financialSurfaceVariant
                       ]),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(21))),
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(21))),
         child: Row(children: [
           Expanded(
               child: Column(

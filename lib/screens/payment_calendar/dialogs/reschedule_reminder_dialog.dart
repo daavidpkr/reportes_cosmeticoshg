@@ -80,7 +80,8 @@ class _RescheduleDialogState extends State<_RescheduleDialog> {
                         context.hg.infoBackground,
                         context.hg.financialSurfaceVariant
                       ]),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(21))),
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(21))),
         child: Row(children: [
           Expanded(
               child: Column(

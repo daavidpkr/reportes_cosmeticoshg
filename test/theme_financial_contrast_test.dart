@@ -12,9 +12,9 @@ double _luminance(Color color) {
         : math.pow((s + .055) / 1.055, 2.4).toDouble();
   }
 
-  return .2126 * channel(color.red) +
-      .7152 * channel(color.green) +
-      .0722 * channel(color.blue);
+  return .2126 * channel((color.r * 255).round()) +
+      .7152 * channel((color.g * 255).round()) +
+      .0722 * channel((color.b * 255).round());
 }
 
 double _contrast(Color foreground, Color background) {
