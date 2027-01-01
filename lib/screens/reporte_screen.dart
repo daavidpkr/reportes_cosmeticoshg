@@ -612,6 +612,16 @@ class _ReporteScreenState extends State<ReporteScreen>
     }
   }
 
+  Future<void> _sincronizarTodoOffline() async {
+    final preparation = _offlinePreparation;
+    if (preparation != null) {
+      // Existing entities are reconciled through the same confirmed adapters;
+      // pending financial operations remain exclusively in the outbox.
+      await preparation.prepare(resume: false);
+    }
+    await _actualizarDesdeSupabase();
+  }
+
   Future<void> _actualizarConsumidoresDeAbonos() async {
     final updated = await _syncController.refreshAggregates();
     if (!updated) return;
@@ -2396,7 +2406,7 @@ class _ReporteScreenState extends State<ReporteScreen>
           Expanded(
             child: _vistaCentroSincronizacion
                 ? OfflineSyncCenterScreen(
-                    onSync: _actualizarDesdeSupabase,
+                    onSync: _sincronizarTodoOffline,
                     preparation: _offlinePreparation)
                 : _vistaDiagnostico
                     ? const DiagnosticLogsScreen()
