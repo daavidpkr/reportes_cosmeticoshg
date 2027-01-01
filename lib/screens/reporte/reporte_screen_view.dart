@@ -149,22 +149,62 @@ extension _ReporteScreenView on _ReporteScreenState {
       );
 
   Widget _filtroEstadoRedisenado() {
-    final options = <({String value, String label, Color color})>[
-      (value: 'todos', label: 'Todas', color: context.hg.disabledText),
-      (value: 'por_cobrar', label: 'Por cobrar', color: context.hg.warning),
+    final options = <({
+      String value,
+      String label,
+      Color color,
+      Color selectedBackground,
+      Color selectedForeground
+    })>[
+      (
+        value: 'todos',
+        label: 'Todas',
+        color: context.hg.burgundy,
+        selectedBackground: context.hg.burgundy,
+        selectedForeground: Colors.white
+      ),
+      (
+        value: 'por_cobrar',
+        label: 'Por cobrar',
+        color: context.hg.warning,
+        selectedBackground: context.hg.warningContainer,
+        selectedForeground: context.hg.warning
+      ),
       (
         value: 'pendientes',
         label: 'Pendientes',
-        color: context.hg.disabledText
+        color: context.hg.disabledText,
+        selectedBackground: context.hg.pendingBackground,
+        selectedForeground: context.hg.pendingForeground,
       ),
-      (value: 'abonos', label: 'Abonos', color: context.hg.partialForeground),
+      (
+        value: 'abonos',
+        label: 'Abonos',
+        color: context.hg.partialForeground,
+        selectedBackground: context.hg.partialBackground,
+        selectedForeground: context.hg.partialForeground
+      ),
       (
         value: 'vencidas',
-        label: 'Atrasadas',
-        color: context.hg.overdueForeground
+        label: 'Vencidas',
+        color: context.hg.overdueForeground,
+        selectedBackground: context.hg.overdueBackground,
+        selectedForeground: context.hg.overdueForeground,
       ),
-      (value: 'pagados', label: 'Pagadas', color: context.hg.positive),
-      (value: 'anuladas', label: 'Anuladas', color: context.hg.danger),
+      (
+        value: 'pagados',
+        label: 'Pagadas',
+        color: context.hg.positive,
+        selectedBackground: context.hg.positiveContainer,
+        selectedForeground: context.hg.positive
+      ),
+      (
+        value: 'anuladas',
+        label: 'Anuladas',
+        color: context.hg.danger,
+        selectedBackground: context.hg.cancelledBackground,
+        selectedForeground: context.hg.cancelledForeground
+      ),
     ];
     final counts = <String, int>{for (final option in options) option.value: 0};
     for (final row in _filas.where((row) => row.tieneDatos)) {
@@ -195,12 +235,12 @@ extension _ReporteScreenView on _ReporteScreenState {
               padding: const EdgeInsets.symmetric(horizontal: 11),
               decoration: BoxDecoration(
                 color: _filtroEstado == option.value
-                    ? const Color(0xFFA84D70)
+                    ? option.selectedBackground
                     : Colors.transparent,
                 border: Border.all(
                   color: _filtroEstado == option.value
-                      ? const Color(0xFFA84D70)
-                      : const Color(0xFF493A49),
+                      ? option.selectedForeground
+                      : Theme.of(context).colorScheme.outlineVariant,
                 ),
                 borderRadius: BorderRadius.circular(99),
               ),
@@ -215,7 +255,7 @@ extension _ReporteScreenView on _ReporteScreenState {
                     style: TextStyle(
                         fontSize: 12.5,
                         color: _filtroEstado == option.value
-                            ? Theme.of(context).colorScheme.onPrimary
+                            ? option.selectedForeground
                             : Theme.of(context).colorScheme.onSurfaceVariant,
                         fontWeight: _filtroEstado == option.value
                             ? FontWeight.w700
@@ -225,7 +265,7 @@ extension _ReporteScreenView on _ReporteScreenState {
                     style: TextStyle(
                         fontSize: 11,
                         color: _filtroEstado == option.value
-                            ? Theme.of(context).colorScheme.onPrimary
+                            ? option.selectedForeground
                             : context.hg.mutedText)),
               ]),
             ),
@@ -702,7 +742,7 @@ extension _ReporteScreenView on _ReporteScreenState {
       ('por_cobrar', 'Por cobrar'),
       ('pendientes', 'Pendientes'),
       ('abonos', 'Abonos'),
-      ('vencidas', 'Atrasadas'),
+      ('vencidas', 'Vencidas'),
       ('pagados', 'Pagadas'),
       ('anuladas', 'Anuladas'),
     ];
@@ -720,7 +760,7 @@ extension _ReporteScreenView on _ReporteScreenState {
               visualDensity: VisualDensity.compact,
               labelStyle: TextStyle(
                 color: _filtroEstado == option.$1
-                    ? Theme.of(context).colorScheme.onPrimary
+                    ? _mobileFilterForeground(context, option.$1)
                     : context.hg.mutedText,
                 fontSize: 12,
                 fontWeight: _filtroEstado == option.$1
@@ -729,7 +769,7 @@ extension _ReporteScreenView on _ReporteScreenState {
               ),
               side: BorderSide(
                   color: Theme.of(context).colorScheme.outlineVariant),
-              selectedColor: context.hg.burgundy,
+              selectedColor: _mobileFilterBackground(context, option.$1),
               backgroundColor: context.hg.panel,
             ),
             const SizedBox(width: 7),
@@ -738,6 +778,30 @@ extension _ReporteScreenView on _ReporteScreenState {
       ),
     );
   }
+
+  Color _mobileFilterBackground(BuildContext context, String value) =>
+      switch (value) {
+        'todos' => context.hg.burgundy,
+        'por_cobrar' => context.hg.warningContainer,
+        'pendientes' => context.hg.pendingBackground,
+        'abonos' => context.hg.partialBackground,
+        'vencidas' => context.hg.overdueBackground,
+        'pagados' => context.hg.positiveContainer,
+        'anuladas' => context.hg.cancelledBackground,
+        _ => context.hg.panel,
+      };
+
+  Color _mobileFilterForeground(BuildContext context, String value) =>
+      switch (value) {
+        'todos' => Colors.white,
+        'por_cobrar' => context.hg.warning,
+        'pendientes' => context.hg.pendingForeground,
+        'abonos' => context.hg.partialForeground,
+        'vencidas' => context.hg.overdueForeground,
+        'pagados' => context.hg.positive,
+        'anuladas' => context.hg.cancelledForeground,
+        _ => context.hg.mutedText,
+      };
 
   Widget _filtroVendedorMovil() => HgSelectField<String>(
         isExpanded: true,

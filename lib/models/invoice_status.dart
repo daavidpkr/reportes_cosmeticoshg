@@ -60,7 +60,7 @@ InvoiceStatus invoiceStatusFromValues({
 }) {
   if (cancelled) return InvoiceStatus.cancelled;
   if (paid) return InvoiceStatus.paid;
-  final today = DateUtils.dateOnly(now ?? DateTime.now());
+  final today = DateUtils.dateOnly(now ?? fechaActualEcuador());
   if (balance > .005 && (overdue ?? (dueDate?.isBefore(today) == true))) {
     return InvoiceStatus.overdue;
   }
@@ -70,7 +70,7 @@ InvoiceStatus invoiceStatusFromValues({
 String invoiceStatusLabel(InvoiceStatus status) => switch (status) {
       InvoiceStatus.cancelled => 'Anulada',
       InvoiceStatus.paid => 'Pagada',
-      InvoiceStatus.overdue => 'Atrasada',
+      InvoiceStatus.overdue => 'Vencida',
       InvoiceStatus.partial => 'Abonada',
       InvoiceStatus.pending => 'Pendiente',
     };

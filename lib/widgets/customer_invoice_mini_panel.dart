@@ -28,7 +28,7 @@ class CustomerInvoiceMiniPanel extends StatelessWidget {
             children: [
               Row(children: [
                 Expanded(
-                    child: Text('Facturas atrasadas',
+                    child: Text('Facturas vencidas',
                         style: Theme.of(context).textTheme.titleLarge)),
                 IconButton(
                     tooltip: 'Cerrar',
@@ -41,7 +41,7 @@ class CustomerInvoiceMiniPanel extends StatelessWidget {
               const SizedBox(height: 10),
               Expanded(
                 child: invoices.isEmpty
-                    ? const Center(child: Text('No hay facturas atrasadas'))
+                    ? const Center(child: Text('No hay facturas vencidas'))
                     : ListView.separated(
                         itemCount: invoices.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
@@ -55,8 +55,8 @@ class CustomerInvoiceMiniPanel extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(12)),
                             title: Text('Factura ${invoice.invoiceNumber}'),
                             subtitle: Text(
-                                'Emision: ${_date(invoice.date)} · Vencimiento: ${_date(invoice.reminderDate)}\n'
-                                'Estado: ${invoice.overdue ? 'Atrasada' : invoice.status}'),
+                                'Emisión: ${_date(invoice.date)} · Vencimiento: ${_date(invoice.reminderDate)}\n'
+                                'Estado: ${invoice.overdue ? 'Vencida' : invoice.status}'),
                             trailing: Text(
                                 '\$${invoice.balance.toStringAsFixed(2)}',
                                 style: const TextStyle(

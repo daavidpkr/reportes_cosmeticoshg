@@ -162,7 +162,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
             : customer.paymentTermDays == _selectedTerm);
     final matchesStatus = _status == 'todos' ||
         (_status == 'atrasado' && customer.debt > .005 && customer.overdue) ||
-        (_status == 'cobrar' && customer.debt > .005 && !customer.overdue) ||
+        (_status == 'cobrar' && customer.debt > .005) ||
         (_status == 'dia' && customer.debt <= .005);
     return matchesQuery && matchesTerm && matchesStatus;
   }
@@ -539,7 +539,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
                         child: Row(children: [
                           for (final item in const [
                             ('todos', 'Todos'),
-                            ('atrasado', 'Atrasados'),
+                            ('atrasado', 'Con facturas vencidas'),
                             ('cobrar', 'Por cobrar'),
                             ('dia', 'Al día')
                           ])
@@ -548,6 +548,25 @@ class _ClientesScreenState extends State<ClientesScreen> {
                                 child: ChoiceChip(
                                     label: Text(item.$2),
                                     selected: _status == item.$1,
+                                    selectedColor: switch (item.$1) {
+                                      'todos' => context.hg.burgundy,
+                                      'atrasado' =>
+                                        context.hg.overdueBackground,
+                                      'cobrar' => context.hg.warningContainer,
+                                      _ => context.hg.positiveContainer,
+                                    },
+                                    labelStyle: TextStyle(
+                                      color: _status == item.$1
+                                          ? switch (item.$1) {
+                                              'todos' => Colors.white,
+                                              'atrasado' =>
+                                                context.hg.overdueForeground,
+                                              'cobrar' => context.hg.warning,
+                                              _ => context.hg.positive,
+                                            }
+                                          : context.hg.mutedText,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                     onSelected: (_) =>
                                         setState(() => _status = item.$1))),
                         ])),
@@ -928,7 +947,7 @@ class _ReferenceCustomerCard extends StatelessWidget {
     final status = customer.debt <= .005
         ? 'Al día'
         : customer.overdue
-            ? 'Atrasado'
+            ? 'Vencido'
             : 'Por cobrar';
     final overdueSummary = customer.overdueDebt != null &&
             customer.overdueInvoiceCount != null &&

@@ -33,11 +33,11 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Facturas atrasadas'), findsOneWidget);
+    expect(find.text('Facturas vencidas'), findsOneWidget);
     expect(find.text('1 facturas vencidas'), findsOneWidget);
     expect(find.text(r'Saldo atrasado: $75.00'), findsOneWidget);
     expect(find.text('Factura F-001'), findsOneWidget);
-    expect(find.textContaining('Estado: Atrasada'), findsOneWidget);
+    expect(find.textContaining('Estado: Vencida'), findsOneWidget);
     expect(find.textContaining('Vencimiento:'), findsOneWidget);
   });
 
@@ -49,7 +49,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('No hay facturas atrasadas'), findsOneWidget);
+    expect(find.text('No hay facturas vencidas'), findsOneWidget);
     expect(find.textContaining('Factura '), findsNothing);
   });
 }

@@ -74,14 +74,14 @@ class CalendarDayCell extends StatelessWidget {
                   decoration: today
                       ? BoxDecoration(
                           color: selected
-                              ? scheme.onPrimary
+                              ? scheme.surface
                               : scheme.secondaryContainer,
                           shape: BoxShape.circle)
                       : null,
                   child: Text('${day.day}',
                       style: TextStyle(
                         color: selected
-                            ? scheme.onPrimary
+                            ? scheme.onSurface
                             : today
                                 ? scheme.onSecondaryContainer
                                 : currentMonth

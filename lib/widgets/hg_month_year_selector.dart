@@ -74,13 +74,13 @@ class HgMonthYearSelector extends StatelessWidget {
     return Builder(
       builder: (fieldContext) => Semantics(
         button: true,
-        label: '${base.labelText ?? 'Reporte'}: $label',
+        label: label,
         child: InkWell(
           borderRadius: BorderRadius.circular(HgMenuMetrics.outerRadius),
           onTap: () => _open(fieldContext),
           child: InputDecorator(
             decoration: base.copyWith(
-              labelText: base.labelText ?? 'Reporte',
+              labelText: base.labelText,
               prefixIcon: base.prefixIcon ??
                   Icon(Icons.calendar_today_outlined,
                       color: context.hg.mutedText, size: 19),
@@ -222,7 +222,7 @@ class _PeriodMenuState extends State<_PeriodMenu> {
   }
 
   Widget _header() => Material(
-      color: const Color(0xFF7A1F3D),
+      color: context.hg.burgundy,
       borderRadius: BorderRadius.circular(11),
       child: InkWell(
         onTap: _year == null ? null : () => setState(() => _year = null),
@@ -243,7 +243,7 @@ class _PeriodMenuState extends State<_PeriodMenu> {
   Widget _row(String label, bool selected, VoidCallback onTap,
           {String? detail, bool arrow = false}) =>
       Material(
-        color: selected ? const Color(0xFF7A1F3D) : Colors.transparent,
+        color: selected ? context.hg.burgundy : Colors.transparent,
         borderRadius: BorderRadius.circular(HgMenuMetrics.optionRadius),
         child: InkWell(
           borderRadius: BorderRadius.circular(HgMenuMetrics.optionRadius),
@@ -269,8 +269,8 @@ class _PeriodMenuState extends State<_PeriodMenu> {
                                   : context.hg.mutedText,
                               fontSize: 12)),
                     if (arrow)
-                      const Icon(Icons.chevron_right,
-                          size: 20, color: Color(0xFFC9A8D4))
+                      Icon(Icons.chevron_right,
+                          size: 20, color: context.hg.lilac)
                     else if (selected)
                       const Icon(Icons.check, size: 18, color: Colors.white),
                   ]))),

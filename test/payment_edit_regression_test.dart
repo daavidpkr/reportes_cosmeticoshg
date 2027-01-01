@@ -23,6 +23,19 @@ class _Payments extends ReportPaymentsService {
 }
 
 void main() {
+  test('serializa y restaura la fecha programada efectiva', () {
+    final row = FilaVenta(
+      numero: 9,
+      referencia: 'org-a-9',
+      venta: 100,
+      scheduledDate: DateTime(2026, 12, 31),
+    );
+
+    final restored = FilaVenta.fromJson(row.toJson());
+
+    expect(restored.scheduledDate, DateTime(2026, 12, 31));
+  });
+
   test('permite editar un abono existente aunque la factura esté pagada',
       () async {
     final service = _Payments();

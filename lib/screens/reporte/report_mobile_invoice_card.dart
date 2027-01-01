@@ -65,7 +65,7 @@ class ReportMobileInvoiceCard extends StatelessWidget {
                 : data.partialPayment
                     ? 'Abono'
                     : 'Pendiente');
-    final overdue = status == 'Atrasada' || status == 'Vencida';
+    final overdue = status == 'Vencida';
     final colors = context.hg;
     final color = status == 'Anulada'
         ? colors.cancelledBorder

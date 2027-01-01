@@ -269,6 +269,7 @@ class FilaVenta {
         'venta': venta,
         'paymentTermDays': paymentTermDays,
         'customerId': customerId,
+        'scheduledDate': scheduledDate?.toIso8601String(),
         'operationalStatus': operationalStatus,
         'abonos': abonos.map((item) => item.toJson()).toList(),
       };
@@ -285,6 +286,8 @@ class FilaVenta {
         venta: (json['venta'] as num?)?.toDouble() ?? 0,
         paymentTermDays: (json['paymentTermDays'] as num?)?.toInt(),
         customerId: json['customerId']?.toString(),
+        scheduledDate:
+            DateTime.tryParse(json['scheduledDate']?.toString() ?? ''),
         operationalStatus: json['operationalStatus']?.toString() ?? '',
         abonos: (json['abonos'] as List<dynamic>? ?? const [])
             .map((item) => Abono.fromJson(item as Map<String, dynamic>))

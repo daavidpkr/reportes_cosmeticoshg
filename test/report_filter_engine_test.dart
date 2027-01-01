@@ -17,6 +17,7 @@ void main() {
     List<Abono>? payments,
     String status = 'normal',
     int? paymentTerm,
+    DateTime? scheduledDate,
   }) =>
       FilaVenta(
         numero: number,
@@ -27,6 +28,7 @@ void main() {
         venta: sale,
         operationalStatus: status,
         paymentTermDays: paymentTerm,
+        scheduledDate: scheduledDate,
         abonos: payments,
       );
 
@@ -163,6 +165,37 @@ void main() {
           criteria: const ReportFilterCriteria(status: 'por_cobrar'),
         )),
         [1],
+      );
+    });
+
+    test('Vencidas incluye abonos parciales y Por cobrar las conserva', () {
+      final rows = [
+        row(1,
+            sale: 100,
+            payments: [Abono(valor: 25), Abono()],
+            scheduledDate: DateTime(2026, 10, 31)),
+        row(2, sale: 100, scheduledDate: DateTime(2027, 1, 1)),
+      ];
+
+      expect(
+        numbers(engine.filter(
+          rows: rows,
+          criteria: ReportFilterCriteria(
+            status: 'vencidas',
+            now: DateTime(2027, 1, 1),
+          ),
+        )),
+        [1],
+      );
+      expect(
+        numbers(engine.filter(
+          rows: rows,
+          criteria: ReportFilterCriteria(
+            status: 'por_cobrar',
+            now: DateTime(2027, 1, 1),
+          ),
+        )),
+        [1, 2],
       );
     });
 

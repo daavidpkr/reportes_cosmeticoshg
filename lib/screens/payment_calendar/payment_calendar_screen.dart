@@ -128,9 +128,6 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     _searchFocus.addListener(_searchFocusChanged);
     paymentCalendarRefresh.addListener(_externalRefresh);
     controller.load();
-    if (controller.selectedDay == null) {
-      controller.select(fechaActualEcuador());
-    }
   }
 
   void _externalRefresh() => controller.load(refresh: true);
@@ -621,7 +618,12 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
     final total = monthEntries.fold<double>(0, (sum, e) => sum + e.balance);
     final overdueTotal = overdue.fold<double>(0, (sum, e) => sum + e.balance);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox.shrink(child: Text('Calendario de cobros')),
+      Text('Calendario de cobros',
+          style: Theme.of(context)
+              .textTheme
+              .titleLarge
+              ?.copyWith(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
       Row(children: [
         _headButton(Icons.chevron_left, 'Mes anterior', () => _moveMonth(-1)),
         Expanded(
@@ -632,9 +634,7 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
           selectedMonth: month.month,
           hierarchicalOnChanged: (year, selectedMonth) {
             if (year == null || selectedMonth == null) return;
-            controller.visibleMonth = DateTime(year, selectedMonth);
-            controller.selectedDay = null;
-            controller.load();
+            controller.selectMonth(DateTime(year, selectedMonth));
           },
           decoration: const InputDecoration(
             border: InputBorder.none,
@@ -1092,7 +1092,8 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
   }
 
   Widget _detailPanel(BuildContext context, {required bool mobile}) {
-    final day = controller.selectedDay ?? dateOnly(fechaActualEcuador());
+    final day = controller.selectedDay ??
+        DateTime(controller.visibleMonth.year, controller.visibleMonth.month);
     final entries =
         controller.grouped[dateOnly(day)] ?? const <PaymentCalendarEntry>[];
     final pending = entries.where((e) => e.balance > .005).toList();

@@ -742,7 +742,7 @@ class _InvoiceMiniPanel extends StatelessWidget {
                 Expanded(
                     child: Text(
                         overdueOnly
-                            ? 'Facturas atrasadas'
+                            ? 'Facturas vencidas'
                             : 'Facturas pendientes',
                         style: Theme.of(context).textTheme.titleLarge)),
                 IconButton(
@@ -789,7 +789,7 @@ class _InvoiceMiniPanel extends StatelessWidget {
                                               .bodySmall),
                                       Text(
                                           overdue
-                                              ? 'Atrasada'
+                                              ? 'Vencida'
                                               : 'Dentro del plazo',
                                           style: TextStyle(
                                               color: overdue

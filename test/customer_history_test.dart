@@ -64,7 +64,7 @@ void main() {
     expect(page.summary.partialInvoices, 1);
     expect(page.summary.overdueBalance, 150);
     expect(page.invoices.map((item) => item.status),
-        ['Pagada', 'Atrasada', 'Anulada']);
+        ['Pagada', 'Vencida', 'Anulada']);
     expect(page.invoices[1].payments.single.receiptNumber, 2);
     expect(page.invoices[1].operationalStatus, 'normal');
   });

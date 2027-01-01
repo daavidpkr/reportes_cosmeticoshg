@@ -754,6 +754,10 @@ List<FilaVenta> construirFilasConsolidadas({
       venta: (factura['venta'] as num?)?.toDouble() ?? 0,
       paymentTermDays: _paymentTermFromInvoice(factura),
       customerId: _customerIdFromInvoice(factura),
+      scheduledDate: DateTime.tryParse(
+          (dato['fecha_programada'] ?? factura['fecha_programada'])
+                  ?.toString() ??
+              ''),
       operationalStatus: factura['operational_status']?.toString() ?? 'normal',
       abonos: pagos,
     );

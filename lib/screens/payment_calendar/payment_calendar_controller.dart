@@ -7,12 +7,17 @@ import '../../services/payment_calendar_repository.dart';
 
 class PaymentCalendarController extends ChangeNotifier {
   PaymentCalendarController(
-      {required this.repository, DateTime? initialMonth, DateTime? initialDate})
-      : visibleMonth = DateTime((initialMonth ?? DateTime.now()).year,
-            (initialMonth ?? DateTime.now()).month),
+      {required this.repository,
+      DateTime? initialMonth,
+      DateTime? initialDate,
+      DateTime Function()? todayProvider})
+      : _todayProvider = todayProvider ?? fechaActualEcuador,
+        visibleMonth = DateTime((initialMonth ?? fechaActualEcuador()).year,
+            (initialMonth ?? fechaActualEcuador()).month),
         selectedDay = initialDate == null ? null : dateOnly(initialDate);
 
   final PaymentCalendarDataSource repository;
+  final DateTime Function() _todayProvider;
   DateTime visibleMonth;
   DateTime? selectedDay;
   bool loading = false;
@@ -23,6 +28,8 @@ class PaymentCalendarController extends ChangeNotifier {
   final Map<String, List<PaymentCalendarEntry>> _cache = {};
   Future<void>? _activeLoad;
   String? _loadedKey;
+  int _loadGeneration = 0;
+  bool _autoSelectOnLoad = false;
 
   Map<DateTime, List<PaymentCalendarEntry>> get grouped => _grouped;
   String get _key => '${visibleMonth.year}-${visibleMonth.month}';
@@ -37,12 +44,15 @@ class PaymentCalendarController extends ChangeNotifier {
   }
 
   Future<void> _load({required bool refresh}) async {
+    final generation = ++_loadGeneration;
     if (refresh || availableMonthsByYear.isEmpty) {
       await _loadAvailableMonths();
     }
-    if (!refresh && _cache.containsKey(_key)) {
-      _setEntries(_cache[_key]!);
-      _loadedKey = _key;
+    final requestedKey = _key;
+    if (!refresh && _cache.containsKey(requestedKey)) {
+      _setEntries(_cache[requestedKey]!);
+      _loadedKey = requestedKey;
+      _ensureSelection();
       error = null;
       notifyListeners();
       return;
@@ -51,18 +61,21 @@ class PaymentCalendarController extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      final requestedKey = _key;
       final loaded = await repository.listMonth(visibleMonth);
       _cache[requestedKey] = loaded;
-      if (requestedKey == _key) {
+      if (generation == _loadGeneration && requestedKey == _key) {
         _setEntries(loaded);
         _loadedKey = requestedKey;
+        _ensureSelection();
       }
     } catch (_) {
+      if (generation != _loadGeneration) return;
       error = 'No fue posible cargar el calendario. Inténtalo nuevamente.';
     } finally {
-      loading = false;
-      notifyListeners();
+      if (generation == _loadGeneration) {
+        loading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -92,15 +105,22 @@ class PaymentCalendarController extends ChangeNotifier {
   }
 
   Future<void> moveMonth(int offset) async {
-    visibleMonth = DateTime(visibleMonth.year, visibleMonth.month + offset);
-    selectedDay = null;
-    await load();
+    await selectMonth(DateTime(visibleMonth.year, visibleMonth.month + offset));
   }
 
   Future<void> today() async {
-    final now = fechaActualEcuador();
-    visibleMonth = DateTime(now.year, now.month);
-    selectedDay = dateOnly(now);
+    final now = dateOnly(_todayProvider());
+    await selectMonth(DateTime(now.year, now.month), explicitDay: now);
+  }
+
+  Future<void> selectMonth(DateTime month, {DateTime? explicitDay}) async {
+    visibleMonth = DateTime(month.year, month.month);
+    selectedDay = explicitDay == null ? null : dateOnly(explicitDay);
+    _autoSelectOnLoad = true;
+    // Do not let a previous month's rows remain visible during a new load.
+    entries = const [];
+    _grouped = const {};
+    _loadedKey = null;
     await load();
   }
 
@@ -186,5 +206,31 @@ class PaymentCalendarController extends ChangeNotifier {
   void _setEntries(List<PaymentCalendarEntry> value) {
     entries = value;
     _grouped = entriesByDay(value);
+  }
+
+  void _ensureSelection() {
+    if (!_autoSelectOnLoad && selectedDay == null) return;
+    final today = dateOnly(_todayProvider());
+    if (selectedDay != null &&
+        selectedDay!.year == visibleMonth.year &&
+        selectedDay!.month == visibleMonth.month) {
+      _autoSelectOnLoad = false;
+      return;
+    }
+    if (visibleMonth.year == today.year && visibleMonth.month == today.month) {
+      selectedDay = today;
+      _autoSelectOnLoad = false;
+      return;
+    }
+    final firstWithEntries = entries
+        .map((entry) => dateOnly(entry.reminderDate))
+        .where((day) =>
+            day.year == visibleMonth.year && day.month == visibleMonth.month)
+        .toList()
+      ..sort();
+    selectedDay = firstWithEntries.isEmpty
+        ? DateTime(visibleMonth.year, visibleMonth.month)
+        : firstWithEntries.first;
+    _autoSelectOnLoad = false;
   }
 }

@@ -12,6 +12,7 @@ class ReportFilterCriteria {
     this.sortColumn,
     this.sortAscending = true,
     this.cancelledSellerOption = 'ANULADA',
+    this.now,
   });
 
   final String query;
@@ -22,6 +23,7 @@ class ReportFilterCriteria {
   final String? sortColumn;
   final bool sortAscending;
   final String cancelledSellerOption;
+  final DateTime? now;
 }
 
 /// Motor puro para búsqueda, filtros y orden de filas de reportes.
@@ -65,7 +67,7 @@ class ReportFilterEngine {
           row.paymentTermDays?.toString() != criteria.paymentTerm) {
         return false;
       }
-      final status = invoiceStatus(row);
+      final status = invoiceStatus(row, now: criteria.now);
       return switch (criteria.status) {
         'por_cobrar' => !row.anulada && row.saldo > .005,
         'pagados' => status == InvoiceStatus.paid,
