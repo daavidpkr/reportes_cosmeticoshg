@@ -73,6 +73,7 @@ import 'vendedores_screen.dart';
 import '../services/diagnostic_logger.dart';
 import '../services/payment_receipt_png_service.dart';
 import '../services/payment_completion.dart';
+import '../services/offline_confirmed_cache.dart';
 import '../widgets/payment_receipt_prompt.dart';
 import '../widgets/hg_menu_widgets.dart';
 
@@ -296,7 +297,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   final _facturas = FacturasStore.instance;
   final _exporter = ReporteExporter();
   late final VendedoresStore _vendedores;
-  final _reportes = ReportesStore();
+  late final ReportesStore _reportes;
   late final ReportFiltersController _filtersController;
   static const _filterEngine = ReportFilterEngine();
   late final ReportNavigationController _navigationController;
@@ -376,12 +377,25 @@ class _ReporteScreenState extends State<ReporteScreen>
     _filtersController = ReportFiltersController();
     _navigationController = ReportNavigationController();
     _navigationController.addListener(_onNavigationChanged);
+    final user = Supabase.instance.client.auth.currentUser;
+    final metadata = {...?user?.appMetadata, ...?user?.userMetadata};
+    final projectId =
+        Uri.tryParse(Supabase.instance.client.rest.url)?.host ?? 'unknown';
+    final organizationId = metadata['organization_id']?.toString() ?? '';
+    _reportes = ReportesStore(
+      cacheScope: OfflineCacheScope(
+        projectId: projectId,
+        userId: user?.id ?? '',
+        organizationId: organizationId,
+      ),
+    );
     _vendedores = widget.vendedoresStore ?? VendedoresStore();
     _supabaseReportes = widget.reportesService ?? SupabaseReportesService();
     _syncController = ReportSyncController(
       service: SupabaseReportSyncService(_supabaseReportes),
       reports: ReportesStoreSyncAdapter(_reportes),
       vendors: VendedoresSyncAdapter(_vendedores),
+      loadCachedReports: _reportes.cargarDesdeCache,
     );
     _realtimeController = ReportRealtimeController(
       service: SupabaseReportRealtimeService(_supabaseReportes),

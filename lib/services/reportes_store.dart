@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/factura.dart';
 import '../models/fila_venta.dart';
+import 'offline_confirmed_cache.dart';
 
 class ReporteMensual {
   ReporteMensual({
@@ -51,7 +52,11 @@ class ReporteMensual {
 }
 
 class ReportesStore {
+  ReportesStore({this.cacheScope});
+
   static const _claveActivo = 'reporte_mensual_activo';
+  static const _cacheEntity = 'monthly_reports';
+  final OfflineCacheScope? cacheScope;
   final List<ReporteMensual> reportes = [];
   late ReporteMensual activo;
 
@@ -69,6 +74,16 @@ class ReportesStore {
       reportes.add(ReporteMensual(anio: anio, mes: mes));
     }
 
+    final scope = cacheScope;
+    if (scope != null && scope.isValid) {
+      await OfflineConfirmedCache.instance.replace(
+        entity: _cacheEntity,
+        scope: scope,
+        items: datos,
+        complete: true,
+      );
+    }
+
     reportes.sort((a, b) => a.id.compareTo(b.id));
 
     if (reportes.isEmpty) {
@@ -81,6 +96,20 @@ class ReportesStore {
 
     activo =
         reportes.where((e) => e.id == idActivo).firstOrNull ?? reportes.last;
+  }
+
+  Future<bool> cargarDesdeCache() async {
+    final scope = cacheScope;
+    if (scope == null || !scope.isValid) return false;
+    final cached = await OfflineConfirmedCache.instance.read(
+      entity: _cacheEntity,
+      scope: scope,
+    );
+    if (cached == null || !cached.complete || cached.items.isEmpty) {
+      return false;
+    }
+    await cargarDesdeNube(cached.items);
+    return true;
   }
 
   bool crear(int anio, int mes) {

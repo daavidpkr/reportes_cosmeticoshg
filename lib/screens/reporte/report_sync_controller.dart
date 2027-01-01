@@ -96,16 +96,19 @@ class ReportSyncController extends ChangeNotifier {
     required ReportSyncReportsStore reports,
     required ReportSyncVendorsStore vendors,
     Future<void> Function()? refreshSession,
+    Future<bool> Function()? loadCachedReports,
   })  : _service = service,
         _reports = reports,
         _vendors = vendors,
         _refreshSession = refreshSession ??
-            (() => Supabase.instance.client.auth.refreshSession());
+            (() => Supabase.instance.client.auth.refreshSession()),
+        _loadCachedReports = loadCachedReports;
 
   final ReportSyncService _service;
   final ReportSyncReportsStore _reports;
   final ReportSyncVendorsStore _vendors;
   final Future<void> Function() _refreshSession;
+  final Future<bool> Function()? _loadCachedReports;
   bool _loading = false;
   bool _refreshing = false;
   int _generation = 0;
@@ -221,6 +224,19 @@ class ReportSyncController extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (error) {
+      if (initial && _loadCachedReports != null) {
+        try {
+          final loaded = await _loadCachedReports!();
+          if (loaded && !_disposed && generation == _generation) {
+            _hasConfirmedReports = true;
+            _error = error;
+            notifyListeners();
+            return true;
+          }
+        } catch (_) {
+          // The original remote error remains the useful diagnostic.
+        }
+      }
       await DiagnosticLogger.instance.error(
           'Sincronización', 'No se pudieron cargar los reportes',
           error: error);
