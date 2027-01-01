@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import '../services/offline_store.dart';
+import '../services/offline_preparation_coordinator.dart';
 
 class OfflineSyncCenterScreen extends StatefulWidget {
-  const OfflineSyncCenterScreen({this.onSync, super.key});
+  const OfflineSyncCenterScreen({this.onSync, this.preparation, super.key});
 
   final Future<void> Function()? onSync;
+  final OfflinePreparationCoordinator? preparation;
 
   @override
   State<OfflineSyncCenterScreen> createState() =>
@@ -15,11 +17,21 @@ class _OfflineSyncCenterScreenState extends State<OfflineSyncCenterScreen> {
   List<OfflineOperation> _operations = const [];
   bool _loading = true;
   bool _syncing = false;
+  bool _preparing = false;
+  OfflinePreparationSnapshot? _preparationSnapshot;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadPreparation();
+  }
+
+  Future<void> _loadPreparation() async {
+    final coordinator = widget.preparation;
+    if (coordinator == null) return;
+    final snapshot = await coordinator.snapshot();
+    if (mounted) setState(() => _preparationSnapshot = snapshot);
   }
 
   Future<void> _load() async {
@@ -40,6 +52,31 @@ class _OfflineSyncCenterScreenState extends State<OfflineSyncCenterScreen> {
     } finally {
       if (mounted) setState(() => _syncing = false);
     }
+  }
+
+  Future<void> _prepare({required bool resume}) async {
+    final coordinator = widget.preparation;
+    if (coordinator == null || _preparing) return;
+    setState(() => _preparing = true);
+    try {
+      final snapshot = await coordinator.prepare(
+        resume: resume,
+        onProgress: (value) {
+          if (mounted) setState(() => _preparationSnapshot = value);
+        },
+      );
+      if (mounted) setState(() => _preparationSnapshot = snapshot);
+    } finally {
+      if (mounted) setState(() => _preparing = false);
+    }
+  }
+
+  Future<void> _retryPreparation() async {
+    final coordinator = widget.preparation;
+    if (coordinator == null) return;
+    await coordinator.retryRecoverable();
+    await _loadPreparation();
+    await _prepare(resume: true);
   }
 
   @override
@@ -77,7 +114,64 @@ class _OfflineSyncCenterScreenState extends State<OfflineSyncCenterScreen> {
                 _count('Conflictos', conflicts, Icons.warning_amber_outlined),
                 _count(
                     'Requieren revisión', review, Icons.rate_review_outlined),
+                if (_preparationSnapshot case final snapshot?) ...[
+                  const Divider(),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(snapshot.prepared
+                        ? Icons.check_circle_outline
+                        : Icons.cloud_download_outlined),
+                    title: Text(snapshot.prepared
+                        ? 'Preparado para trabajar offline'
+                        : 'Preparación offline incompleta'),
+                    subtitle: Text(
+                        '${snapshot.completedCount}/${snapshot.totalCount} entidades completas · ${(snapshot.progress * 100).toStringAsFixed(0)}%'),
+                  ),
+                  for (final task in snapshot.tasks)
+                    ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.only(left: 16),
+                      title: Text(task.id),
+                      trailing: Text(task.complete
+                          ? '${task.count} · completo'
+                          : task.status == 'error'
+                              ? 'Error'
+                              : task.status),
+                      subtitle: task.error == null ? null : Text(task.error!),
+                    ),
+                  if (snapshot.lastSuccessfulAt != null)
+                    Text('Última preparación: ${snapshot.lastSuccessfulAt}'),
+                ],
                 const SizedBox(height: 16),
+                if (widget.preparation != null)
+                  FilledButton.icon(
+                    onPressed: _preparing
+                        ? null
+                        : () => _prepare(
+                            resume: _preparationSnapshot?.prepared != true),
+                    icon: _preparing
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(_preparationSnapshot?.running == true
+                            ? Icons.play_arrow
+                            : Icons.download_for_offline_outlined),
+                    label: Text(_preparationSnapshot?.running == true
+                        ? 'Reanudar descarga'
+                        : 'Preparar información offline'),
+                  ),
+                if (widget.preparation != null &&
+                    _preparationSnapshot?.tasks
+                            .any((task) => task.status == 'error') ==
+                        true)
+                  TextButton.icon(
+                    onPressed: _preparing ? null : _retryPreparation,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Reintentar errores recuperables'),
+                  ),
+                const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: _syncing ? null : _sync,
                   icon: _syncing

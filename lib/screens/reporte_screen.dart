@@ -74,6 +74,8 @@ import '../services/diagnostic_logger.dart';
 import '../services/payment_receipt_png_service.dart';
 import '../services/payment_completion.dart';
 import '../services/offline_confirmed_cache.dart';
+import '../services/offline_preparation_coordinator.dart';
+import '../services/offline_production_preparation.dart';
 import '../widgets/payment_receipt_prompt.dart';
 import '../widgets/hg_menu_widgets.dart';
 
@@ -302,6 +304,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   static const _filterEngine = ReportFilterEngine();
   late final ReportNavigationController _navigationController;
   late final SupabaseReportesService _supabaseReportes;
+  OfflinePreparationCoordinator? _offlinePreparation;
   late final ReportSyncController _syncController;
   late final ReportRealtimeController _realtimeController;
   late final ReportPeriodController _periodController;
@@ -391,6 +394,13 @@ class _ReporteScreenState extends State<ReporteScreen>
     );
     _vendedores = widget.vendedoresStore ?? VendedoresStore();
     _supabaseReportes = widget.reportesService ?? SupabaseReportesService();
+    final offlineScope = _reportes.offlineScope;
+    if (offlineScope?.isValid == true) {
+      _offlinePreparation = OfflineProductionPreparation(
+        client: Supabase.instance.client,
+        scope: offlineScope!,
+      ).createCoordinator();
+    }
     _syncController = ReportSyncController(
       service: SupabaseReportSyncService(_supabaseReportes),
       reports: ReportesStoreSyncAdapter(_reportes),
@@ -2385,7 +2395,9 @@ class _ReporteScreenState extends State<ReporteScreen>
           _barraSuperior(),
           Expanded(
             child: _vistaCentroSincronizacion
-                ? OfflineSyncCenterScreen(onSync: _actualizarDesdeSupabase)
+                ? OfflineSyncCenterScreen(
+                    onSync: _actualizarDesdeSupabase,
+                    preparation: _offlinePreparation)
                 : _vistaDiagnostico
                     ? const DiagnosticLogsScreen()
                     : _vistaCatalogos

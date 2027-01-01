@@ -942,7 +942,9 @@ extension _ReporteScreenView on _ReporteScreenState {
 
   Widget _vistaMovilBody() => _vistaCentroSincronizacion
       ? SafeArea(
-          child: OfflineSyncCenterScreen(onSync: _actualizarDesdeSupabase))
+          child: OfflineSyncCenterScreen(
+              onSync: _actualizarDesdeSupabase,
+              preparation: _offlinePreparation))
       : _vistaDiagnostico
           ? const SafeArea(child: DiagnosticLogsScreen())
           : _vistaCatalogos
