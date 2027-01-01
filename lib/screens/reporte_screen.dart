@@ -663,10 +663,33 @@ class _ReporteScreenState extends State<ReporteScreen>
 
   Future<void> _recuperarYEscucharReporteActivo() async {
     final target = _realtimeTarget;
-    if (target != null) await _realtimeController.reconnect(target);
+    if (target == null) return;
+    await _realtimeController.reconnect(target);
+    if (_realtimeController.lastRows == null) {
+      final scope = _reportes.cacheScope;
+      if (scope != null && scope.isValid) {
+        final cached = await OfflineConfirmedCache.instance.read(
+          entity: 'report_rows:${target.id}',
+          scope: scope,
+        );
+        if (cached != null && cached.items.isNotEmpty && mounted) {
+          _onRealtimeRows(cached.items);
+        }
+      }
+    }
   }
 
   void _onRealtimeRows(List<Map<String, dynamic>> datos) {
+    final scope = _reportes.cacheScope;
+    final reportId = _reportes.activo.id;
+    if (scope != null && scope.isValid) {
+      unawaited(OfflineConfirmedCache.instance.replace(
+        entity: 'report_rows:$reportId',
+        scope: scope,
+        items: datos,
+        complete: true,
+      ));
+    }
     _aplicarFilasRealtime(datos, _reportes.activo);
   }
 

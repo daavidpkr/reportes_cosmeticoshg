@@ -70,6 +70,7 @@ class ReportRealtimeController extends ChangeNotifier {
   }
 
   Future<void> reconnect(ReportRealtimeTarget target) async {
+    if (_target?.id != target.id) _lastRows = null;
     _target = target;
     final generation = ++_generation;
     await _cancelSubscription();

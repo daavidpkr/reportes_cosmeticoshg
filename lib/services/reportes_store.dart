@@ -57,6 +57,8 @@ class ReportesStore {
   static const _claveActivo = 'reporte_mensual_activo';
   static const _cacheEntity = 'monthly_reports';
   final OfflineCacheScope? cacheScope;
+
+  OfflineCacheScope? get offlineScope => cacheScope;
   final List<ReporteMensual> reportes = [];
   late ReporteMensual activo;
 
