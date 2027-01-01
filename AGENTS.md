@@ -41,6 +41,17 @@ Comprobar con `gh --version`, `gh auth status`, `npx supabase --version`, `npx s
 
 No declarar una tarea completada sin evidencia suficiente. Ejecutar las pruebas aplicables, `flutter analyze --no-pub`, `git diff --check`, builds requeridos y revisar regresiones visuales/responsive. No eliminar pruebas ni alterar expectativas solo para obtener una suite verde.
 
+## Determinismo temporal en pruebas
+
+- Las pruebas automatizadas deben ser independientes del día, mes, año y zona horaria del equipo ejecutor.
+- No combinar `DateTime.now()` con resultados esperados pertenecientes a un mes o año fijo.
+- Utilizar relojes controlados, fechas inyectables o fixtures temporales deterministas cuando corresponda.
+- Mantener la fecha civil de Ecuador continental como referencia para cobros, abonos y vencimientos.
+- Probar transiciones de mes, año y medianoche, incluidos último día de mes y años bisiestos.
+- Las pruebas de fechas históricas deben conservar las fechas realmente registradas.
+- No alterar la lógica de producción únicamente para satisfacer una prueba mal construida.
+- No eliminar ni desactivar pruebas para conseguir resultados exitosos.
+
 ## Codificación UTF-8, ortografía y calidad lingüística
 
 - Utilizar UTF-8 sin BOM en todos los archivos de texto del proyecto cuando el formato lo permita: Dart, Kotlin, HTML, CSS, JavaScript, TypeScript, JSON, YAML, SQL, XML, Markdown y scripts.
@@ -50,3 +61,4 @@ No declarar una tarea completada sin evidencia suficiente. Ejecutar las pruebas 
 - No renombrar identificadores, columnas, claves, rutas ni contratos internos únicamente para corregir textos visibles.
 - Ejecutar localmente `dart run tool/validate_text_quality.dart` antes de validar o publicar cambios. El validador debe informar archivo, línea y problema, devolver un código distinto de cero ante infracciones reales y no modificar los archivos analizados.
 - No cambiar masivamente datos históricos ni nombres propios. Preservar texto original y permitir búsquedas insensibles a tildes cuando corresponda; documentar cualquier dato histórico corrupto antes de repararlo.
+- Los datos comerciales y de contacto de un perfil que hayan sido editados explícitamente por un usuario autorizado desde la aplicación prevalecerán sobre los valores importados posteriormente desde facturas. Esta prioridad se aplica individualmente por campo y no modifica los documentos originales.

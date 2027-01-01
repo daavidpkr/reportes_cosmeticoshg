@@ -833,6 +833,7 @@ InvoiceDetailSnapshot invoiceDetailSnapshotFromJson(Map<String, dynamic> data) {
     'metodos_pago_abonos': data['payment_methods'],
     'numeros_cheque_abonos': data['check_numbers'],
     'bancos_emisores_abonos': data['payment_banks'],
+    'fechas_cheque_abonos': data['check_dates'],
     'plazo_pago_dias': data['payment_term_days'],
     'fecha_programada': data['scheduled_date'],
   });
@@ -882,7 +883,7 @@ GlobalInvoiceRow globalInvoiceRowFromJson(Map<String, dynamic> data) {
       : const [];
   final checkDates = data['fechas_cheque_abonos'] is List
       ? data['fechas_cheque_abonos'] as List
-      : const [];
+      : (data['check_dates'] is List ? data['check_dates'] as List : const []);
   final payments = List<Abono>.generate(amounts.length, (index) {
     final payment = Abono(
       valor: (amounts[index] as num?)?.toDouble() ?? 0,

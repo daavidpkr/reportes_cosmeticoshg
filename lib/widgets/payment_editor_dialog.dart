@@ -64,6 +64,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   String invoiceLabel = '',
   String deleteSemanticLabel = 'Eliminar pago',
   bool defaultDateToToday = false,
+  DateTime Function() todayInEcuador = fechaActualEcuador,
 }) async {
   final amountController = TextEditingController(
     text: initialPayment.valor == 0
@@ -81,8 +82,8 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   );
   final commentFocusNode = FocusNode();
   final formKey = GlobalKey<FormState>();
-  DateTime? paymentDate = initialPayment.fecha ??
-      (defaultDateToToday ? fechaActualEcuador() : null);
+  DateTime? paymentDate =
+      initialPayment.fecha ?? (defaultDateToToday ? todayInEcuador() : null);
   DateTime? checkDate = initialPayment.fechaCheque;
   var fullPayment = initialFullPayment || lockFullPayment;
   var saving = false;
@@ -280,7 +281,7 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                         onPressed: () async {
                           final picked = await showDatePicker(
                             context: context,
-                            initialDate: paymentDate ?? fechaActualEcuador(),
+                            initialDate: paymentDate ?? todayInEcuador(),
                             firstDate: DateTime(2000),
                             lastDate: DateTime(2100),
                             helpText: 'Fecha del abono',
@@ -427,9 +428,8 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
                           onPressed: () async {
                             final picked = await showDatePicker(
                               context: context,
-                              initialDate: checkDate ??
-                                  paymentDate ??
-                                  fechaActualEcuador(),
+                              initialDate:
+                                  checkDate ?? paymentDate ?? todayInEcuador(),
                               firstDate: DateTime(2000),
                               lastDate: DateTime(2100),
                               helpText: 'Fecha del cheque',

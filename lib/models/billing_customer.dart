@@ -21,6 +21,7 @@ class BillingCustomer {
     this.pendingInvoiceCount,
     this.nextCollectionDate,
     this.overdue = false,
+    this.manualFields = const <String>{},
   });
   final String id;
   final String name;
@@ -39,6 +40,7 @@ class BillingCustomer {
   final int? pendingInvoiceCount;
   final DateTime? nextCollectionDate;
   final bool overdue;
+  final Set<String> manualFields;
   bool get configured => paymentTermDays != null;
 
   BillingCustomer copyWith({
@@ -68,6 +70,7 @@ class BillingCustomer {
         pendingInvoiceCount: pendingInvoiceCount,
         nextCollectionDate: nextCollectionDate,
         overdue: overdue,
+        manualFields: manualFields,
       );
 
   factory BillingCustomer.fromJson(Map<String, dynamic> json) =>
@@ -99,6 +102,10 @@ class BillingCustomer {
         nextCollectionDate:
             DateTime.tryParse(json['next_collection_date']?.toString() ?? ''),
         overdue: json['overdue'] == true,
+        manualFields:
+            ((json['manual_fields'] as Map?)?.keys ?? const <String>[])
+                .map((key) => key.toString())
+                .toSet(),
       );
 }
 

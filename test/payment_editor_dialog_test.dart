@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('nuevo abono usa la fecha actual de Ecuador', (tester) async {
+    final today = DateTime(2026, 12, 31);
     late BuildContext context;
     await tester.pumpWidget(MaterialApp(
       home: Builder(builder: (value) {
@@ -16,6 +17,7 @@ void main() {
             initialPayment: Abono(valor: 0),
             availableBalance: 10,
             defaultDateToToday: true,
+            todayInEcuador: () => today,
           ),
           child: const Text('Abrir'),
         );
@@ -25,7 +27,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Fecha del abono: ${_format(fechaActualEcuador())}'),
+      find.text('Fecha del abono: ${_format(today)}'),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('add-payment-comment')), findsOneWidget);
@@ -84,6 +86,18 @@ void main() {
       fechaEcuadorDesdeUtc(DateTime.utc(2026, 12, 20, 5)),
       DateTime(2026, 12, 20),
     );
+    expect(
+      fechaEcuadorDesdeUtc(DateTime.utc(2027, 1, 1, 4, 59)),
+      DateTime(2026, 12, 31),
+    );
+    expect(
+      fechaEcuadorDesdeUtc(DateTime.utc(2027, 1, 1, 5)),
+      DateTime(2027, 1, 1),
+    );
+    expect(
+      fechaEcuadorDesdeUtc(DateTime.utc(2028, 2, 29, 5)),
+      DateTime(2028, 2, 29),
+    );
   });
 
   testWidgets('permite cambiar la fecha con el calendario', (tester) async {
@@ -98,6 +112,7 @@ void main() {
             initialPayment: Abono(),
             availableBalance: 10,
             defaultDateToToday: true,
+            todayInEcuador: () => DateTime(2026, 12, 31),
           ),
           child: const Text('Abrir'),
         );

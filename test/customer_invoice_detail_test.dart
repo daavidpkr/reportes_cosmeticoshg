@@ -107,6 +107,10 @@ class _HistoryRepository
       'email': email,
     };
   }
+
+  @override
+  Future<BillingCustomer> restoreField(String customerId, String field) async =>
+      _customer;
 }
 
 const _customer = BillingCustomer(

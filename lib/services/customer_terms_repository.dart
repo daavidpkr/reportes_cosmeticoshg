@@ -57,7 +57,7 @@ class CustomerTermsRepository implements CustomerTermsDataSource {
     var query = _client
         .from('billing_customers')
         .select(
-            'id,name,commercial_name,buyer_identification,payment_term_days,horario_atencion,address,phone,email,configuration_active')
+            'id,name,commercial_name,buyer_identification,payment_term_days,horario_atencion,address,phone,email,configuration_active,manual_fields')
         .eq('id', customerId);
     if (organizationId?.trim().isNotEmpty == true) {
       query = query.eq('organization_id', organizationId!.trim());

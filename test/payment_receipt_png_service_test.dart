@@ -89,23 +89,23 @@ void main() {
     expect(PaymentReceiptData(invoice: invoice).receiptNumber,
         'REC-001-003-000000903');
     expect(PaymentReceiptData(invoice: invoice).fileName,
-        'Recibo-REC-001-003-000000903.png');
+        'Comprobante-pago-total-001-003-000000903.png');
   });
 
   test('conserva la serie ecuatoriana y usa secuencial como fallback', () {
     final complete = _invoice()..numeroFactura = '002-014-000000895';
     final completeData = PaymentReceiptData(invoice: complete);
     expect(completeData.invoiceNumber, '002-014-000000895');
-    expect(completeData.fileName, 'Recibo-REC-000000903.png');
+    expect(completeData.fileName, 'Comprobante-pago-total-000000903.png');
 
     final fallback = _invoice(reference: '895')..numeroFactura = '895';
     final fallbackData = PaymentReceiptData(invoice: fallback);
     expect(fallbackData.invoiceNumber, '000000895');
-    expect(fallbackData.fileName, 'Recibo-REC-000000895.png');
+    expect(fallbackData.fileName, 'Comprobante-pago-total-000000895.png');
 
     final unsafe = _invoice(reference: '')..numeroFactura = '000000895<test>';
     expect(PaymentReceiptData(invoice: unsafe).fileName,
-        'Recibo-REC-000000895_test_.png');
+        'Comprobante-pago-total-000000895_test_.png');
   });
 
   test('bloquea anulada, pendiente, saldo abierto y total inconsistente', () {
@@ -269,7 +269,7 @@ void main() {
             PaymentReceiptWidget(data: PaymentReceiptData(invoice: _invoice())),
       ),
     ));
-    expect(find.text('Historial de abonos'), findsOneWidget);
+    expect(find.text('Detalle de abonos'), findsOneWidget);
     expect(find.textContaining('Inicial'), findsOneWidget);
     expect(find.textContaining('Final'), findsOneWidget);
     expect(find.text('Ver resumen de productos'), findsNothing);
@@ -364,9 +364,9 @@ void main() {
         ),
       ),
     ));
-    expect(find.text('19/12/2026'), findsOneWidget);
+    expect(find.text('19/12/2026'), findsNWidgets(2));
     expect(find.textContaining('1 abono'), findsOneWidget);
-    expect(find.text('Fecha de cancelación'), findsOneWidget);
+    expect(find.text('Fecha de pago total'), findsOneWidget);
   });
 
   testWidgets('muestra guion cuando falta la fecha semántica del abono',
@@ -398,8 +398,34 @@ void main() {
       ),
     ));
 
-    expect(find.text('Fecha de cancelación'), findsOneWidget);
+    expect(find.text('Fecha de pago total'), findsOneWidget);
     expect(find.text('02/12/2026'), findsWidgets);
+  });
+
+  testWidgets('el abono individual muestra saldo actual y solo su movimiento',
+      (tester) async {
+    final invoice = _invoice(total: 100, payments: [
+      Abono(valor: 20, numeroRecibo: 10, comentario: 'Primero')
+        ..fecha = DateTime(2026, 12, 20),
+      Abono(valor: 30, numeroRecibo: 11, comentario: 'Segundo')
+        ..fecha = DateTime(2026, 12, 21),
+    ]);
+    await tester.pumpWidget(MaterialApp(
+      home: SingleChildScrollView(
+        child: PaymentReceiptWidget(
+          data: PaymentReceiptData(invoice: invoice, paymentIndex: 0),
+        ),
+      ),
+    ));
+
+    expect(find.text('Comprobante de abono'), findsOneWidget);
+    expect(find.text('ABONO REGISTRADO'), findsOneWidget);
+    expect(find.text('PAGADA EN SU TOTALIDAD'), findsNothing);
+    expect(find.text('Primero'), findsOneWidget);
+    expect(find.text('Segundo'), findsNothing);
+    expect(find.text('Saldo actual'), findsOneWidget);
+    expect(find.textContaining('50,00'), findsWidgets);
+    expect(find.textContaining('80,00'), findsNothing);
   });
 }
 

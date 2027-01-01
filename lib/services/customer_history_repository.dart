@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/customer_history.dart';
+import '../models/billing_customer.dart';
 import 'request_id.dart';
 
 abstract interface class CustomerHistoryDataSource {
@@ -24,6 +25,8 @@ abstract interface class CustomerContactDataSource {
     required String phone,
     required String email,
   });
+
+  Future<BillingCustomer> restoreField(String customerId, String field);
 }
 
 class CustomerHistoryRepository
@@ -117,6 +120,13 @@ class CustomerHistoryRepository
           'p_email': email,
         },
       ) as Map);
+
+  @override
+  Future<BillingCustomer> restoreField(String customerId, String field) async =>
+      BillingCustomer.fromJson(Map<String, dynamic>.from(await _client.rpc(
+        'restore_customer_field',
+        params: {'p_customer_id': customerId, 'p_field': field},
+      ) as Map));
 
   String _safeMessage(String message) => message
       .replaceAll(RegExp(r'[\r\n]+'), ' ')

@@ -129,15 +129,18 @@ class PaymentReceiptData {
       ? 'REC-$invoiceNumber'
       : 'REC-${selectedPayment!.numeroRecibo}';
   String get fileName =>
-      'Recibo-REC-${_sanitizeFilePart(_receiptFilePart(invoice))}.png';
+      '${isIndividual ? 'Comprobante-abono' : 'Comprobante-pago-total'}-'
+      '${_sanitizeFilePart(_receiptFilePart(invoice))}'
+      '${selectedPayment?.numeroRecibo == null ? '' : '-recibo-${selectedPayment!.numeroRecibo}'}'
+      '.png';
 
   String value(String value) => _available(value);
 
   String get customerIdentification => _optional(customer?.buyerIdentification);
   String get customerEstablishment =>
-      _optional(invoice.nombreComercial).isNotEmpty
-          ? _optional(invoice.nombreComercial)
-          : _optional(customer?.commercialName);
+      _optional(customer?.commercialName).isNotEmpty
+          ? _optional(customer?.commercialName)
+          : _optional(invoice.nombreComercial);
   // Kept as a data accessor for callers; the address is intentionally not
   // rendered on the payment receipt.
   String get customerAddress => _optional(customer?.address);
@@ -200,6 +203,14 @@ class PaymentReceiptPngService {
     } finally {
       codec?.dispose();
     }
+  }
+
+  static Future<Map<String, String>> loadBankImages(
+      Iterable<String> bankIds) async {
+    return {
+      for (final id in bankIds.toSet())
+        if (bancoEmisorChequePorId(id) case final bank?) id: bank.asset,
+    };
   }
 
   static Future<InvoiceDetailSnapshot?> _loadCanonicalInvoice(
@@ -287,6 +298,7 @@ class PaymentReceiptPngService {
     RenderRepaintBoundary? boundary;
     ui.Image? image;
     ui.Image? logoImage;
+    Map<String, String> bankImages = const {};
     var inserted = false;
     try {
       logoImage = await loadLogoImage().timeout(
@@ -295,6 +307,11 @@ class PaymentReceiptPngService {
           'El comprobante no pudo cargar el logotipo.',
         ),
       );
+      final paymentSource = data?.invoice ?? invoice;
+      bankImages = await loadBankImages(paymentSource.abonos
+          .where(esAbonoCanonico)
+          .map((payment) => payment.bancoEmisorCheque)
+          .whereType<String>());
       entry = OverlayEntry(
         builder: (_) => Positioned(
           // Keep the boundary inside the viewport. Some Android GPU paths do
@@ -313,6 +330,7 @@ class PaymentReceiptPngService {
                     child: PaymentReceiptWidget(
                       data: data ?? PaymentReceiptData(invoice: invoice),
                       logoImage: logoImage!,
+                      bankImages: bankImages,
                     ),
                   ),
                 ),
@@ -401,13 +419,24 @@ class PaymentReceiptPngService {
     final fallback = PaymentReceiptData(invoice: invoice);
     try {
       final hydrated = await hydrate(invoice);
+      int? resolvedIndex = paymentIndex;
+      if (paymentIndex != null) {
+        final original =
+            paymentIndex >= 0 && paymentIndex < invoice.abonos.length
+                ? invoice.abonos[paymentIndex]
+                : null;
+        resolvedIndex = _resolvePaymentIndex(hydrated.invoice, original);
+        if (resolvedIndex == null) {
+          throw StateError('El abono cambió mientras se recargaba la factura.');
+        }
+      }
       final data = paymentIndex == null
           ? hydrated
           : PaymentReceiptData(
               invoice: hydrated.invoice,
               organization: hydrated.organization,
               customer: hydrated.customer,
-              paymentIndex: paymentIndex,
+              paymentIndex: resolvedIndex,
             );
       final bytes = await render(data.invoice, context, data: data).timeout(
         const Duration(seconds: 20),
@@ -478,11 +507,33 @@ class PaymentReceiptPngService {
   }
 }
 
+int? _resolvePaymentIndex(FilaVenta invoice, Abono? target) {
+  if (target == null) return null;
+  final candidates = <int>[];
+  for (var i = 0; i < invoice.abonos.length; i++) {
+    final item = invoice.abonos[i];
+    if (item.valor == target.valor &&
+        item.numeroRecibo == target.numeroRecibo &&
+        item.comentario.trim() == target.comentario.trim() &&
+        item.metodoPago == target.metodoPago &&
+        item.numeroCheque == target.numeroCheque &&
+        item.fecha == target.fecha) {
+      candidates.add(i);
+    }
+  }
+  return candidates.length == 1 ? candidates.single : null;
+}
+
 class PaymentReceiptWidget extends StatelessWidget {
-  const PaymentReceiptWidget({required this.data, this.logoImage, super.key});
+  const PaymentReceiptWidget(
+      {required this.data,
+      this.logoImage,
+      this.bankImages = const {},
+      super.key});
 
   final PaymentReceiptData data;
   final ui.Image? logoImage;
+  final Map<String, String> bankImages;
   static const _wine = Color(0xFF68163F);
   static const _wineDark = Color(0xFF4B1230);
   static const _gold = Color(0xFFB87B21);
@@ -492,21 +543,15 @@ class PaymentReceiptWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final invoice = data.invoice;
-    final payments = invoice.abonos
-        .where((p) =>
-            p.valor != 0 ||
-            p.numeroRecibo != null ||
-            p.comentario.trim().isNotEmpty)
-        .toList();
+    final payments =
+        invoice.abonos.where(esAbonoCanonico).toList(growable: false);
     final selected = data.selectedPayment;
-    final saldoAnterior = selected == null
-        ? 0.0
-        : invoice.venta -
-            invoice.abonos
-                .take(data.paymentIndex!)
-                .fold<double>(0, (sum, item) => sum + item.valor);
-    final saldoPosterior =
-        selected == null ? invoice.saldo : saldoAnterior - selected.valor;
+    final invoiceCents = moneyCents(invoice.venta);
+    final totalPaidCents = invoice.abonos
+        .fold<int>(0, (sum, payment) => sum + moneyCents(payment.valor));
+    final currentBalanceCents = invoice.anulada
+        ? 0
+        : (invoiceCents - totalPaidCents).clamp(0, invoiceCents);
     return SizedBox(
       width: 920,
       child: DecoratedBox(
@@ -591,7 +636,7 @@ class PaymentReceiptWidget extends StatelessWidget {
                         Text(
                             data.isIndividual
                                 ? 'Comprobante de abono'
-                                : 'Recibo de pago',
+                                : 'Comprobante de pago total',
                             style: TextStyle(
                                 fontSize: 23,
                                 fontWeight: FontWeight.w800,
@@ -600,7 +645,7 @@ class PaymentReceiptWidget extends StatelessWidget {
                         Text('N.º ${data.invoiceNumber}',
                             style: const TextStyle(color: Color(0xFF6F636A))),
                         const SizedBox(height: 10),
-                        const _Badge(),
+                        _Badge(individual: data.isIndividual),
                       ]),
                 ),
               ])),
@@ -632,55 +677,43 @@ class PaymentReceiptWidget extends StatelessWidget {
                             _Field('N.º factura', data.invoiceNumber),
                             _Field('Fecha de emisión',
                                 _invoiceDate(invoice.fecha)),
-                            _Field('Fecha de cancelación',
-                                _fullPaymentDate(invoice, payments)),
+                            if (!data.isIndividual)
+                              _Field('Fecha de pago total',
+                                  _fullPaymentDate(invoice, payments)),
                           ])),
                         ]),
                     const SizedBox(height: 18),
                     Row(children: [
                       Expanded(
-                          child: _Metric(
-                              'Total de la factura', _money(invoice.venta))),
+                          child: _Metric('Total de la factura',
+                              _moneyCents(invoiceCents))),
                       const SizedBox(width: 12),
                       Expanded(
                           child: _Metric(
                               data.isIndividual
                                   ? 'Abono individual'
-                                  : 'Total pagado',
-                              _money(selected?.valor ?? invoice.totalAbonos))),
+                                  : 'Total abonado',
+                              _moneyCents(data.isIndividual
+                                  ? moneyCents(selected?.valor ?? 0)
+                                  : totalPaidCents))),
                       const SizedBox(width: 12),
                       Expanded(
                           child: _Metric(
                               data.isIndividual
-                                  ? 'Saldo anterior'
+                                  ? 'Saldo actual'
                                   : 'Saldo pendiente',
                               data.isIndividual
-                                  ? _money(saldoAnterior)
-                                  : '\$0,00',
+                                  ? _moneyCents(currentBalanceCents)
+                                  : _moneyCents(invoice.saldoExigible <= 0
+                                      ? 0
+                                      : moneyCents(invoice.saldoExigible)),
                               success: !data.isIndividual)),
-                      if (data.isIndividual) ...[
-                        const SizedBox(height: 12),
-                        Row(children: [
-                          Expanded(
-                              child: _Metric(
-                                  'Saldo posterior', _money(saldoPosterior),
-                                  success: saldoPosterior <= .005)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                              child: _Metric(
-                                  'Total acumulado',
-                                  _money(invoice.abonos
-                                      .take(data.paymentIndex! + 1)
-                                      .fold<double>(0,
-                                          (sum, item) => sum + item.valor)))),
-                        ]),
-                      ],
                     ]),
                     const SizedBox(height: 22),
                     Text(
                         data.isIndividual
-                            ? 'Abono seleccionado'
-                            : 'Historial de abonos',
+                            ? 'Detalle del abono'
+                            : 'Detalle de abonos',
                         style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
@@ -691,34 +724,51 @@ class PaymentReceiptWidget extends StatelessWidget {
                             border: Border.all(color: _line),
                             borderRadius: BorderRadius.circular(16)),
                         child: Column(children: [
-                          for (var i = 0; i < payments.length; i++)
+                          if (data.isIndividual && selected != null)
                             _PaymentLine(
-                                index: i + 1,
-                                payment: payments[i],
-                                showDate: payments.length > 1,
-                                last: i == payments.length - 1),
+                              index: (data.paymentIndex ?? 0) + 1,
+                              payment: selected,
+                              bankAsset: bankImages[selected.bancoEmisorCheque],
+                              last: true,
+                            )
+                          else
+                            for (var i = 0; i < payments.length; i++)
+                              _PaymentLine(
+                                  index: i + 1,
+                                  payment: payments[i],
+                                  bankAsset:
+                                      bankImages[payments[i].bancoEmisorCheque],
+                                  last: i == payments.length - 1),
                         ])),
                     const SizedBox(height: 12),
-                    Container(
-                        padding: const EdgeInsets.all(17),
-                        decoration: BoxDecoration(
-                            color: _wineDark,
-                            borderRadius: BorderRadius.circular(14)),
-                        child: Row(children: [
-                          Expanded(
-                            child: Text(
-                                'Total recibido en ${_paymentCountLabel(payments.length)}',
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700)),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(_money(invoice.totalAbonos),
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w900))
-                        ])),
+                    _ReceiptBar(
+                      label: data.isIndividual
+                          ? 'Total recibido en este abono'
+                          : 'Total recibido en ${_paymentCountLabel(payments.length)}',
+                      value: _moneyCents(data.isIndividual
+                          ? moneyCents(selected?.valor ?? 0)
+                          : totalPaidCents),
+                      color: _wineDark,
+                    ),
+                    const SizedBox(height: 10),
+                    _ReceiptBar(
+                      label: data.isIndividual
+                          ? (currentBalanceCents > 0
+                              ? 'Saldo pendiente de la factura'
+                              : 'Sin saldo pendiente')
+                          : 'Factura totalmente pagada',
+                      value: _moneyCents(
+                          data.isIndividual ? currentBalanceCents : 0),
+                      color: data.isIndividual && currentBalanceCents > 0
+                          ? const Color(0xFFB02D68)
+                          : _green,
+                    ),
+                    if (data.isIndividual) ...[
+                      const SizedBox(height: 5),
+                      Text('Saldo actual a la fecha de generación',
+                          style: const TextStyle(
+                              color: Color(0xFF6F636A), fontSize: 11)),
+                    ],
                     const SizedBox(height: 20),
                     _Notice(
                         'Este comprobante interno de pago no reemplaza la factura electrónica autorizada por el SRI.',
@@ -738,7 +788,8 @@ class PaymentReceiptWidget extends StatelessWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge();
+  const _Badge({required this.individual});
+  final bool individual;
   @override
   Widget build(BuildContext context) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -746,14 +797,21 @@ class _Badge extends StatelessWidget {
           color: const Color(0xFFE4F5EC),
           border: Border.all(color: PaymentReceiptWidget._green),
           borderRadius: BorderRadius.circular(99)),
-      child: const Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.check_circle, size: 16, color: PaymentReceiptWidget._green),
-        SizedBox(width: 6),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(individual ? Icons.receipt_long : Icons.check_circle,
+            size: 16,
+            color: individual
+                ? PaymentReceiptWidget._wine
+                : PaymentReceiptWidget._green),
+        const SizedBox(width: 6),
         Flexible(
-          child: Text('PAGADA EN SU TOTALIDAD',
+          child: Text(
+              individual ? 'ABONO REGISTRADO' : 'PAGADA EN SU TOTALIDAD',
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                  color: PaymentReceiptWidget._green,
+                  color: individual
+                      ? PaymentReceiptWidget._wine
+                      : PaymentReceiptWidget._green,
                   fontWeight: FontWeight.w800,
                   fontSize: 11)),
         ),
@@ -857,11 +915,11 @@ class _PaymentLine extends StatelessWidget {
   const _PaymentLine(
       {required this.index,
       required this.payment,
-      required this.showDate,
+      this.bankAsset,
       required this.last});
   final int index;
   final Abono payment;
-  final bool showDate;
+  final String? bankAsset;
   final bool last;
   @override
   Widget build(BuildContext context) => Container(
@@ -877,16 +935,13 @@ class _PaymentLine extends StatelessWidget {
                 payment.numeroCheque?.trim().isNotEmpty == true
             ? 'Cheque · N.º ${payment.numeroCheque!.trim()}'
             : etiquetaMetodoPago(payment.metodoPago);
-        final originalPaymentDate = payment.fecha;
-        if (!showDate) payment.fecha = null;
-        final fields = [
+        final List<Widget> fields = [
           _PaymentValue(
               'Fecha', payment.fecha == null ? '—' : _date(payment.fecha!)),
           _PaymentValue(
               'N.º de recibo', payment.numeroRecibo?.toString() ?? '—'),
           _PaymentValue('Método de pago', methodValue),
         ];
-        payment.fecha = originalPaymentDate;
         if (payment.metodoPago == 'cheque') {
           fields.add(_PaymentValue(
               'Banco emisor',
@@ -919,6 +974,14 @@ class _PaymentLine extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                 content,
+                if (bankAsset != null) ...[
+                  const SizedBox(height: 10),
+                  _BankLogo(
+                    asset: bankAsset!,
+                    name: bancoEmisorChequePorId(payment.bancoEmisorCheque)!
+                        .nombreCompleto,
+                  ),
+                ],
                 if (payment.comentario.trim().isNotEmpty) ...[
                   const SizedBox(height: 8),
                   _PaymentValue('Comentario', payment.comentario.trim()),
@@ -931,6 +994,50 @@ class _PaymentLine extends StatelessWidget {
                   fontWeight: FontWeight.w900))
         ]);
       }));
+}
+
+class _BankLogo extends StatelessWidget {
+  const _BankLogo({required this.asset, required this.name});
+  final String asset;
+  final String name;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+      width: 220,
+      child: Row(children: [
+        SizedBox(
+            width: 34,
+            height: 24,
+            child: Image(image: AssetImage(asset), fit: BoxFit.contain)),
+        const SizedBox(width: 8),
+        Expanded(
+            child: Text(name,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800)))
+      ]));
+}
+
+class _ReceiptBar extends StatelessWidget {
+  const _ReceiptBar(
+      {required this.label, required this.value, required this.color});
+  final String label, value;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Container(
+      padding: const EdgeInsets.all(17),
+      decoration:
+          BoxDecoration(color: color, borderRadius: BorderRadius.circular(14)),
+      child: Row(children: [
+        Expanded(
+            child: Text(label,
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w700))),
+        const SizedBox(width: 12),
+        Text(value,
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w900)),
+      ]));
 }
 
 class _PaymentValue extends StatelessWidget {
@@ -959,6 +1066,8 @@ String _available(String value, [String fallback = 'No disponible']) {
 
 String _money(double value) =>
     '\$${value.toStringAsFixed(2).replaceAll('.', ',')}';
+String _moneyCents(int value) =>
+    '\$${(value / 100).toStringAsFixed(2).replaceAll('.', ',')}';
 String _date(DateTime value) =>
     '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
 String _invoiceDate(String value) {

@@ -247,6 +247,30 @@ class _CustomerHistoryScreenState extends State<CustomerHistoryScreen> {
     );
   }
 
+  Future<void> _restoreField(String field, String label) async {
+    final source = contactRepository;
+    if (source == null || !customer.manualFields.contains(field)) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Usar datos de las facturas'),
+        content: Text(
+            'El campo $label volverá a admitir actualizaciones automáticas.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirmar')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final updated = await source.restoreField(customer.id, field);
+    if (mounted) setState(() => customer = updated);
+  }
+
   Future<void> _editHours() async {
     if (actionBusy || !customer.configurationActive) return;
     final updated = await showDialog<BillingCustomer>(
@@ -357,6 +381,8 @@ class _CustomerHistoryScreenState extends State<CustomerHistoryScreen> {
                               onEdit: contactRepository == null
                                   ? null
                                   : _editContact,
+                              onRestore: (field, label) =>
+                                  _restoreField(field, label),
                             ),
                           ),
                           const SizedBox(width: 18),
@@ -380,6 +406,8 @@ class _CustomerHistoryScreenState extends State<CustomerHistoryScreen> {
                             customer: customer,
                             onEdit:
                                 contactRepository == null ? null : _editContact,
+                            onRestore: (field, label) =>
+                                _restoreField(field, label),
                           ),
                           const SizedBox(height: 18),
                           _ConfigurationPanel(
@@ -837,14 +865,31 @@ class _Badge extends StatelessWidget {
 }
 
 class _ContactPanel extends StatelessWidget {
-  const _ContactPanel({required this.customer, required this.onEdit});
+  const _ContactPanel(
+      {required this.customer, required this.onEdit, required this.onRestore});
   final BillingCustomer customer;
   final VoidCallback? onEdit;
+  final Future<void> Function(String field, String label) onRestore;
   @override
   Widget build(BuildContext context) => _Panel(
       title: 'Información de contacto',
       icon: Icons.contact_page_outlined,
-      trailing: TextButton(onPressed: onEdit, child: const Text('Editar')),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (customer.manualFields.isNotEmpty)
+          PopupMenuButton<String>(
+            tooltip: 'Usar datos de las facturas',
+            icon: const Icon(Icons.sync_outlined),
+            onSelected: (field) => onRestore(field, _fieldLabel(field)),
+            itemBuilder: (_) => [
+              for (final field in customer.manualFields)
+                PopupMenuItem(
+                    value: field,
+                    child: Text(
+                        'Usar datos de las facturas: ${_fieldLabel(field)}')),
+            ],
+          ),
+        TextButton(onPressed: onEdit, child: const Text('Editar')),
+      ]),
       child: Wrap(spacing: 12, runSpacing: 12, children: [
         _ContactItem(
             label: 'Dirección',
@@ -861,6 +906,15 @@ class _ContactPanel extends StatelessWidget {
             icon: Icons.email_outlined),
       ]));
 }
+
+String _fieldLabel(String field) => switch (field) {
+      'address' => 'Dirección',
+      'phone' => 'Teléfono',
+      'email' => 'Correo electrónico',
+      'commercial_name' => 'Nombre comercial',
+      'horario_atencion' => 'Horario de atención',
+      _ => 'Nombre',
+    };
 
 class _ContactItem extends StatelessWidget {
   const _ContactItem(
