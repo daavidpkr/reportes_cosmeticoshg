@@ -26,6 +26,8 @@ dependencies:
   shared_preferences: ^2.5.5
   flutter_secure_storage: ^9.2.4
   supabase_flutter: ^2.16.0
+  sembast: ^3.8.5
+  sembast_web: ^2.4.2
   flutter_dotenv: ^6.0.1
   firebase_core: ^4.13.0
   firebase_messaging: ^16.5.0

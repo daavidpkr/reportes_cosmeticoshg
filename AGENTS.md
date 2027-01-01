@@ -62,3 +62,17 @@ No declarar una tarea completada sin evidencia suficiente. Ejecutar las pruebas 
 - Ejecutar localmente `dart run tool/validate_text_quality.dart` antes de validar o publicar cambios. El validador debe informar archivo, línea y problema, devolver un código distinto de cero ante infracciones reales y no modificar los archivos analizados.
 - No cambiar masivamente datos históricos ni nombres propios. Preservar texto original y permitir búsquedas insensibles a tildes cuando corresponda; documentar cualquier dato histórico corrupto antes de repararlo.
 - Los datos comerciales y de contacto de un perfil que hayan sido editados explícitamente por un usuario autorizado desde la aplicación prevalecerán sobre los valores importados posteriormente desde facturas. Esta prioridad se aplica individualmente por campo y no modifica los documentos originales.
+
+## Arquitectura offline
+
+- Toda funcionalidad nueva con datos persistentes debe evaluar su funcionamiento sin conexión.
+- Las mutaciones financieras deben tener identidad estable, fingerprint e idempotencia.
+- La operación pendiente debe persistirse antes del primer intento de comunicación.
+- No confundir datos locales pendientes con datos confirmados por el servidor.
+- No eliminar operaciones no confirmadas ni reproducirlas bajo otro perfil.
+- No usar preferencias simples ni localStorage como base principal de información financiera.
+- La conectividad nominal no demuestra disponibilidad de Supabase.
+- Los conflictos financieros requieren reconciliación explícita.
+- Toda nueva entidad debe considerar aislamiento por proyecto, usuario y organización, además del versionado local.
+- Las migraciones locales deben conservar operaciones pendientes y ser recuperables.
+- Los diagnósticos no deben contener tokens, payloads sensibles ni información confidencial innecesaria.

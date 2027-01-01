@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'offline_store_stub.dart'
     if (dart.library.io) 'offline_store_io.dart'
     if (dart.library.js_interop) 'offline_store_web.dart';
+import 'offline_database.dart';
 
 enum OfflineOperationState {
   pending,
@@ -32,6 +33,8 @@ class OfflineOperation {
     this.attempts = 0,
     this.lastError,
     this.fingerprint,
+    this.projectId = 'unknown',
+    this.schemaVersion = 1,
   });
 
   final String id, userId, organizationId, entity, requestId;
@@ -39,6 +42,8 @@ class OfflineOperation {
   final DateTime createdAt;
   final String? revision, lastError;
   final String? fingerprint;
+  final String projectId;
+  final int schemaVersion;
   final OfflineOperationState state;
   final int attempts;
 
@@ -55,6 +60,8 @@ class OfflineOperation {
         'attempts': attempts,
         'last_error': lastError,
         'fingerprint': fingerprint,
+        'project_id': projectId,
+        'schema_version': schemaVersion,
       };
 
   factory OfflineOperation.fromJson(Map<String, dynamic> json) =>
@@ -65,8 +72,8 @@ class OfflineOperation {
         entity: json['entity'].toString(),
         requestId: json['request_id'].toString(),
         payload: Map<String, dynamic>.from(json['payload'] as Map? ?? const {}),
-        createdAt:
-            DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now(),
+        createdAt: DateTime.tryParse(json['created_at'].toString()) ??
+            DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
         revision: json['revision']?.toString(),
         // Operations written before fingerprints existed are retained but
         // must be reviewed instead of being replayed with uncertain content.
@@ -79,6 +86,8 @@ class OfflineOperation {
         attempts: (json['attempts'] as num?)?.toInt() ?? 0,
         lastError: json['last_error']?.toString(),
         fingerprint: json['fingerprint']?.toString(),
+        projectId: json['project_id']?.toString() ?? 'legacy',
+        schemaVersion: (json['schema_version'] as num?)?.toInt() ?? 1,
       );
 
   OfflineOperation copyWith(
@@ -99,6 +108,8 @@ class OfflineOperation {
         attempts: attempts ?? this.attempts,
         lastError: lastError ?? this.lastError,
         fingerprint: fingerprint ?? this.fingerprint,
+        projectId: projectId,
+        schemaVersion: schemaVersion,
       );
 }
 
@@ -136,22 +147,52 @@ class OfflineOutbox {
   OfflineOutbox._();
   static final OfflineOutbox instance = OfflineOutbox._();
   static const _key = 'cosmeticos_hg_offline_outbox_v1';
+  static const _databaseKey = 'outbox';
+  static const _schemaVersion = 2;
   final _lock = _AsyncLock();
   List<OfflineOperation> _operations = [];
   bool _loaded = false;
 
   Future<void> _ensureLoaded() async {
     if (_loaded) return;
-    final raw = await readOfflineValue(_key);
-    if (raw != null && raw.isNotEmpty) {
-      final decoded = jsonDecode(raw) as List? ?? const [];
-      _operations = decoded
-          .whereType<Map>()
-          .map((item) =>
-              OfflineOperation.fromJson(Map<String, dynamic>.from(item)))
-          .toList();
+    final stored = await OfflineLocalDatabase.instance.read(_databaseKey);
+    var migratedLegacy = false;
+    final raw = stored == null ? await readOfflineValue(_key) : null;
+    if (stored != null || (raw != null && raw.isNotEmpty)) {
+      final decoded = stored ?? jsonDecode(raw!);
+      final values = decoded is Map ? decoded['operations'] : decoded;
+      migratedLegacy = stored == null;
+      _operations = (values as List? ?? const []).whereType<Map>().map((item) {
+        final operation =
+            OfflineOperation.fromJson(Map<String, dynamic>.from(item));
+        final fingerprintMatches = operation.fingerprint == null
+            ? false
+            : operation.fingerprint ==
+                offlineOperationFingerprint(
+                  userId: operation.userId,
+                  organizationId: operation.organizationId,
+                  entity: operation.entity,
+                  requestId: operation.requestId,
+                  payload: operation.payload,
+                );
+        // Legacy records without an organization or a valid fingerprint
+        // are retained for review and can never be replayed implicitly.
+        if (operation.organizationId.isEmpty || !fingerprintMatches) {
+          return operation.copyWith(
+            state: OfflineOperationState.requiresReview,
+            lastError: 'Operación heredada con ámbito incompleto.',
+          );
+        }
+        return operation;
+      }).toList();
     }
     _loaded = true;
+    if (migratedLegacy) {
+      await _persist();
+      // The legacy copy is removed only after the database transaction has
+      // succeeded, so a failed migration remains recoverable.
+      await deleteOfflineValue(_key);
+    }
   }
 
   Future<List<OfflineOperation>> all() => _lock.run(() async {
@@ -204,15 +245,19 @@ class OfflineOutbox {
         await _persist();
       });
 
-  Future<void> _persist() => writeOfflineValue(
-        _key,
-        jsonEncode(_operations.map((item) => item.toJson()).toList()),
+  Future<void> _persist() => OfflineLocalDatabase.instance.write(
+        _databaseKey,
+        {
+          'schema_version': _schemaVersion,
+          'operations': _operations.map((item) => item.toJson()).toList(),
+        },
       );
 }
 
 class OfflineSyncEngine {
-  OfflineSyncEngine({required this.replay});
+  OfflineSyncEngine({required this.replay, this.allowedEntities = const {}});
   final Future<void> Function(OfflineOperation operation) replay;
+  final Set<String> allowedEntities;
   bool _running = false;
   static bool _globalRunning = false;
 
@@ -236,6 +281,14 @@ class OfflineSyncEngine {
               item.state == OfflineOperationState.syncing ||
               item.state == OfflineOperationState.recoverableError) &&
           item.fingerprint != null)) {
+        if (allowedEntities.isNotEmpty &&
+            !allowedEntities.contains(operation.entity)) {
+          await OfflineOutbox.instance.update(operation.copyWith(
+            state: OfflineOperationState.requiresReview,
+            lastError: 'Tipo de operación no registrado: ${operation.entity}',
+          ));
+          continue;
+        }
         final syncing = operation.copyWith(
           state: OfflineOperationState.syncing,
           attempts: operation.attempts + 1,
@@ -245,8 +298,19 @@ class OfflineSyncEngine {
           await replay(syncing);
           await OfflineOutbox.instance.remove(syncing.id);
         } on Object catch (error) {
+          final message = error.toString().toLowerCase();
+          final state = message.contains('jwt') ||
+                  message.contains('session') ||
+                  message.contains('unauthorized')
+              ? OfflineOperationState.pendingAuthentication
+              : message.contains('conflict')
+                  ? OfflineOperationState.conflict
+                  : message.contains('invalid') ||
+                          message.contains('permission')
+                      ? OfflineOperationState.requiresReview
+                      : OfflineOperationState.recoverableError;
           await OfflineOutbox.instance.update(syncing.copyWith(
-            state: OfflineOperationState.recoverableError,
+            state: state,
             lastError: error.toString(),
           ));
           break;

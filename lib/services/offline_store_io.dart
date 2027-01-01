@@ -18,3 +18,8 @@ Future<void> writeOfflineValue(String key, String value) async {
   await temporary.writeAsString(value, flush: true);
   await temporary.rename(file.path);
 }
+
+Future<void> deleteOfflineValue(String key) async {
+  final file = await _file(key);
+  if (file.existsSync()) await file.delete();
+}

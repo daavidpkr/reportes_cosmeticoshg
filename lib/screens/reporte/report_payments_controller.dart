@@ -94,8 +94,12 @@ class ReportPaymentsController {
   final Set<String> _pending = {};
 
   Future<void> syncOffline() => OfflineSyncEngine(
+        allowedEntities: const {'report_payment'},
         replay: (operation) async {
-          if (operation.entity != 'report_payment') return;
+          if (operation.entity != 'report_payment') {
+            throw StateError(
+                'Entidad offline no registrada: ${operation.entity}');
+          }
           final payload = operation.payload;
           final result = await save(
             row: FilaVenta.fromJson(
@@ -212,13 +216,52 @@ class ReportPaymentsController {
     } else {
       proposal.abonos[index] = proposedPayment;
     }
+    final durableRemoteMutation = service is SupabaseReportPaymentsService;
+    OfflineOperation? pendingOperation;
+    if (durableRemoteMutation) {
+      final session = Supabase.instance.client.auth.currentSession;
+      final organizationId =
+          session?.user.userMetadata?['organization_id']?.toString() ??
+              session?.user.appMetadata['organization_id']?.toString() ??
+              '';
+      if (session == null || organizationId.isEmpty) {
+        _pending.remove(key);
+        return const ReportPaymentResult(
+          ReportPaymentStatus.session,
+          message: 'Se requiere una sesión y organización autorizadas.',
+        );
+      }
+      pendingOperation = OfflineOperation(
+        id: operationRequestId,
+        userId: session.user.id,
+        organizationId: organizationId,
+        entity: 'report_payment',
+        requestId: operationRequestId,
+        payload: {
+          'row': rowSnapshot.toJson(),
+          'report_name': reportName,
+          'index': index,
+          'payment': proposedPayment.toJson(),
+          'is_new': isNew,
+        },
+        createdAt: DateTime.now().toUtc(),
+      );
+    }
     try {
+      // The durable record is written before the first network attempt. If
+      // the response is lost, replay keeps this same request_id.
+      if (pendingOperation != null) {
+        await OfflineOutbox.instance.enqueue(pendingOperation);
+      }
       final confirmed = service is SupabaseReportPaymentsService
           ? await (service as SupabaseReportPaymentsService).savePaymentAtomic(
               row, reportName, index, proposedPayment, isNew,
               requestId: operationRequestId)
           : await service.savePayment(proposal, reportName);
       _replacePayments(row, confirmed);
+      if (durableRemoteMutation) {
+        await OfflineOutbox.instance.remove(operationRequestId);
+      }
       PaymentMutationBus.instance.notifyConfirmed(reference: row.referencia);
       await _notifyPersisted();
       final completed = isFullPaymentTransition(rowSnapshot, confirmed)
@@ -231,27 +274,23 @@ class ReportPaymentsController {
     } catch (error) {
       unawaited(_logFailure('edit', error));
       final status = _statusFromError(error);
-      if (status == ReportPaymentStatus.network) {
-        final session = Supabase.instance.client.auth.currentSession;
-        if (session != null) {
-          await OfflineOutbox.instance.enqueue(OfflineOperation(
-            id: operationRequestId,
-            userId: session.user.id,
-            organizationId:
-                session.user.userMetadata?['organization_id']?.toString() ??
-                    session.user.appMetadata['organization_id']?.toString() ??
-                    '',
-            entity: 'report_payment',
-            requestId: operationRequestId,
-            payload: {
-              'row': rowSnapshot.toJson(),
-              'report_name': reportName,
-              'index': index,
-              'payment': proposedPayment.toJson(),
-              'is_new': isNew,
-            },
-            createdAt: DateTime.now().toUtc(),
-          ));
+      final queued = durableRemoteMutation
+          ? await OfflineOutbox.instance.all()
+          : const <OfflineOperation>[];
+      final existing = queued.where((item) => item.id == operationRequestId);
+      if (existing.isNotEmpty) {
+        final state = status == ReportPaymentStatus.network
+            ? OfflineOperationState.recoverableError
+            : status == ReportPaymentStatus.conflict
+                ? OfflineOperationState.conflict
+                : status == ReportPaymentStatus.session
+                    ? OfflineOperationState.pendingAuthentication
+                    : OfflineOperationState.requiresReview;
+        await OfflineOutbox.instance.update(existing.first.copyWith(
+          state: state,
+          lastError: error.toString(),
+        ));
+        if (status == ReportPaymentStatus.network) {
           return const ReportPaymentResult(
             ReportPaymentStatus.pendingOffline,
             message:
