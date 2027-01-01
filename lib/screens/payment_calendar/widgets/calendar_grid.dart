@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/payment_calendar_entry.dart';
 import '../../../models/payment_calendar_rules.dart';
+import '../../../models/fila_venta.dart';
 import 'calendar_day_cell.dart';
 
 class CalendarGrid extends StatelessWidget {
@@ -81,7 +82,7 @@ class CalendarGrid extends StatelessWidget {
                         day: day,
                         entries: grouped[dateOnly(day)] ?? const [],
                         currentMonth: day.month == month.month,
-                        today: _same(DateTime.now(), day),
+                        today: _same(fechaActualEcuador(), day),
                         selected: _same(selected, day),
                         compact: compact,
                         showEntryText: showEntryText,

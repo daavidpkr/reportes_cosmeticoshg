@@ -22,6 +22,7 @@ import 'widgets/pending_invoice_card.dart';
 import '../../models/fila_venta.dart';
 import '../../widgets/payment_editor_dialog.dart';
 import '../../widgets/hg_dialog_shell.dart';
+import '../../widgets/hg_month_year_selector.dart';
 
 const _monthNames = [
   'Enero',
@@ -624,10 +625,23 @@ class _PaymentCalendarViewState extends State<PaymentCalendarView> {
       Row(children: [
         _headButton(Icons.chevron_left, 'Mes anterior', () => _moveMonth(-1)),
         Expanded(
-            child: Text('${_monthNames[month.month - 1]} ${month.year}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 24, fontWeight: FontWeight.w700))),
+            child: HgMonthYearSelector(
+          years: controller.availableMonthsByYear.keys.toList(),
+          monthsByYear: controller.availableMonthsByYear,
+          selectedYear: month.year,
+          selectedMonth: month.month,
+          hierarchicalOnChanged: (year, selectedMonth) {
+            if (year == null || selectedMonth == null) return;
+            controller.visibleMonth = DateTime(year, selectedMonth);
+            controller.selectedDay = null;
+            controller.load();
+          },
+          decoration: const InputDecoration(
+            border: InputBorder.none,
+            contentPadding: EdgeInsets.zero,
+          ),
+          isExpanded: true,
+        )),
         _headButton(Icons.chevron_right, 'Mes siguiente', () => _moveMonth(1)),
         const SizedBox(width: 8),
         OutlinedButton(

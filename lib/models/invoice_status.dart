@@ -82,21 +82,29 @@ Color invoiceStatusForeground(BuildContext context, InvoiceStatus status) {
   return switch (status) {
     InvoiceStatus.cancelled => colors.danger,
     InvoiceStatus.paid => colors.positive,
-    InvoiceStatus.overdue => const Color(0xFF168CFF),
-    InvoiceStatus.partial => colors.warning,
-    InvoiceStatus.pending => colors.mutedText,
+    InvoiceStatus.overdue => colors.overdueForeground,
+    InvoiceStatus.partial => colors.partialForeground,
+    InvoiceStatus.pending => colors.pendingForeground,
   };
 }
 
 Color invoiceStatusBorder(Brightness brightness, InvoiceStatus status) =>
     switch (status) {
-      InvoiceStatus.cancelled => const Color(0xFFFF1744),
-      InvoiceStatus.paid => const Color(0xFF00E676),
-      InvoiceStatus.overdue => const Color(0xFF00B7FF),
+      InvoiceStatus.cancelled => brightness == Brightness.dark
+          ? HgThemeColors.dark.cancelledBorder
+          : HgThemeColors.light.cancelledBorder,
+      InvoiceStatus.paid => brightness == Brightness.dark
+          ? HgThemeColors.dark.paidBorder
+          : HgThemeColors.light.paidBorder,
+      InvoiceStatus.overdue => brightness == Brightness.dark
+          ? HgThemeColors.dark.overdueBorder
+          : HgThemeColors.light.overdueBorder,
       InvoiceStatus.partial => brightness == Brightness.dark
-          ? const Color(0xFFFFFF00)
-          : const Color(0xFFFFC400),
-      InvoiceStatus.pending => Colors.transparent,
+          ? HgThemeColors.dark.partialBorder
+          : HgThemeColors.light.partialBorder,
+      InvoiceStatus.pending => brightness == Brightness.dark
+          ? HgThemeColors.dark.pendingBorder
+          : HgThemeColors.light.pendingBorder,
     };
 
 Color invoiceStatusBackground(BuildContext context, InvoiceStatus status) {

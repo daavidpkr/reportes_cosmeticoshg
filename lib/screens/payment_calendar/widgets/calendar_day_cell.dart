@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../models/payment_calendar_entry.dart';
+import '../../../models/payment_calendar_rules.dart';
 import '../../../theme/hg_theme.dart';
+import '../../../models/fila_venta.dart';
 
 class CalendarDayCell extends StatelessWidget {
   const CalendarDayCell({
@@ -30,7 +32,7 @@ class CalendarDayCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final weekend = day.weekday >= DateTime.saturday;
-    final overdue = day.isBefore(DateTime.now());
+    final overdue = dateOnly(day).isBefore(dateOnly(fechaActualEcuador()));
     final colors = context.hg;
     final scheme = Theme.of(context).colorScheme;
     // Quick scheduling and the invoice indicator are independent. Keeping
@@ -78,13 +80,13 @@ class CalendarDayCell extends StatelessWidget {
                       : null,
                   child: Text('${day.day}',
                       style: TextStyle(
-                        color: today
-                            ? scheme.onSecondaryContainer
-                            : currentMonth
-                                ? (selected
-                                    ? scheme.onPrimary
-                                    : scheme.onSurface)
-                                : scheme.onSurface.withValues(alpha: .38),
+                        color: selected
+                            ? scheme.onPrimary
+                            : today
+                                ? scheme.onSecondaryContainer
+                                : currentMonth
+                                    ? scheme.onSurface
+                                    : scheme.onSurface.withValues(alpha: .52),
                         fontSize: compact ? 12 : 13,
                         fontWeight: FontWeight.w700,
                       )),
@@ -102,13 +104,15 @@ class CalendarDayCell extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: overdue
-                          ? colors.danger.withValues(alpha: .16)
+                          ? colors.overdueBackground
                           : colors.warningContainer,
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text('${entries.length}',
                         style: TextStyle(
-                            color: overdue ? colors.danger : colors.warning,
+                            color: overdue
+                                ? colors.overdueForeground
+                                : colors.partialForeground,
                             fontSize: 11,
                             fontWeight: FontWeight.w700)),
                   ),
@@ -124,13 +128,15 @@ class CalendarDayCell extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: overdue
-                          ? colors.danger.withValues(alpha: .16)
+                          ? colors.overdueBackground
                           : colors.warningContainer,
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text('${entries.length}',
                         style: TextStyle(
-                            color: overdue ? colors.danger : colors.warning,
+                            color: overdue
+                                ? colors.overdueForeground
+                                : colors.partialForeground,
                             fontSize: 10,
                             fontWeight: FontWeight.w700)),
                   ),

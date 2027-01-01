@@ -68,9 +68,7 @@ class ReportFilterEngine {
       final status = invoiceStatus(row);
       return switch (criteria.status) {
         'pagados' => status == InvoiceStatus.paid,
-        // "Pendientes" is the existing broad bucket: it keeps the historical
-        // behavior and includes rows that are later refined as abono/vencida.
-        'pendientes' => row.tieneDatos && !row.pagada && !row.anulada,
+        'pendientes' => status == InvoiceStatus.pending,
         'abonos' => status == InvoiceStatus.partial,
         'vencidas' => status == InvoiceStatus.overdue,
         'anuladas' => status == InvoiceStatus.cancelled,

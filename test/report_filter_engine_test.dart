@@ -126,7 +126,9 @@ void main() {
             reference: '200',
             seller: '008',
             sale: 100,
-            payments: [Abono(valor: 20)],
+            // Pendientes is the canonical pending state; partial invoices are
+            // intentionally excluded from this bucket.
+            payments: [Abono()],
             paymentTerm: 30),
         row(3, reference: '300', seller: 'Bruno', sale: 100, paymentTerm: 15),
       ];

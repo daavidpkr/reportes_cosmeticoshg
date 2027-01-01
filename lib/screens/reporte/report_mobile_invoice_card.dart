@@ -55,41 +55,44 @@ class ReportMobileInvoiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = data.cancelled
-        ? 'Anulada'
-        : data.paid
-            ? 'Pagada'
-            : data.partialPayment
-                ? 'Abono'
-                : (data.statusLabel ?? 'Pendiente');
+    // The label comes from the canonical classifier. An overdue invoice may
+    // also contain partial payments, so it must not be inferred here again.
+    final status = data.statusLabel ??
+        (data.cancelled
+            ? 'Anulada'
+            : data.paid
+                ? 'Pagada'
+                : data.partialPayment
+                    ? 'Abono'
+                    : 'Pendiente');
     final overdue = status == 'Atrasada' || status == 'Vencida';
     final colors = context.hg;
-    final color = data.cancelled
+    final color = status == 'Anulada'
         ? colors.cancelledBorder
-        : data.paid
+        : status == 'Pagada'
             ? colors.paidBorder
-            : data.partialPayment
-                ? colors.partialBorder
-                : overdue
-                    ? colors.overdueBorder
+            : overdue
+                ? colors.overdueBorder
+                : status == 'Abono' || status == 'Abonada'
+                    ? colors.partialBorder
                     : colors.pendingBorder;
-    final background = data.cancelled
+    final background = status == 'Anulada'
         ? colors.cancelledBackground
-        : data.paid
+        : status == 'Pagada'
             ? colors.paidBackground
-            : data.partialPayment
-                ? colors.partialBackground
-                : overdue
-                    ? colors.overdueBackground
-                    : colors.panel;
-    final statusForeground = data.cancelled
+            : overdue
+                ? colors.overdueBackground
+                : status == 'Abono' || status == 'Abonada'
+                    ? colors.partialBackground
+                    : colors.pendingBackground;
+    final statusForeground = status == 'Anulada'
         ? colors.cancelledForeground
-        : data.paid
+        : status == 'Pagada'
             ? colors.paidForeground
-            : data.partialPayment
-                ? colors.partialForeground
-                : overdue
-                    ? colors.overdueForeground
+            : overdue
+                ? colors.overdueForeground
+                : status == 'Abono' || status == 'Abonada'
+                    ? colors.partialForeground
                     : colors.pendingForeground;
     final selectedSeller = data.cancelled ? '' : data.seller;
     final statusKey = status.toLowerCase();

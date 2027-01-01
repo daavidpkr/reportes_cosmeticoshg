@@ -166,6 +166,7 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
           onSecondaryContainer: _plum,
           surface: Colors.white,
           onSurface: _ink,
+          onSurfaceVariant: Color(0xFF514650),
           error: Color(0xFFA8425A),
           outline: _line,
           outlineVariant: _line,
@@ -173,6 +174,11 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
         scaffoldBackgroundColor: _background,
         canvasColor: Colors.white,
         dividerColor: _line,
+        textTheme: const TextTheme(
+          bodyLarge: TextStyle(color: _ink),
+          bodyMedium: TextStyle(color: _inkSoft),
+          bodySmall: TextStyle(color: _inkSoft),
+        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: _burgundyDark,
           foregroundColor: Colors.white,

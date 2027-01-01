@@ -18,6 +18,7 @@ class PaymentCalendarController extends ChangeNotifier {
   bool loading = false;
   String? error;
   List<PaymentCalendarEntry> entries = const [];
+  Map<int, List<int>> availableMonthsByYear = const {};
   Map<DateTime, List<PaymentCalendarEntry>> _grouped = const {};
   final Map<String, List<PaymentCalendarEntry>> _cache = {};
   Future<void>? _activeLoad;
@@ -28,7 +29,6 @@ class PaymentCalendarController extends ChangeNotifier {
   String? get loadedMonthKey => _loadedKey;
 
   Future<void> load({bool refresh = false}) {
-    if (loading) return _activeLoad ?? Future<void>.value();
     final operation = _load(refresh: refresh);
     _activeLoad = operation;
     return operation.whenComplete(() {
@@ -37,6 +37,9 @@ class PaymentCalendarController extends ChangeNotifier {
   }
 
   Future<void> _load({required bool refresh}) async {
+    if (refresh || availableMonthsByYear.isEmpty) {
+      await _loadAvailableMonths();
+    }
     if (!refresh && _cache.containsKey(_key)) {
       _setEntries(_cache[_key]!);
       _loadedKey = _key;
@@ -63,6 +66,31 @@ class PaymentCalendarController extends ChangeNotifier {
     }
   }
 
+  Future<void> _loadAvailableMonths() async {
+    final source = repository;
+    if (source is CalendarAvailableMonthsDataSource) {
+      try {
+        availableMonthsByYear =
+            await (source as CalendarAvailableMonthsDataSource)
+                .listAvailablePaymentMonths();
+        notifyListeners();
+        return;
+      } catch (_) {
+        // Older deployments may not expose the optional RPC yet. The loaded
+        // month remains a useful local fallback and the calendar stays usable.
+      }
+    }
+    final fallback = <int, Set<int>>{};
+    for (final entry in entries) {
+      fallback
+          .putIfAbsent(entry.reminderDate.year, () => <int>{})
+          .add(entry.reminderDate.month);
+    }
+    availableMonthsByYear = {
+      for (final item in fallback.entries) item.key: item.value.toList()..sort()
+    };
+  }
+
   Future<void> moveMonth(int offset) async {
     visibleMonth = DateTime(visibleMonth.year, visibleMonth.month + offset);
     selectedDay = null;
@@ -70,7 +98,7 @@ class PaymentCalendarController extends ChangeNotifier {
   }
 
   Future<void> today() async {
-    final now = DateTime.now();
+    final now = fechaActualEcuador();
     visibleMonth = DateTime(now.year, now.month);
     selectedDay = dateOnly(now);
     await load();

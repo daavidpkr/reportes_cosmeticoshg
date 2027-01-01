@@ -156,11 +156,11 @@ extension _ReporteScreenView on _ReporteScreenState {
         label: 'Pendientes',
         color: context.hg.disabledText
       ),
-      (value: 'abonos', label: 'Abono', color: context.hg.warning),
+      (value: 'abonos', label: 'Abonos', color: context.hg.partialForeground),
       (
         value: 'vencidas',
-        label: 'Vencidas',
-        color: Theme.of(context).colorScheme.primary
+        label: 'Atrasadas',
+        color: context.hg.overdueForeground
       ),
       (value: 'pagados', label: 'Pagadas', color: context.hg.positive),
       (value: 'anuladas', label: 'Anuladas', color: context.hg.danger),
@@ -696,8 +696,8 @@ extension _ReporteScreenView on _ReporteScreenState {
     const options = [
       ('todos', 'Todas'),
       ('pendientes', 'Pendientes'),
-      ('abonos', 'Abono'),
-      ('vencidas', 'Vencidas'),
+      ('abonos', 'Abonos'),
+      ('vencidas', 'Atrasadas'),
       ('pagados', 'Pagadas'),
       ('anuladas', 'Anuladas'),
     ];

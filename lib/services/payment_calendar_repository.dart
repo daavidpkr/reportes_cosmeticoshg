@@ -14,6 +14,12 @@ abstract interface class PaymentCalendarDataSource {
   });
 }
 
+/// Optional capability used by the calendar period selector. Keeping this
+/// separate preserves compatibility with lightweight data sources and tests.
+abstract interface class CalendarAvailableMonthsDataSource {
+  Future<Map<int, List<int>>> listAvailablePaymentMonths();
+}
+
 abstract interface class CalendarPaymentDataSource {
   Future<double> recordPayment({
     required PaymentCalendarEntry entry,
@@ -53,7 +59,8 @@ class PaymentCalendarRepository
         CalendarPaymentDataSource,
         CalendarPaymentDateDataSource,
         CalendarCustomerDataSource,
-        CalendarInvoiceSchedulingDataSource {
+        CalendarInvoiceSchedulingDataSource,
+        CalendarAvailableMonthsDataSource {
   PaymentCalendarRepository({SupabaseClient? client})
       : _client = client ?? Supabase.instance.client;
   final SupabaseClient _client;
@@ -96,6 +103,23 @@ class PaymentCalendarRepository
             (row) => PaymentCalendarEntry.fromJson(row as Map<String, dynamic>))
         .where((entry) => entry.balance > .005)
         .toList();
+  }
+
+  @override
+  Future<Map<int, List<int>>> listAvailablePaymentMonths() async {
+    final rows = await _client.rpc('list_pending_payment_calendar_months');
+    final result = <int, List<int>>{};
+    for (final raw in (rows as List)) {
+      final row = Map<String, dynamic>.from(raw as Map);
+      final year = int.tryParse(row['year']?.toString() ?? '');
+      final month = int.tryParse(row['month']?.toString() ?? '');
+      if (year == null || month == null || month < 1 || month > 12) continue;
+      result.putIfAbsent(year, () => <int>[]).add(month);
+    }
+    for (final months in result.values) {
+      months.sort();
+    }
+    return result;
   }
 
   @override
