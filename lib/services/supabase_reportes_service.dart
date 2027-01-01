@@ -6,6 +6,8 @@ import '../models/billing_customer.dart';
 import 'request_id.dart';
 import 'invoice_batch_importer.dart';
 import 'invoice_sequence_checker.dart';
+import 'offline_confirmed_cache.dart';
+import 'offline_database.dart';
 
 bool _esAbonoCanonico(Abono payment) =>
     payment.valor != 0 ||
@@ -945,6 +947,42 @@ GlobalInvoiceRow globalInvoiceRowFromJson(Map<String, dynamic> data) {
   );
 }
 
+Map<String, dynamic> globalInvoiceRowToJson(GlobalInvoiceRow item) {
+  final row = item.row;
+  return {
+    'mes_reporte': item.reportMonth,
+    'nro_fila': row.numero,
+    'ref_fact': row.referencia,
+    'nro_fact': row.numeroFactura,
+    'cliente': row.cliente,
+    'nombre_comercial': row.nombreComercial,
+    'fecha': row.fecha,
+    'vendedor': row.vendedor,
+    'esmaltes': row.esmalte,
+    'venta': row.venta,
+    'plazo_pago_dias': row.paymentTermDays,
+    'customer_id': row.customerId,
+    'fecha_programada': row.scheduledDate?.toIso8601String(),
+    'operational_status': row.operationalStatus,
+    'abonos': row.abonos.map((payment) => payment.valor).toList(),
+    'numeros_recibo':
+        row.abonos.map((payment) => payment.numeroRecibo).toList(),
+    'comentarios_abonos':
+        row.abonos.map((payment) => payment.comentario).toList(),
+    'fechas_abonos':
+        row.abonos.map((payment) => payment.fecha?.toIso8601String()).toList(),
+    'metodos_pago_abonos':
+        row.abonos.map((payment) => payment.metodoPago).toList(),
+    'numeros_cheque_abonos':
+        row.abonos.map((payment) => payment.numeroCheque).toList(),
+    'bancos_emisores_abonos':
+        row.abonos.map((payment) => payment.bancoEmisorCheque).toList(),
+    'fechas_cheque_abonos': row.abonos
+        .map((payment) => payment.fechaCheque?.toIso8601String())
+        .toList(),
+  };
+}
+
 class SupabaseReportesService {
   SupabaseReportesService({SupabaseClient? client})
       : _client = client ?? Supabase.instance.client;
@@ -1007,6 +1045,42 @@ class SupabaseReportesService {
       );
 
   Future<List<GlobalInvoiceRow>> _buscarFilas(
+    String rpc,
+    String query, {
+    required int offset,
+    required int limit,
+  }) async {
+    try {
+      return await _buscarFilasOnline(rpc, query, offset: offset, limit: limit);
+    } catch (error, stackTrace) {
+      final scope = await _offlineScope();
+      final cached = scope == null
+          ? const <Map<String, dynamic>>[]
+          : await OfflineLocalDatabase.instance
+              .readPrefix('confirmed:global_invoice_rows:${scope.fingerprint}')
+              .then((records) => records
+                  .expand((record) {
+                    final items = record['items'];
+                    return items is List
+                        ? items.whereType<Map>()
+                        : const <Map>[];
+                  })
+                  .map((item) => Map<String, dynamic>.from(item))
+                  .toList());
+      final normalized = query.trim().toLowerCase();
+      final filtered = cached
+          .map(globalInvoiceRowFromJson)
+          .where((item) => _globalSearchText(item).contains(normalized))
+          .toList(growable: false);
+      if (offset < filtered.length) {
+        return filtered.skip(offset).take(limit).toList(growable: false);
+      }
+      if (cached.isNotEmpty) return const <GlobalInvoiceRow>[];
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  Future<List<GlobalInvoiceRow>> _buscarFilasOnline(
     String rpc,
     String query, {
     required int offset,
@@ -1089,7 +1163,67 @@ class SupabaseReportesService {
         item.row.customerId ??= ids[item.row.referencia.trim()];
       }
     }
+    final scope = await _offlineScope();
+    if (scope != null && result.isNotEmpty) {
+      final key = 'confirmed:global_invoice_rows:${scope.fingerprint}';
+      final existing = await OfflineLocalDatabase.instance.read(key);
+      final byId = <String, Map<String, dynamic>>{
+        for (final raw in (existing?['items'] as List? ?? const []))
+          if (raw is Map)
+            '${raw['mes_reporte']}\u0000${raw['nro_fila']}\u0000${raw['ref_fact']}':
+                Map<String, dynamic>.from(raw),
+      };
+      for (final item in result) {
+        final raw = globalInvoiceRowToJson(item);
+        byId['${raw['mes_reporte']}\u0000${raw['nro_fila']}\u0000${raw['ref_fact']}'] =
+            raw;
+      }
+      await OfflineConfirmedCache.instance.replace(
+        entity: 'global_invoice_rows',
+        scope: scope,
+        items: byId.values,
+        complete: false,
+      );
+    }
     return result;
+  }
+
+  String _globalSearchText(GlobalInvoiceRow item) => [
+        item.row.referencia,
+        item.row.numeroFactura,
+        item.row.cliente,
+        item.row.nombreComercial,
+        item.row.vendedor,
+      ].join(' ').toLowerCase();
+
+  Future<OfflineCacheScope?> _offlineScope() async {
+    final user = _safeCurrentUser();
+    if (user == null) return null;
+    final metadata = user.userMetadata ?? const <String, dynamic>{};
+    var organizationId = metadata['organization_id']?.toString();
+    if (organizationId == null || organizationId.isEmpty) {
+      try {
+        organizationId =
+            (await _client.rpc('current_organization_id'))?.toString();
+      } catch (_) {
+        return null;
+      }
+    }
+    final projectId = Uri.tryParse(_client.rest.url)?.host ?? '';
+    final scope = OfflineCacheScope(
+      projectId: projectId,
+      userId: user.id,
+      organizationId: organizationId ?? '',
+    );
+    return scope.isValid ? scope : null;
+  }
+
+  User? _safeCurrentUser() {
+    try {
+      return _client.auth.currentUser;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<List<Map<String, dynamic>>> obtenerReportesMensuales() async {

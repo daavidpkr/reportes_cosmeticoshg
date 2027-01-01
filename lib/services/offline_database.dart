@@ -9,6 +9,8 @@ class OfflineLocalDatabase {
   static final instance = OfflineLocalDatabase._();
 
   Future<Map<String, dynamic>?> read(String key) => readOfflineRecord(key);
+  Future<List<Map<String, dynamic>>> readPrefix(String prefix) =>
+      readOfflineRecordsByPrefix(prefix);
   Future<void> write(String key, Map<String, dynamic> value) =>
       writeOfflineRecord(key, value);
   Future<void> delete(String key) => deleteOfflineRecord(key);

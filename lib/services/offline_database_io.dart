@@ -21,6 +21,16 @@ Future<Map<String, dynamic>?> readOfflineRecord(String key) async {
   return value == null ? null : Map<String, dynamic>.from(value);
 }
 
+Future<List<Map<String, dynamic>>> readOfflineRecordsByPrefix(
+    String prefix) async {
+  final database = await _open();
+  final records = await _store.find(database);
+  return records
+      .where((record) => record.key.startsWith(prefix))
+      .map((record) => Map<String, dynamic>.from(record.value))
+      .toList();
+}
+
 Future<void> writeOfflineRecord(String key, Map<String, dynamic> value) async {
   final database = await _open();
   await database.transaction((transaction) async {

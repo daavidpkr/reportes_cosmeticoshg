@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../models/customer_history.dart';
 import '../models/billing_customer.dart';
 import 'request_id.dart';
+import 'offline_confirmed_cache.dart';
 
 abstract interface class CustomerHistoryDataSource {
   Future<CustomerHistoryPage> load({
@@ -60,16 +61,93 @@ class CustomerHistoryRepository
       try {
         final payload = Map<String, dynamic>.from(results[0] as Map);
         payload['customer'] = results[1];
-        return CustomerHistoryPage.fromJson(payload);
+        final page = CustomerHistoryPage.fromJson(payload);
+        final scope = await _cacheScope();
+        if (scope != null) {
+          await OfflineConfirmedCache.instance.replace(
+            entity: _historyEntity(customerId, offset, status, search, sort),
+            scope: scope,
+            items: [payload],
+            complete: true,
+          );
+        }
+        return page;
       } catch (error) {
         debugPrint(
             'CustomerHistoryError type=${error.runtimeType} rpc=$rpc stage=serialization');
         rethrow;
       }
     } on PostgrestException catch (error) {
+      final cached = await _readCachedPage(
+          customerId: customerId,
+          offset: offset,
+          status: status,
+          search: search,
+          sort: sort);
+      if (cached != null) return cached;
       debugPrint(
           'CustomerHistoryError type=PostgrestException rpc=$rpc code=${error.code} stage=rpc message=${_safeMessage(error.message)}');
       rethrow;
+    } catch (error, stackTrace) {
+      final cached = await _readCachedPage(
+          customerId: customerId,
+          offset: offset,
+          status: status,
+          search: search,
+          sort: sort);
+      if (cached != null) return cached;
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  String _historyEntity(String customerId, int offset, String status,
+          String search, String sort) =>
+      'customer_history:${Uri.encodeComponent(customerId)}:$offset:${Uri.encodeComponent(status)}:${Uri.encodeComponent(search.trim())}:${Uri.encodeComponent(sort)}';
+
+  Future<CustomerHistoryPage?> _readCachedPage({
+    required String customerId,
+    required int offset,
+    required String status,
+    required String search,
+    required String sort,
+  }) async {
+    final scope = await _cacheScope();
+    if (scope == null) return null;
+    final cached = await OfflineConfirmedCache.instance.read(
+      entity: _historyEntity(customerId, offset, status, search, sort),
+      scope: scope,
+    );
+    if (cached?.complete != true || cached!.items.isEmpty) return null;
+    return CustomerHistoryPage.fromJson(cached.items.first);
+  }
+
+  Future<OfflineCacheScope?> _cacheScope() async {
+    final user = _safeCurrentUser();
+    if (user == null) return null;
+    final metadata = user.userMetadata ?? const <String, dynamic>{};
+    var organizationId = metadata['organization_id']?.toString();
+    if (organizationId == null || organizationId.isEmpty) {
+      try {
+        organizationId =
+            (await _client.rpc('current_organization_id'))?.toString();
+      } catch (_) {
+        return null;
+      }
+    }
+    final projectId = Uri.tryParse(_client.rest.url)?.host ?? '';
+    final scope = OfflineCacheScope(
+      projectId: projectId,
+      userId: user.id,
+      organizationId: organizationId ?? '',
+    );
+    return scope.isValid ? scope : null;
+  }
+
+  User? _safeCurrentUser() {
+    try {
+      return _client.auth.currentUser;
+    } catch (_) {
+      return null;
     }
   }
 

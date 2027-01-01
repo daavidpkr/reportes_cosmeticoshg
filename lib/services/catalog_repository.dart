@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/catalog.dart';
 import 'catalog_file_error.dart';
+import 'offline_confirmed_cache.dart';
 
 typedef CatalogQueryContext = ({String userId, String organizationId});
 typedef CatalogQueryContextProvider = Future<CatalogQueryContext> Function();
@@ -105,6 +106,70 @@ class SupabaseCatalogRepository implements CatalogRepository {
     CatalogFilter filter = CatalogFilter.all,
     bool includeAdministration = true,
   }) async {
+    try {
+      final catalogs = await _listOnline(
+        offset: offset,
+        limit: limit,
+        query: query,
+        filter: filter,
+        includeAdministration: includeAdministration,
+      );
+      final scope = await _offlineScope();
+      if (scope != null) {
+        final existing = await OfflineConfirmedCache.instance.read(
+          entity: 'catalogs',
+          scope: scope,
+        );
+        final byId = <String, Map<String, dynamic>>{
+          for (final item in existing?.items ?? const [])
+            item['id']?.toString() ?? '': item,
+        };
+        for (final catalog in catalogs) {
+          byId[catalog.id] = catalog.toCacheJson();
+        }
+        byId.remove('');
+        await OfflineConfirmedCache.instance.replace(
+          entity: 'catalogs',
+          scope: scope,
+          items: byId.values,
+          complete: false,
+        );
+      }
+      return catalogs;
+    } catch (error, stackTrace) {
+      final scope = await _offlineScope();
+      final cached = scope == null
+          ? null
+          : await OfflineConfirmedCache.instance
+              .read(entity: 'catalogs', scope: scope);
+      if (cached != null) {
+        var catalogs = cached.items.map(Catalog.fromJson).where((catalog) {
+          if (!includeAdministration &&
+              !(catalog.status == CatalogStatus.publicado && catalog.active)) {
+            return false;
+          }
+          return catalogMatchesFilter(catalog, filter) &&
+              (query.trim().isEmpty ||
+                  catalog.title
+                      .toLowerCase()
+                      .contains(query.trim().toLowerCase()));
+        }).toList();
+        catalogs.sort((a, b) => a.order != b.order
+            ? a.order.compareTo(b.order)
+            : b.updatedAt.compareTo(a.updatedAt));
+        return catalogs.skip(offset).take(limit).toList(growable: false);
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+  }
+
+  Future<List<Catalog>> _listOnline({
+    required int offset,
+    required int limit,
+    String query = '',
+    CatalogFilter filter = CatalogFilter.all,
+    bool includeAdministration = true,
+  }) async {
     final initialContext = await _queryContext();
     dynamic request = _client.from('catalogos_con_etiquetas').select();
     if (!includeAdministration) {
@@ -141,6 +206,36 @@ class SupabaseCatalogRepository implements CatalogRepository {
       );
     }
     return catalogs;
+  }
+
+  Future<OfflineCacheScope?> _offlineScope() async {
+    final user = _safeCurrentUser();
+    if (user == null) return null;
+    final metadata = user.userMetadata ?? const <String, dynamic>{};
+    var organizationId = metadata['organization_id']?.toString();
+    if (organizationId == null || organizationId.isEmpty) {
+      try {
+        organizationId =
+            (await _client.rpc('current_organization_id'))?.toString();
+      } catch (_) {
+        return null;
+      }
+    }
+    final projectId = Uri.tryParse(_client.rest.url)?.host ?? '';
+    final scope = OfflineCacheScope(
+      projectId: projectId,
+      userId: user.id,
+      organizationId: organizationId ?? '',
+    );
+    return scope.isValid ? scope : null;
+  }
+
+  User? _safeCurrentUser() {
+    try {
+      return _client.auth.currentUser;
+    } catch (_) {
+      return null;
+    }
   }
 
   String _escapeLike(String value) => value

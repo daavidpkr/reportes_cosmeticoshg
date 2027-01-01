@@ -25,7 +25,7 @@ void main() {
     final coordinator = OfflineDownloadCoordinator();
     var calls = 0;
     final first = await coordinator.download(
-      entity: 'invoices_resume_contract_v1',
+      entity: 'invoices_resume_contract_v2',
       scope: scope,
       loadPage: (cursor, _) async {
         calls++;
@@ -45,7 +45,7 @@ void main() {
     expect(first.downloaded, 1);
 
     final second = await coordinator.download(
-      entity: 'invoices_resume_contract_v1',
+      entity: 'invoices_resume_contract_v2',
       scope: scope,
       loadPage: (cursor, _) async {
         expect(cursor, 'a');
@@ -59,7 +59,7 @@ void main() {
     );
     expect(second.complete, isTrue);
     final cache = await OfflineConfirmedCache.instance
-        .read(entity: 'invoices_resume_contract_v1', scope: scope);
+        .read(entity: 'invoices_resume_contract_v2', scope: scope);
     expect(cache!.items, [
       {'id': '1', 'value': 'updated'},
       {'id': '2', 'value': 'second'},
