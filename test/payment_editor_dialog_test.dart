@@ -28,6 +28,8 @@ void main() {
       find.text('Fecha del abono: ${_format(fechaActualEcuador())}'),
       findsOneWidget,
     );
+    expect(find.byKey(const ValueKey('add-payment-comment')), findsOneWidget);
+    expect(find.byKey(const ValueKey('payment-comment')), findsNothing);
   });
 
   testWidgets('edición muestra la fecha guardada y conserva históricos nulos',
@@ -73,7 +75,7 @@ void main() {
     expect(find.text('Fecha del abono: No disponible'), findsOneWidget);
   });
 
-  test('fecha de Ecuador cambia de dÃ­a en el lÃ­mite UTC', () {
+  test('fecha de Ecuador cambia de día en el límite UTC', () {
     expect(
       fechaEcuadorDesdeUtc(DateTime.utc(2026, 12, 20, 4, 59)),
       DateTime(2026, 12, 19),

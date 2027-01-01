@@ -51,6 +51,20 @@ void main() {
       expect(row.anulada, isTrue);
       expect(row.pagada, isFalse);
       expect(row.abonoParcial, isFalse);
+      expect(row.saldoMatematicoHistorico, 80);
+      expect(row.saldoExigible, 0);
+      expect(row.saldo, 0);
+    });
+
+    test('saldo exigible diferencia historia matemática de cartera', () {
+      final row = FilaVenta(
+        numero: 1,
+        operationalStatus: 'cancelled',
+        venta: 100,
+        abonos: [Abono(valor: 20)],
+      );
+      expect(row.saldoMatematicoHistorico, 80);
+      expect(row.saldoExigible, 0);
     });
 
     test('esAnulada solo acepta operational_status', () {

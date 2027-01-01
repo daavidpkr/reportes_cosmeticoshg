@@ -50,6 +50,9 @@ jobs:
       - name: Instalar dependencias
         run: flutter pub get
 
+      - name: Validar UTF-8 y calidad lingüística
+        run: dart run tool/validate_text_quality.dart
+
       - name: Verificar contrato canónico de datos
         run: dart run tool/verify_data_contract.dart
 

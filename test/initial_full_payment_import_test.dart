@@ -77,6 +77,8 @@ Future<void> _registerPayment(WidgetTester tester) async {
     find.byKey(const ValueKey('payment-receipt')),
     '4587',
   );
+  await tester.tap(find.byKey(const ValueKey('add-payment-comment')));
+  await tester.pump();
   await tester.enterText(
     find.byKey(const ValueKey('payment-comment')),
     'Transferencia',

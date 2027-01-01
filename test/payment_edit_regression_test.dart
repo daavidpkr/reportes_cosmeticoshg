@@ -81,7 +81,7 @@ void main() {
     expect(params['p_new_date'], '2026-12-20');
   });
 
-  test('reconoce una confirmaciÃ³n canÃ³nica aunque la RPC devuelva null', () {
+  test('reconoce una confirmación canónica aunque la RPC devuelva null', () {
     final esperado = Abono(
       valor: 12.50,
       numeroRecibo: 895,
@@ -93,7 +93,7 @@ void main() {
         isTrue);
   });
 
-  test('rechaza la confirmaciÃ³n canÃ³nica si cambia la fecha', () {
+  test('rechaza la confirmación canónica si cambia la fecha', () {
     final esperado = Abono(
       valor: 12.50,
       numeroRecibo: 895,

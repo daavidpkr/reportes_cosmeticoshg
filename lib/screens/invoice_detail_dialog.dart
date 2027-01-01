@@ -601,7 +601,8 @@ class _InvoiceDetailDialogState extends State<_InvoiceDetailDialog> {
     final cards = [
       _TotalData('Total de venta', _money(invoice.venta), false),
       _TotalData('Total abonado', _money(invoice.totalAbonos), false),
-      _TotalData('Saldo pendiente', _money(invoice.saldo), true),
+      _TotalData(invoice.anulada ? 'Saldo exigible' : 'Saldo pendiente',
+          _money(invoice.saldoExigible), true),
     ];
     return _panel(
       icon: Icons.attach_money,
@@ -987,7 +988,9 @@ class _InvoiceDetailDialogState extends State<_InvoiceDetailDialog> {
         if (!compact)
           Expanded(
               child: Text(
-                  'Estado actual: $_status · ${_money(invoice.saldo)} pendientes',
+                  invoice.anulada
+                      ? 'Estado actual: $_status · Saldo exigible: ${_money(invoice.saldoExigible)}'
+                      : 'Estado actual: $_status · ${_money(invoice.saldoExigible)} pendientes',
                   style: TextStyle(color: context.hg.mutedText, fontSize: 13))),
         Expanded(
           flex: compact ? 1 : 0,

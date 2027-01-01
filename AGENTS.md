@@ -40,3 +40,13 @@ Comprobar con `gh --version`, `gh auth status`, `npx supabase --version`, `npx s
 ## Evidencia
 
 No declarar una tarea completada sin evidencia suficiente. Ejecutar las pruebas aplicables, `flutter analyze --no-pub`, `git diff --check`, builds requeridos y revisar regresiones visuales/responsive. No eliminar pruebas ni alterar expectativas solo para obtener una suite verde.
+
+## Codificación UTF-8, ortografía y calidad lingüística
+
+- Utilizar UTF-8 sin BOM en todos los archivos de texto del proyecto cuando el formato lo permita: Dart, Kotlin, HTML, CSS, JavaScript, TypeScript, JSON, YAML, SQL, XML, Markdown y scripts.
+- No realizar conversiones implícitas entre UTF-8, Windows-1252, ISO-8859-1 y ASCII ni conversiones dobles de UTF-8. En PowerShell, especificar siempre la codificación al leer y escribir archivos y verificarla después de cualquier automatización.
+- Conservar tildes, ñ, ü, signos y demás Unicode en la aplicación, Supabase, PostgreSQL, JSON, almacenamiento local, sincronización offline, comprobantes PNG/PDF y exportaciones. No eliminar caracteres especiales para ocultar errores de codificación.
+- Todo texto visible debe estar correctamente escrito en español de Ecuador: ortografía, tildes, mayúsculas, puntuación, concordancia y terminología financiera/comercial consistente. Esta regla aplica también a futuros módulos, incluyendo offline, compras, proveedores, cuentas por pagar y teclado inteligente.
+- No renombrar identificadores, columnas, claves, rutas ni contratos internos únicamente para corregir textos visibles.
+- Ejecutar localmente `dart run tool/validate_text_quality.dart` antes de validar o publicar cambios. El validador debe informar archivo, línea y problema, devolver un código distinto de cero ante infracciones reales y no modificar los archivos analizados.
+- No cambiar masivamente datos históricos ni nombres propios. Preservar texto original y permitir búsquedas insensibles a tildes cuando corresponda; documentar cualquier dato histórico corrupto antes de repararlo.

@@ -457,14 +457,14 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: colors.mutedText, fontSize: 11)),
-            if (row.saldo > .005 || widget.onPayInFull != null)
+            if (row.saldo > .005 || row.anulada || widget.onPayInFull != null)
               Align(
                 alignment: Alignment.centerRight,
                 child: Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    if (row.saldo > .005)
+                    if (row.saldo > .005 || row.anulada)
                       FilledButton.icon(
                         key: ValueKey(
                             'global-add-payment-${invoice.reportMonth}-${row.numero}'),

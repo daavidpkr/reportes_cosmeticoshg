@@ -92,9 +92,9 @@ Future<PaymentEditorResult?> showPaymentEditorDialog({
   String? bankId = initialPayment.bancoEmisorCheque;
   final requireBankForCheque =
       initialPayment.valor == 0 || initialPayment.metodoPago != 'cheque';
-  // The comment is part of the payment record and must be directly editable
-  // when a payment is prepared, even when the existing comment is empty.
-  var showComment = true;
+  // New and comment-less payments keep this optional field collapsed. Existing
+  // comments remain visible so editing never hides historical information.
+  var showComment = initialPayment.comentario.trim().isNotEmpty;
   if (fullPayment && availableBalance > .005) {
     amountController.text = availableBalance.toStringAsFixed(2);
   }

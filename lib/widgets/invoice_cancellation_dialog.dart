@@ -38,6 +38,7 @@ class _InvoiceCancellationDialogState
   DateTime _date = DateUtils.dateOnly(DateTime.now());
   final _note = TextEditingController();
   final _comment = TextEditingController();
+  String? _noteError;
 
   @override
   void initState() {
@@ -113,7 +114,13 @@ class _InvoiceCancellationDialogState
                   child: HgDotLabel('Anulada', Color(0xFFFF1744)),
                 ),
               ],
-              onChanged: (value) => setState(() => _state = value!),
+              onChanged: (value) => setState(() {
+                _state = value!;
+                if (_state != 'cancelled') {
+                  _note.clear();
+                  _noteError = null;
+                }
+              }),
             ),
             if (_state == 'cancelled') ...[
               const SizedBox(height: 10),
@@ -128,14 +135,21 @@ class _InvoiceCancellationDialogState
                     child: Text('Nota de crédito'),
                   ),
                 ],
-                onChanged: (value) => setState(() => _method = value!),
+                onChanged: (value) => setState(() {
+                  _method = value!;
+                  _noteError = null;
+                  if (_method == 'sri') _note.clear();
+                }),
               ),
               if (_method == 'credit_note')
                 TextField(
                   controller: _note,
+                  onChanged: (_) {
+                    if (_noteError != null) setState(() => _noteError = null);
+                  },
                   decoration: const InputDecoration(
                     labelText: 'Número de nota de crédito',
-                  ),
+                  ).copyWith(errorText: _noteError),
                 ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -167,25 +181,34 @@ class _InvoiceCancellationDialogState
             child: const Text('Cancelar'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(
-              context,
-              InvoiceCancellation(
-                status: _state == 'cancelled'
-                    ? InvoiceOperationalStatus.cancelled
-                    : InvoiceOperationalStatus.pendingVerification,
-                method: _state == 'cancelled'
-                    ? (_method == 'sri'
-                        ? InvoiceCancellationMethod.sri
-                        : InvoiceCancellationMethod.creditNote)
-                    : null,
-                confirmedAt: _state == 'cancelled' ? _date : null,
-                creditNoteNumber:
-                    _state == 'cancelled' && _method == 'credit_note'
-                        ? _note.text
-                        : null,
-                comment: _comment.text,
-              ),
-            ),
+            onPressed: () {
+              if (_state == 'cancelled' &&
+                  _method == 'credit_note' &&
+                  _note.text.trim().isEmpty) {
+                setState(
+                    () => _noteError = 'Ingresa el número de nota de crédito.');
+                return;
+              }
+              Navigator.pop(
+                context,
+                InvoiceCancellation(
+                  status: _state == 'cancelled'
+                      ? InvoiceOperationalStatus.cancelled
+                      : InvoiceOperationalStatus.pendingVerification,
+                  method: _state == 'cancelled'
+                      ? (_method == 'sri'
+                          ? InvoiceCancellationMethod.sri
+                          : InvoiceCancellationMethod.creditNote)
+                      : null,
+                  confirmedAt: _state == 'cancelled' ? _date : null,
+                  creditNoteNumber:
+                      _state == 'cancelled' && _method == 'credit_note'
+                          ? _note.text.trim()
+                          : null,
+                  comment: _comment.text,
+                ),
+              );
+            },
             child: const Text('Guardar estado'),
           ),
         ],

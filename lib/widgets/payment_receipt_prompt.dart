@@ -44,7 +44,7 @@ Future<void> showPaymentReceiptPrompt(
               Text(
                   paymentIndex == null
                       ? 'Factura pagada completamente'
-                      : 'Comprobante de abono histÃ³rico',
+                      : 'Comprobante de abono hist\u00f3rico',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                       fontSize: 20, fontWeight: FontWeight.w700)),

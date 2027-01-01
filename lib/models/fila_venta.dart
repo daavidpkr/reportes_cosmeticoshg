@@ -216,7 +216,16 @@ class FilaVenta {
   final List<Abono> abonos;
 
   double get totalAbonos => abonos.fold(0, (suma, abono) => suma + abono.valor);
-  double get saldo => venta - totalAbonos;
+
+  /// Historical mathematical balance, retained for audit and detail views.
+  double get saldoMatematicoHistorico => venta - totalAbonos;
+
+  /// Balance that may still be collected. A cancelled invoice is never
+  /// receivable, even when it has an unpaid historical mathematical balance.
+  double get saldoExigible => anulada ? 0 : saldoMatematicoHistorico;
+
+  /// Canonical receivable balance used by operational consumers.
+  double get saldo => saldoExigible;
   bool get anulada => esAnulada(
         operationalStatus: operationalStatus,
         vendedor: vendedor,
@@ -230,8 +239,8 @@ class FilaVenta {
   }
 
   String get esmalteVisible => anulada ? '—' : '$esmalte';
-  bool get pagada => !anulada && venta > 0 && saldo <= 0.005;
-  bool get abonoParcial => !anulada && totalAbonos > 0 && saldo > 0;
+  bool get pagada => !anulada && venta > 0 && saldoExigible <= 0.005;
+  bool get abonoParcial => !anulada && totalAbonos > 0 && saldoExigible > 0;
   bool get tieneDatos =>
       referencia.trim().isNotEmpty ||
       cliente.trim().isNotEmpty ||
