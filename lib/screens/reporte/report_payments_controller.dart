@@ -81,6 +81,16 @@ class SupabaseReportPaymentsService implements ReportPaymentsService {
     Abono expected,
   ) =>
       service.eliminarAbono(row, reportName, index, expected);
+
+  Future<FilaVenta> deletePaymentWithRequestId(
+    FilaVenta row,
+    String reportName,
+    int index,
+    Abono expected,
+    String requestId,
+  ) =>
+      service.eliminarAbono(row, reportName, index, expected,
+          requestId: requestId);
 }
 
 class ReportPaymentsController {
@@ -94,8 +104,23 @@ class ReportPaymentsController {
   final Set<String> _pending = {};
 
   Future<void> syncOffline() => OfflineSyncEngine(
-        allowedEntities: const {'report_payment'},
+        allowedEntities: const {'report_payment', 'report_payment_delete'},
         replay: (operation) async {
+          if (operation.entity == 'report_payment_delete') {
+            final payload = operation.payload;
+            final result = await delete(
+              row: FilaVenta.fromJson(
+                  Map<String, dynamic>.from(payload['row'] as Map)),
+              reportName: payload['report_name'].toString(),
+              index: (payload['index'] as num).toInt(),
+              requestId: operation.requestId,
+            );
+            if (!result.succeeded) {
+              throw StateError(
+                  result.message ?? 'No se pudo sincronizar la eliminación.');
+            }
+            return;
+          }
           if (operation.entity != 'report_payment') {
             throw StateError(
                 'Entidad offline no registrada: ${operation.entity}');
@@ -343,6 +368,7 @@ class ReportPaymentsController {
     required FilaVenta row,
     required String reportName,
     required int index,
+    String? requestId,
   }) async {
     if (row.anulada || index < 0 || index >= row.abonos.length) {
       return const ReportPaymentResult(ReportPaymentStatus.rejected);
@@ -354,14 +380,59 @@ class ReportPaymentsController {
     if (!_pending.add(key)) {
       return const ReportPaymentResult(ReportPaymentStatus.busy);
     }
-    try {
-      final confirmed = await service.deletePayment(
-        FilaVenta.fromJson(row.toJson()),
-        reportName,
-        index,
-        Abono.fromJson(row.abonos[index].toJson()),
+    final operationRequestId = requestId ?? newRequestId();
+    final durableRemoteMutation = service is SupabaseReportPaymentsService;
+    OfflineOperation? pendingOperation;
+    if (durableRemoteMutation) {
+      final session = Supabase.instance.client.auth.currentSession;
+      final organizationId =
+          session?.user.userMetadata?['organization_id']?.toString() ??
+              session?.user.appMetadata['organization_id']?.toString() ??
+              '';
+      if (session == null || organizationId.isEmpty) {
+        _pending.remove(key);
+        return const ReportPaymentResult(
+          ReportPaymentStatus.session,
+          message: 'Se requiere una sesión y organización autorizadas.',
+        );
+      }
+      pendingOperation = OfflineOperation(
+        id: operationRequestId,
+        userId: session.user.id,
+        organizationId: organizationId,
+        entity: 'report_payment_delete',
+        requestId: operationRequestId,
+        payload: {
+          'row': row.toJson(),
+          'report_name': reportName,
+          'index': index,
+          'expected': row.abonos[index].toJson(),
+        },
+        createdAt: DateTime.now().toUtc(),
       );
+    }
+    try {
+      if (pendingOperation != null) {
+        await OfflineOutbox.instance.enqueue(pendingOperation);
+      }
+      final confirmed = service is SupabaseReportPaymentsService
+          ? await (service as SupabaseReportPaymentsService)
+              .deletePaymentWithRequestId(
+                  FilaVenta.fromJson(row.toJson()),
+                  reportName,
+                  index,
+                  Abono.fromJson(row.abonos[index].toJson()),
+                  operationRequestId)
+          : await service.deletePayment(
+              FilaVenta.fromJson(row.toJson()),
+              reportName,
+              index,
+              Abono.fromJson(row.abonos[index].toJson()),
+            );
       _replacePayments(row, confirmed);
+      if (durableRemoteMutation) {
+        await OfflineOutbox.instance.remove(operationRequestId);
+      }
       PaymentMutationBus.instance.notifyConfirmed(reference: row.referencia);
       await _notifyPersisted();
       return const ReportPaymentResult(ReportPaymentStatus.saved);
@@ -370,8 +441,33 @@ class ReportPaymentsController {
       if (error is ReportPaymentConflictException) {
         _replacePayments(row, error.snapshot);
       }
+      final status = _statusFromError(error);
+      if (pendingOperation != null) {
+        final queued = await OfflineOutbox.instance.all();
+        final existing = queued.where((item) => item.id == operationRequestId);
+        if (existing.isNotEmpty) {
+          final state = status == ReportPaymentStatus.network
+              ? OfflineOperationState.recoverableError
+              : status == ReportPaymentStatus.conflict
+                  ? OfflineOperationState.conflict
+                  : status == ReportPaymentStatus.session
+                      ? OfflineOperationState.pendingAuthentication
+                      : OfflineOperationState.requiresReview;
+          await OfflineOutbox.instance.update(existing.first.copyWith(
+            state: state,
+            lastError: error.toString(),
+          ));
+          if (status == ReportPaymentStatus.network) {
+            return const ReportPaymentResult(
+              ReportPaymentStatus.pendingOffline,
+              message:
+                  'Eliminación guardada localmente; se sincronizará al recuperar conexión.',
+            );
+          }
+        }
+      }
       return ReportPaymentResult(
-        _statusFromError(error),
+        status,
         message: error.toString(),
         refreshedRow:
             error is ReportPaymentConflictException ? error.snapshot : null,

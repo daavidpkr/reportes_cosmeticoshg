@@ -1855,7 +1855,8 @@ class SupabaseReportesService {
   }
 
   Future<FilaVenta> eliminarAbono(
-      FilaVenta fila, String mesReporte, int indice, Abono esperado) async {
+      FilaVenta fila, String mesReporte, int indice, Abono esperado,
+      {String? requestId}) async {
     if (fila.anulada) {
       throw StateError('Factura anulada: las acciones están bloqueadas');
     }
@@ -1879,7 +1880,7 @@ class SupabaseReportesService {
             mesReporte: mesReporte,
             indice: indiceCanonico,
             esperado: esperado,
-            requestId: newRequestId(),
+            requestId: requestId ?? newRequestId(),
           ));
     } catch (error, stackTrace) {
       rpcError = error;

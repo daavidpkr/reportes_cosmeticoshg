@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../services/offline_store.dart';
 import '../services/offline_preparation_coordinator.dart';
+import '../services/offline_storage_metrics.dart';
+import '../services/server_connectivity_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class OfflineSyncCenterScreen extends StatefulWidget {
   const OfflineSyncCenterScreen({this.onSync, this.preparation, super.key});
@@ -19,12 +22,28 @@ class _OfflineSyncCenterScreenState extends State<OfflineSyncCenterScreen> {
   bool _syncing = false;
   bool _preparing = false;
   OfflinePreparationSnapshot? _preparationSnapshot;
+  ServerConnectivityResult? _connectivity;
+  OfflineStorageMetrics? _storage;
 
   @override
   void initState() {
     super.initState();
     _load();
     _loadPreparation();
+    _checkRuntime();
+  }
+
+  Future<void> _checkRuntime() async {
+    final connectivity = await ServerConnectivityService(
+      client: Supabase.instance.client,
+    ).check();
+    final storage = await measureOfflineStorage();
+    if (mounted) {
+      setState(() {
+        _connectivity = connectivity;
+        _storage = storage;
+      });
+    }
   }
 
   Future<void> _loadPreparation() async {
@@ -100,14 +119,32 @@ class _OfflineSyncCenterScreenState extends State<OfflineSyncCenterScreen> {
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                const ListTile(
+                ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.cloud_off_outlined),
-                  title: Text('Conexión real no verificada'),
-                  subtitle: Text(
-                    'La conexión nominal del dispositivo no se considera confirmación de disponibilidad de Supabase.',
+                  leading: Icon(_connectivity?.canSync == true
+                      ? Icons.cloud_done_outlined
+                      : Icons.cloud_off_outlined),
+                  title: Text(_connectivity == null
+                      ? 'Comprobando disponibilidad…'
+                      : _connectivityLabel(_connectivity!.status)),
+                  subtitle: const Text(
+                    'Se consulta Supabase directamente; una red Wi‑Fi por sí sola no confirma disponibilidad.',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Comprobar de nuevo',
+                    onPressed: _checkRuntime,
+                    icon: const Icon(Icons.refresh),
                   ),
                 ),
+                if (_storage case final storage?)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.storage_outlined),
+                    title: Text(storage.usedBytes == null
+                        ? 'Almacenamiento: no medible'
+                        : 'Almacenamiento local: ${_formatBytes(storage.usedBytes!)}'),
+                    subtitle: Text(storage.description),
+                  ),
                 const Divider(),
                 _count('Operaciones pendientes', pending, Icons.schedule),
                 _count('Operaciones sincronizando', syncing, Icons.sync),
@@ -201,4 +238,27 @@ class _OfflineSyncCenterScreenState extends State<OfflineSyncCenterScreen> {
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       );
+
+  String _connectivityLabel(ServerConnectivityStatus status) =>
+      switch (status) {
+        ServerConnectivityStatus.checking => 'Comprobando disponibilidad…',
+        ServerConnectivityStatus.available => 'Supabase disponible',
+        ServerConnectivityStatus.sessionExpired =>
+          'Servidor disponible; sesión expirada',
+        ServerConnectivityStatus.timeout => 'Tiempo de espera agotado',
+        ServerConnectivityStatus.dnsUnavailable => 'DNS no disponible',
+        ServerConnectivityStatus.supabaseUnavailable =>
+          'Supabase no disponible',
+        ServerConnectivityStatus.recoverableError =>
+          'Error recuperable de conexión',
+        ServerConnectivityStatus.wifiWithoutInternet =>
+          'Red local sin Internet',
+        ServerConnectivityStatus.offline => 'Sin conexión',
+      };
+
+  String _formatBytes(int value) {
+    if (value < 1024) return '$value B';
+    if (value < 1024 * 1024) return '${(value / 1024).toStringAsFixed(1)} KB';
+    return '${(value / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
 }
