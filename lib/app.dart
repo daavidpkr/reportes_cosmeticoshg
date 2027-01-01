@@ -29,8 +29,8 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
   static const _plum = Color(0xFF3D1A4A);
   static const _lilacSoft = Color(0xFFF2E9F4);
   static const _background = Color(0xFFF5F3F6);
-  static const _ink = Color(0xFF241420);
-  static const _inkSoft = Color(0xFF665765);
+  static const _ink = Color(0xFF171217);
+  static const _inkSoft = Color(0xFF514650);
   static const _line = Color(0xFFEAE3EA);
 
   final _auth = Supabase.instance.client.auth;

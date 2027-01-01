@@ -67,6 +67,7 @@ class ReportFilterEngine {
       }
       final status = invoiceStatus(row);
       return switch (criteria.status) {
+        'por_cobrar' => !row.anulada && row.saldo > .005,
         'pagados' => status == InvoiceStatus.paid,
         'pendientes' => status == InvoiceStatus.pending,
         'abonos' => status == InvoiceStatus.partial,

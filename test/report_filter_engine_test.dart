@@ -147,6 +147,25 @@ void main() {
       );
     });
 
+    test('Por cobrar incluye toda deuda positiva y no mezcla anuladas', () {
+      final rows = [
+        row(1, sale: 100, payments: [Abono(valor: 25), Abono()]),
+        row(2, sale: 100, payments: [Abono(valor: 100), Abono()]),
+        row(3,
+            sale: 100,
+            status: 'cancelled',
+            payments: [Abono(valor: 25), Abono()]),
+      ];
+
+      expect(
+        numbers(engine.filter(
+          rows: rows,
+          criteria: const ReportFilterCriteria(status: 'por_cobrar'),
+        )),
+        [1],
+      );
+    });
+
     test('filtra por código aunque la fila tenga espacios y combina búsqueda',
         () {
       final rows = [

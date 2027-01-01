@@ -123,6 +123,7 @@ class PaymentCalendarController extends ChangeNotifier {
       }
       _setEntries(updated);
       _cache[_key] = entries;
+      await _loadAvailableMonths();
       notifyListeners();
       return true;
     } catch (_) {

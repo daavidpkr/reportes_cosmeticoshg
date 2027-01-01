@@ -62,16 +62,33 @@ class VendedoresStore {
   static const _clave = 'vendedores_con_codigo';
 
   // Indica que esta PC ya migró sus vendedores locales.
-  static const _claveMigracion = 'vendedores_migrados_a_supabase_v1';
+  static const _claveMigracion = 'vendedores_migrados_a_supabase_v2';
 
-  final SupabaseClient _client = Supabase.instance.client;
+  VendedoresStore({SupabaseClient? client, this.organizationId})
+      : _client = client ?? Supabase.instance.client;
+
+  final SupabaseClient _client;
+  final String? organizationId;
 
   final List<Vendedor> vendedores = [];
+  VendedoresStoreError? lastError;
+  String? _resolvedOrganizationId;
+
+  String? get activeOrganizationId => _resolvedOrganizationId;
 
   Future<void> cargar() async {
+    lastError = null;
+    vendedores.clear();
     final preferencias = await SharedPreferences.getInstance();
+    _resolvedOrganizationId = await _resolveOrganizationId();
+    final org = _resolvedOrganizationId;
+    if (org == null || org.isEmpty) {
+      lastError = VendedoresStoreError.permission;
+      return;
+    }
 
-    final migracionRealizada = preferencias.getBool(_claveMigracion) ?? false;
+    final migrationKey = '$_claveMigracion:$org';
+    final migracionRealizada = preferencias.getBool(migrationKey) ?? false;
 
     // Primera ejecución después de la migración:
     // recupera vendedores existentes de SharedPreferences
@@ -79,7 +96,7 @@ class VendedoresStore {
     if (!migracionRealizada) {
       await _migrarVendedoresLocales(preferencias);
 
-      await preferencias.setBool(_claveMigracion, true);
+      await preferencias.setBool(migrationKey, true);
     }
 
     // Desde este punto Supabase es la fuente principal.
@@ -89,7 +106,10 @@ class VendedoresStore {
   Future<void> _migrarVendedoresLocales(SharedPreferences preferencias) async {
     final locales = <Vendedor>[];
 
-    final guardados = preferencias.getStringList(_clave);
+    // The old global key has no organization provenance and is intentionally
+    // ignored to prevent production data entering a test organization.
+    final guardados =
+        preferencias.getStringList('$_clave:$_resolvedOrganizationId');
 
     if (guardados != null) {
       for (final dato in guardados) {
@@ -128,9 +148,15 @@ class VendedoresStore {
   }
 
   Future<void> _cargarDesdeSupabase() async {
+    final org = _resolvedOrganizationId;
+    if (org == null || org.isEmpty) {
+      lastError = VendedoresStoreError.permission;
+      return;
+    }
     final respuesta = await _client
         .from('vendedores')
-        .select('codigo, nombre')
+        .select('codigo, nombre, organization_id')
+        .eq('organization_id', org)
         .order('codigo', ascending: true);
 
     vendedores
@@ -148,10 +174,12 @@ class VendedoresStore {
   }
 
   Future<bool> agregar(String codigo, String nombre) async {
+    lastError = null;
     final codigoLimpio = codigo.trim().toUpperCase();
     final nombreLimpio = nombre.trim();
 
     if (codigoLimpio.isEmpty || nombreLimpio.isEmpty) {
+      lastError = VendedoresStoreError.invalid;
       return false;
     }
 
@@ -160,6 +188,7 @@ class VendedoresStore {
           item.codigo.toLowerCase() == codigoLimpio.toLowerCase() ||
           item.nombre.toLowerCase() == nombreLimpio.toLowerCase(),
     )) {
+      lastError = VendedoresStoreError.duplicate;
       return false;
     }
 
@@ -170,37 +199,52 @@ class VendedoresStore {
         'p_code': codigoLimpio,
         'p_name': nombreLimpio,
       });
-      if (saved != true) return false;
+      if (saved != true) {
+        lastError = VendedoresStoreError.duplicate;
+        return false;
+      }
 
       vendedores.add(Vendedor(codigo: codigoLimpio, nombre: nombreLimpio));
 
       _ordenar();
 
       return true;
-    } on PostgrestException {
+    } on PostgrestException catch (error) {
+      lastError = _classify(error);
       return false;
     }
   }
 
   Future<void> eliminar(Vendedor vendedor) async {
-    await _client.rpc('enterprise_delete_seller', params: {
-      'p_request_id': newRequestId(),
-      'p_code': vendedor.codigo,
-    });
+    lastError = null;
+    try {
+      await _client.rpc('enterprise_delete_seller', params: {
+        'p_request_id': newRequestId(),
+        'p_code': vendedor.codigo.trim().toUpperCase(),
+      });
 
-    vendedores.remove(vendedor);
+      vendedores.remove(vendedor);
+    } on PostgrestException catch (error) {
+      lastError = _classify(error);
+      rethrow;
+    }
   }
 
   Future<bool> editar(Vendedor anterior, String codigo, String nombre) async {
+    lastError = null;
     final codigoLimpio = codigo.trim().toUpperCase();
     final nombreLimpio = nombre.trim();
-    if (codigoLimpio.isEmpty || nombreLimpio.isEmpty) return false;
+    if (codigoLimpio.isEmpty || nombreLimpio.isEmpty) {
+      lastError = VendedoresStoreError.invalid;
+      return false;
+    }
     if (vendedores.any(
       (item) =>
           !identical(item, anterior) &&
           (item.codigo.toLowerCase() == codigoLimpio.toLowerCase() ||
               item.nombre.toLowerCase() == nombreLimpio.toLowerCase()),
     )) {
+      lastError = VendedoresStoreError.duplicate;
       return false;
     }
     try {
@@ -210,7 +254,10 @@ class VendedoresStore {
         'p_code': codigoLimpio,
         'p_name': nombreLimpio,
       });
-      if (saved != true) return false;
+      if (saved != true) {
+        lastError = VendedoresStoreError.duplicate;
+        return false;
+      }
       final indice = vendedores.indexOf(anterior);
       if (indice >= 0) {
         vendedores[indice] = Vendedor(
@@ -220,9 +267,41 @@ class VendedoresStore {
       }
       _ordenar();
       return true;
-    } on PostgrestException {
+    } on PostgrestException catch (error) {
+      lastError = _classify(error);
       return false;
     }
+  }
+
+  Future<String?> _resolveOrganizationId() async {
+    final explicit = organizationId?.trim();
+    if (explicit?.isNotEmpty == true) return explicit;
+    final user = _client.auth.currentUser;
+    final metadata = {...?user?.appMetadata, ...?user?.userMetadata};
+    final fromMetadata = metadata['organization_id']?.toString().trim();
+    if (fromMetadata?.isNotEmpty == true) return fromMetadata;
+    try {
+      final value = await _client.rpc('current_organization_id');
+      final resolved = value?.toString().trim();
+      return resolved?.isNotEmpty == true ? resolved : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  VendedoresStoreError _classify(PostgrestException error) {
+    final message = error.message.toLowerCase();
+    if (error.code == '23505' ||
+        message.contains('duplicate') ||
+        message.contains('unique')) {
+      return VendedoresStoreError.duplicate;
+    }
+    if (error.code == '42501' ||
+        message.contains('permission') ||
+        message.contains('row-level security')) {
+      return VendedoresStoreError.permission;
+    }
+    return VendedoresStoreError.connection;
   }
 
   void _ordenar() {
@@ -230,4 +309,19 @@ class VendedoresStore {
       (a, b) => a.codigo.toLowerCase().compareTo(b.codigo.toLowerCase()),
     );
   }
+}
+
+enum VendedoresStoreError { invalid, duplicate, permission, connection }
+
+extension VendedoresStoreErrorMessage on VendedoresStoreError? {
+  String get userMessage => switch (this) {
+        VendedoresStoreError.invalid => 'Ingresa un código y nombre válidos.',
+        VendedoresStoreError.duplicate =>
+          'El código o nombre ya existe en esta organización.',
+        VendedoresStoreError.permission =>
+          'No tienes permisos para administrar vendedores en esta organización.',
+        VendedoresStoreError.connection =>
+          'No se pudo conectar con el catálogo de vendedores.',
+        null => 'No se pudo guardar el vendedor.',
+      };
 }

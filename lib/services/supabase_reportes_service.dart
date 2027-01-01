@@ -932,6 +932,8 @@ GlobalInvoiceRow globalInvoiceRowFromJson(Map<String, dynamic> data) {
       venta: (data['venta'] as num?)?.toDouble() ?? 0,
       paymentTermDays: (data['plazo_pago_dias'] as num?)?.toInt(),
       customerId: data['customer_id']?.toString(),
+      scheduledDate:
+          DateTime.tryParse(data['fecha_programada']?.toString() ?? ''),
       operationalStatus: data['operational_status']?.toString() ?? 'normal',
       abonos: payments,
     ),

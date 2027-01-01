@@ -193,6 +193,7 @@ class FilaVenta {
     this.venta = 0,
     this.paymentTermDays,
     this.customerId,
+    this.scheduledDate,
     this.operationalStatus = 'normal',
     List<Abono>? abonos,
   }) : abonos = abonos ?? [Abono(), Abono()];
@@ -210,6 +211,7 @@ class FilaVenta {
   /// Plazo vigente del cliente: null = sin establecer; 0 es válido.
   int? paymentTermDays;
   String? customerId;
+  DateTime? scheduledDate;
   String operationalStatus;
   final List<Abono> abonos;
 

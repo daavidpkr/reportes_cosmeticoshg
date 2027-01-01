@@ -83,6 +83,14 @@ void main() {
   test('calcula el vencimiento histórico sin backfill', () {
     expect(invoiceDueDate(invoice()), DateTime(2026, 1, 31));
   });
+  test('usa la fecha programada persistida como fecha efectiva', () {
+    final scheduled = invoice()..scheduledDate = DateTime(2026, 2, 15);
+    expect(
+      invoiceStatus(scheduled, now: DateTime(2026, 2, 16)),
+      InvoiceStatus.overdue,
+    );
+  });
+
   test('cancelled nulo no exige vendedor y pending_verification conserva deuda',
       () {
     final cancelled = FilaVenta(

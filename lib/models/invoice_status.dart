@@ -40,7 +40,10 @@ InvoiceStatus invoiceStatus(
     paid: invoice.pagada,
     balance: invoice.saldo,
     hasPayments: invoice.abonoParcial,
-    dueDate: invoiceDueDate(invoice, scheduledDate: scheduledDate),
+    dueDate: invoiceDueDate(
+      invoice,
+      scheduledDate: scheduledDate ?? invoice.scheduledDate,
+    ),
     overdue: overdue,
     now: now,
   );

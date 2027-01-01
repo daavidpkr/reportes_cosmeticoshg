@@ -151,6 +151,7 @@ extension _ReporteScreenView on _ReporteScreenState {
   Widget _filtroEstadoRedisenado() {
     final options = <({String value, String label, Color color})>[
       (value: 'todos', label: 'Todas', color: context.hg.disabledText),
+      (value: 'por_cobrar', label: 'Por cobrar', color: context.hg.warning),
       (
         value: 'pendientes',
         label: 'Pendientes',
@@ -169,6 +170,9 @@ extension _ReporteScreenView on _ReporteScreenState {
     for (final row in _filas.where((row) => row.tieneDatos)) {
       counts['todos'] = (counts['todos'] ?? 0) + 1;
       final status = invoiceStatus(row);
+      if (!row.anulada && row.saldo > .005) {
+        counts['por_cobrar'] = (counts['por_cobrar'] ?? 0) + 1;
+      }
       final key = switch (status) {
         InvoiceStatus.paid => 'pagados',
         InvoiceStatus.partial => 'abonos',
@@ -695,6 +699,7 @@ extension _ReporteScreenView on _ReporteScreenState {
   Widget _filtroEstadoMovil() {
     const options = [
       ('todos', 'Todas'),
+      ('por_cobrar', 'Por cobrar'),
       ('pendientes', 'Pendientes'),
       ('abonos', 'Abonos'),
       ('vencidas', 'Atrasadas'),

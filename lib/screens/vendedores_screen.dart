@@ -157,7 +157,7 @@ class _VendedoresContentState extends State<VendedoresContent> {
       _nombre.clear();
       setState(() {});
     } else {
-      _mensaje('Ingresa código y nombre. No pueden estar repetidos.');
+      _mensaje(widget.store.lastError.userMessage);
     }
   }
 
@@ -202,7 +202,7 @@ class _VendedoresContentState extends State<VendedoresContent> {
     if (guardado) {
       setState(() {});
     } else {
-      _mensaje('No se pudo editar. Revisa que los datos no estén repetidos.');
+      _mensaje(widget.store.lastError.userMessage);
     }
   }
 
@@ -229,7 +229,7 @@ class _VendedoresContentState extends State<VendedoresContent> {
       await widget.store.eliminar(vendedor);
       if (mounted) setState(() {});
     } catch (_) {
-      if (mounted) _mensaje('No se pudo eliminar el vendedor.');
+      if (mounted) _mensaje(widget.store.lastError.userMessage);
     }
   }
 
