@@ -224,6 +224,10 @@ class _OfflineSyncCenterScreenState extends State<OfflineSyncCenterScreen> {
                 const Text(
                   'Las operaciones no confirmadas no se eliminan mediante una limpieza ordinaria. Los datos pendientes se mantienen separados de los datos confirmados.',
                 ),
+                const SizedBox(height: 12),
+                const Text(
+                  'La sincronización automática funciona mientras la aplicación está abierta y vuelve a intentarse al regresar al primer plano. Si la aplicación está completamente cerrada, las operaciones permanecen en el outbox y se reanudan al abrirla; WorkManager no está habilitado.',
+                ),
               ],
             ),
     );

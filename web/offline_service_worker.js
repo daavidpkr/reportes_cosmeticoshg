@@ -1,13 +1,23 @@
 "use strict";
 
-const CACHE_NAME = "cosmeticos-hg-web-2.20.41-135";
+const CACHE_NAME = "cosmeticos-hg-web-2.20.42-136";
 const APP_SHELL = [
   "/",
   "/index.html",
   "/flutter_bootstrap.js",
   "/flutter.js",
   "/main.dart.js",
+  "/canvaskit/canvaskit.js",
+  "/canvaskit/canvaskit.wasm",
+  "/canvaskit/chromium/canvaskit.js",
+  "/canvaskit/chromium/canvaskit.wasm",
   "/manifest.json",
+  "/version.json",
+  "/assets/env",
+  "/assets/AssetManifest.bin",
+  "/assets/AssetManifest.bin.json",
+  "/assets/FontManifest.json",
+  "/assets/fonts/MaterialIcons-Regular.otf",
   "/favicon.png",
 ];
 
