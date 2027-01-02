@@ -80,6 +80,17 @@ jobs:
           cp build/web/flutter_bootstrap.js "build/web/flutter_bootstrap.${GITHUB_SHA}.js"
           sed -i "s/flutter_bootstrap\.js/flutter_bootstrap.${GITHUB_SHA}.js/g" build/web/index.html
 
+      - name: Configurar service worker offline para el scope publicado
+        run: |
+          declared="$(sed -nE 's/^version:[[:space:]]*([^[:space:]]+)[[:space:]]*$/\1/p' pubspec.yaml)"
+          version="${declared%%+*}"
+          build="${declared##*+}"
+          sed -i \
+            -e "s|__MAIN_BUNDLE__|main.${GITHUB_SHA}.dart.js|g" \
+            -e "s|__BOOTSTRAP_BUNDLE__|flutter_bootstrap.${GITHUB_SHA}.js|g" \
+            -e "s|^const CACHE_NAME = .*|const CACHE_NAME = \"cosmeticos-hg-web-${version}-${build}\";|" \
+            build/web/offline_service_worker.js
+
       - name: Retirar service worker anterior
         run: cp web/flutter_service_worker_cleanup.js build/web/flutter_service_worker.js
 

@@ -50,6 +50,12 @@ usó `OfflineLocalDatabase` para escribir un registro en IndexedDB; la primera
 apertura informó `before_present:false` y una segunda apertura del navegador
 informó `before_present:true`, conservando el registro.
 
+El despliegue de GitHub Pages usa el subdirectorio `/reportes_cosmeticoshg/`.
+El Service Worker resuelve ahora todas sus rutas desde `self.registration.scope`,
+precachea los bundles versionados por CI y tolera recursos opcionales ausentes.
+La regresión está cubierta por
+`test/web_offline_service_worker_scope_test.dart`.
+
 ## Limitación aceptada
 
 WorkManager no está implementado. La aplicación no afirma sincronizar cuando
