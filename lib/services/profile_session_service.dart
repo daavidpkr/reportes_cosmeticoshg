@@ -15,6 +15,8 @@ class ProfileSessionStorage extends LocalStorage {
   static const _rememberKey = 'hg_profiles_remember_current';
   static const _sessionPrefix = 'hg_profile_session_';
   static const _metadataKey = 'hg_profiles_metadata';
+  static const _offlineGrantPrefix = 'hg_offline_grant_';
+  static const _offlineGrantDuration = Duration(days: 14);
 
   // Keep the legacy storage mode used by the published app. Changing this
   // option on an update creates a mixed encrypted-preferences layout and can
@@ -24,6 +26,7 @@ class ProfileSessionStorage extends LocalStorage {
   );
 
   static String _sessionKey(String uid) => '$_sessionPrefix$uid';
+  static String _offlineGrantKey(String uid) => '$_offlineGrantPrefix$uid';
 
   Future<bool> rememberCurrent() async {
     try {
@@ -74,6 +77,7 @@ class ProfileSessionStorage extends LocalStorage {
 
   Future<void> removeProfile(String uid) async {
     await _deleteKey(_sessionKey(uid));
+    await _deleteKey(_offlineGrantKey(uid));
     final active = await _readKey(_activeUidKey);
     if (active == uid) await _deleteKey(_activeUidKey);
     final metadata = await profiles();
@@ -114,6 +118,48 @@ class ProfileSessionStorage extends LocalStorage {
     items.removeWhere((item) => item.uid == profile.uid);
     items.add(profile);
     await _writeProfiles(items);
+    await saveOfflineAuthorization(profile);
+  }
+
+  /// Persists only a bounded local authorization grant. It contains no token
+  /// and is never accepted by Supabase as authentication.
+  Future<void> saveOfflineAuthorization(StoredProfile profile) async {
+    final expiresAt = DateTime.now().toUtc().add(_offlineGrantDuration);
+    await _secure.write(
+      key: _offlineGrantKey(profile.uid),
+      value: jsonEncode({
+        'uid': profile.uid,
+        'organization_id': profile.organizationId,
+        'issued_at': DateTime.now().toUtc().toIso8601String(),
+        'expires_at': expiresAt.toIso8601String(),
+      }),
+    );
+  }
+
+  Future<StoredProfile?> activeOfflineAuthorization() async {
+    final uid = await _readKey(_activeUidKey);
+    if (uid == null || uid.isEmpty) return null;
+    final profile =
+        (await profiles()).where((item) => item.uid == uid).firstOrNull;
+    if (profile == null || profile.organizationId.isEmpty) return null;
+    final raw = await _readKey(_offlineGrantKey(uid));
+    if (raw == null) return null;
+    try {
+      final grant = jsonDecode(raw) as Map<String, dynamic>;
+      if (grant['uid']?.toString() != uid ||
+          grant['organization_id']?.toString() != profile.organizationId) {
+        return null;
+      }
+      final expires = DateTime.tryParse(grant['expires_at']?.toString() ?? '');
+      if (expires == null || !expires.isAfter(DateTime.now().toUtc())) {
+        await _deleteKey(_offlineGrantKey(uid));
+        return null;
+      }
+      return profile;
+    } catch (_) {
+      await _deleteKey(_offlineGrantKey(uid));
+      return null;
+    }
   }
 
   Future<void> _writeProfiles(List<StoredProfile> items) async {
@@ -365,6 +411,9 @@ class ProfileSessionService {
     if (uid != null) await storage.removeProfile(uid);
     await storage.setRememberCurrent(false);
   }
+
+  Future<StoredProfile?> activeOfflineAuthorization() =>
+      storage.activeOfflineAuthorization();
 
   String environmentLabel(StoredProfile? profile) =>
       profile?.environment.isNotEmpty == true

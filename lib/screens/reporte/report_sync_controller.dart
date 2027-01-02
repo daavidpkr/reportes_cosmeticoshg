@@ -97,6 +97,7 @@ class ReportSyncController extends ChangeNotifier {
     required ReportSyncVendorsStore vendors,
     Future<void> Function()? refreshSession,
     Future<bool> Function()? loadCachedReports,
+    this.allowOfflineFirst = false,
   })  : _service = service,
         _reports = reports,
         _vendors = vendors,
@@ -109,6 +110,7 @@ class ReportSyncController extends ChangeNotifier {
   final ReportSyncVendorsStore _vendors;
   final Future<void> Function() _refreshSession;
   final Future<bool> Function()? _loadCachedReports;
+  final bool allowOfflineFirst;
   bool _loading = false;
   bool _refreshing = false;
   int _generation = 0;
@@ -182,6 +184,17 @@ class ReportSyncController extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
+      if (initial && allowOfflineFirst && _loadCachedReports != null) {
+        final session = Supabase.instance.client.auth.currentSession;
+        if (session == null) {
+          final loaded = await _loadCachedReports!();
+          if (loaded && !_disposed && generation == _generation) {
+            _hasConfirmedReports = true;
+            notifyListeners();
+            return true;
+          }
+        }
+      }
       var jwtRetried = false;
       late List<dynamic> results;
       while (true) {

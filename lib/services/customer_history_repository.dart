@@ -5,6 +5,7 @@ import '../models/customer_history.dart';
 import '../models/billing_customer.dart';
 import 'request_id.dart';
 import 'offline_confirmed_cache.dart';
+import 'offline_session_context.dart';
 
 abstract interface class CustomerHistoryDataSource {
   Future<CustomerHistoryPage> load({
@@ -123,7 +124,7 @@ class CustomerHistoryRepository
 
   Future<OfflineCacheScope?> _cacheScope() async {
     final user = _safeCurrentUser();
-    if (user == null) return null;
+    if (user == null) return offlineScopeFor(_client);
     final metadata = user.userMetadata ?? const <String, dynamic>{};
     var organizationId = metadata['organization_id']?.toString();
     if (organizationId == null || organizationId.isEmpty) {
@@ -134,13 +135,7 @@ class CustomerHistoryRepository
         return null;
       }
     }
-    final projectId = Uri.tryParse(_client.rest.url)?.host ?? '';
-    final scope = OfflineCacheScope(
-      projectId: projectId,
-      userId: user.id,
-      organizationId: organizationId ?? '',
-    );
-    return scope.isValid ? scope : null;
+    return offlineScopeFor(_client, organizationId: organizationId);
   }
 
   User? _safeCurrentUser() {

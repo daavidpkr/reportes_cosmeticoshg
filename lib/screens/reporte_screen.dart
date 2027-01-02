@@ -76,6 +76,9 @@ import '../services/payment_completion.dart';
 import '../services/offline_confirmed_cache.dart';
 import '../services/offline_preparation_coordinator.dart';
 import '../services/offline_production_preparation.dart';
+import '../services/offline_session_context.dart';
+import '../services/offline_sync_scheduler.dart';
+import '../services/server_connectivity_service.dart';
 import '../widgets/payment_receipt_prompt.dart';
 import '../widgets/hg_menu_widgets.dart';
 
@@ -305,6 +308,7 @@ class _ReporteScreenState extends State<ReporteScreen>
   late final ReportNavigationController _navigationController;
   late final SupabaseReportesService _supabaseReportes;
   OfflinePreparationCoordinator? _offlinePreparation;
+  OfflineSyncScheduler? _offlineScheduler;
   late final ReportSyncController _syncController;
   late final ReportRealtimeController _realtimeController;
   late final ReportPeriodController _periodController;
@@ -381,18 +385,23 @@ class _ReporteScreenState extends State<ReporteScreen>
     _navigationController = ReportNavigationController();
     _navigationController.addListener(_onNavigationChanged);
     final user = Supabase.instance.client.auth.currentUser;
+    final offlineProfile = OfflineSessionContext.instance.profile;
     final metadata = {...?user?.appMetadata, ...?user?.userMetadata};
     final projectId =
         Uri.tryParse(Supabase.instance.client.rest.url)?.host ?? 'unknown';
-    final organizationId = metadata['organization_id']?.toString() ?? '';
+    final organizationId = metadata['organization_id']?.toString() ??
+        offlineProfile?.organizationId ??
+        '';
+    final userId = user?.id ?? offlineProfile?.uid ?? '';
     _reportes = ReportesStore(
       cacheScope: OfflineCacheScope(
         projectId: projectId,
-        userId: user?.id ?? '',
+        userId: userId,
         organizationId: organizationId,
       ),
     );
-    _vendedores = widget.vendedoresStore ?? VendedoresStore();
+    _vendedores = widget.vendedoresStore ??
+        VendedoresStore(organizationId: offlineProfile?.organizationId);
     _supabaseReportes = widget.reportesService ?? SupabaseReportesService();
     final offlineScope = _reportes.offlineScope;
     if (offlineScope?.isValid == true) {
@@ -406,6 +415,7 @@ class _ReporteScreenState extends State<ReporteScreen>
       reports: ReportesStoreSyncAdapter(_reportes),
       vendors: VendedoresSyncAdapter(_vendedores),
       loadCachedReports: _reportes.cargarDesdeCache,
+      allowOfflineFirst: OfflineSessionContext.instance.active,
     );
     _realtimeController = ReportRealtimeController(
       service: SupabaseReportRealtimeService(_supabaseReportes),
@@ -425,6 +435,10 @@ class _ReporteScreenState extends State<ReporteScreen>
       service: SupabaseReportPaymentsService(_supabaseReportes),
       onPersisted: () async => paymentCalendarRefresh.refresh(),
     );
+    _offlineScheduler = OfflineSyncScheduler(
+      connectivity: ServerConnectivityService(),
+      sync: _paymentsController.syncOffline,
+    )..start();
     unawaited(_paymentsController.syncOffline());
     _customerController = ReportCustomerController(
       lookup: CustomerTermsLookupAdapter(
@@ -470,6 +484,7 @@ class _ReporteScreenState extends State<ReporteScreen>
     _navigationController.removeListener(_onNavigationChanged);
     _navigationController.dispose();
     _realtimeController.dispose();
+    _offlineScheduler?.dispose();
     _periodController.dispose();
     _busquedaController.dispose();
     super.dispose();
@@ -480,8 +495,10 @@ class _ReporteScreenState extends State<ReporteScreen>
     final enPrimerPlano = state == AppLifecycleState.resumed;
     if (!enPrimerPlano) {
       unawaited(_realtimeController.pause());
+      _offlineScheduler?.stop();
       return;
     }
+    _offlineScheduler?.triggerNow();
     unawaited(_paymentsController.syncOffline());
     unawaited(_actualizarConsumidoresDeAbonos());
     final target = _realtimeTarget;

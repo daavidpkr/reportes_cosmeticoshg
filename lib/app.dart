@@ -15,6 +15,7 @@ import 'theme/hg_theme.dart';
 import 'widgets/android_update_gate.dart';
 import 'services/diagnostic_logger.dart';
 import 'services/profile_session_service.dart';
+import 'services/offline_session_context.dart';
 
 class CosmeticosHGApp extends StatefulWidget {
   const CosmeticosHGApp({super.key});
@@ -39,6 +40,7 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
   late final FcmDeviceCoordinator _deviceCoordinator;
   late bool _sesionIniciada;
   bool _cambiandoPerfil = false;
+  bool _offlineMode = false;
   ThemeMode _themeMode = ThemeMode.light;
   NotificationOpenRequest? _calendarRequest;
   int _calendarRequestId = 0;
@@ -48,6 +50,7 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
     super.initState();
     // Supabase restaura automáticamente la sesión guardada al inicializarse.
     _sesionIniciada = _auth.currentSession != null;
+    if (!_sesionIniciada) unawaited(_restoreOfflineAuthorization());
     unawaited(_updateDiagnosticScope(_auth.currentUser));
     _deviceCoordinator =
         FcmDeviceCoordinator(repository: FcmDeviceRepository());
@@ -61,15 +64,28 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
     }
     _authSubscription = _auth.onAuthStateChange.listen((estado) {
       if (estado.session != null) {
+        OfflineSessionContext.instance.clear();
+        _offlineMode = false;
         unawaited(_updateDiagnosticScope(estado.session?.user));
         unawaited(_deviceCoordinator.onSignedIn());
         unawaited(FirebaseMessagingService.instance.refreshToken());
       }
-      if (mounted) {
+      if (mounted && (estado.session != null || !_offlineMode)) {
         setState(() => _sesionIniciada = estado.session != null);
       }
     });
     _cargarTema();
+  }
+
+  Future<void> _restoreOfflineAuthorization() async {
+    final profile =
+        await ProfileSessionService.instance.activeOfflineAuthorization();
+    if (!mounted || profile == null || _auth.currentSession != null) return;
+    OfflineSessionContext.instance.activate(profile);
+    setState(() {
+      _offlineMode = true;
+      _sesionIniciada = true;
+    });
   }
 
   Future<void> _updateDiagnosticScope(User? user) async {
@@ -89,6 +105,8 @@ class _CosmeticosHGAppState extends State<CosmeticosHGApp> {
   }
 
   Future<void> _cerrarSesion() async {
+    _offlineMode = false;
+    OfflineSessionContext.instance.clear();
     await ProfileSessionService.instance.forgetCurrentSession();
     await _deviceCoordinator.onSignedOut();
     await _auth.signOut();

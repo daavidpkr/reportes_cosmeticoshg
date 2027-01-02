@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/billing_customer.dart';
 import 'request_id.dart';
 import 'offline_confirmed_cache.dart';
+import 'offline_session_context.dart';
 
 abstract interface class CustomerTermsDataSource {
   Future<List<BillingCustomer>> listCustomers();
@@ -103,7 +104,12 @@ class CustomerTermsRepository implements CustomerTermsDataSource {
 
   Future<OfflineCacheScope?> _cacheScope({String? organizationId}) async {
     final user = _client.auth.currentUser;
-    if (user == null) return null;
+    if (user == null && OfflineSessionContext.instance.profile == null) {
+      return null;
+    }
+    if (user == null) {
+      return offlineScopeFor(_client, organizationId: organizationId);
+    }
     var organization = organizationId?.trim() ?? '';
     if (organization.isEmpty) {
       final metadata = {...user.appMetadata, ...?user.userMetadata};
@@ -117,13 +123,7 @@ class CustomerTermsRepository implements CustomerTermsDataSource {
         return null;
       }
     }
-    final project = Uri.tryParse(_client.rest.url)?.host ?? '';
-    final scope = OfflineCacheScope(
-      projectId: project,
-      userId: user.id,
-      organizationId: organization,
-    );
-    return scope.isValid ? scope : null;
+    return offlineScopeFor(_client, organizationId: organization);
   }
 
   @override

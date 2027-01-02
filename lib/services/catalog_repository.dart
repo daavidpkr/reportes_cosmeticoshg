@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/catalog.dart';
 import 'catalog_file_error.dart';
 import 'offline_confirmed_cache.dart';
+import 'offline_session_context.dart';
 
 typedef CatalogQueryContext = ({String userId, String organizationId});
 typedef CatalogQueryContextProvider = Future<CatalogQueryContext> Function();
@@ -210,7 +211,7 @@ class SupabaseCatalogRepository implements CatalogRepository {
 
   Future<OfflineCacheScope?> _offlineScope() async {
     final user = _safeCurrentUser();
-    if (user == null) return null;
+    if (user == null) return offlineScopeFor(_client);
     final metadata = user.userMetadata ?? const <String, dynamic>{};
     var organizationId = metadata['organization_id']?.toString();
     if (organizationId == null || organizationId.isEmpty) {
@@ -221,13 +222,7 @@ class SupabaseCatalogRepository implements CatalogRepository {
         return null;
       }
     }
-    final projectId = Uri.tryParse(_client.rest.url)?.host ?? '';
-    final scope = OfflineCacheScope(
-      projectId: projectId,
-      userId: user.id,
-      organizationId: organizationId ?? '',
-    );
-    return scope.isValid ? scope : null;
+    return offlineScopeFor(_client, organizationId: organizationId);
   }
 
   User? _safeCurrentUser() {

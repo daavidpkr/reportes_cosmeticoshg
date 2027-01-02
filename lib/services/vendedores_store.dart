@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'request_id.dart';
 import 'offline_confirmed_cache.dart';
+import 'offline_session_context.dart';
 
 class Vendedor {
   const Vendedor({required this.codigo, required this.nombre});
@@ -188,15 +189,8 @@ class VendedoresStore {
   }
 
   OfflineCacheScope? _cacheScope(String? org) {
-    final user = _client.auth.currentUser;
-    if (user == null || org == null || org.isEmpty) return null;
-    final project = Uri.tryParse(_client.rest.url)?.host ?? '';
-    final scope = OfflineCacheScope(
-      projectId: project,
-      userId: user.id,
-      organizationId: org,
-    );
-    return scope.isValid ? scope : null;
+    if (org == null || org.isEmpty) return null;
+    return offlineScopeFor(_client, organizationId: org);
   }
 
   Future<bool> _cargarDesdeCache(String? org) async {
